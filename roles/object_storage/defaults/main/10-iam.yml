@@ -1,0 +1,57 @@
+---
+# --- Per-bucket RustFS IAM credentials (ro/rw) ------------------------------
+# By default every bucket above gets its own read-only and read-write RustFS
+# user (tasks/iam.yml). A bucket can narrow that with its `iam_roles` field.
+# Bucket names and role overrides come from object_storage_default_buckets,
+# never a second hardcoded list.
+#
+# The shared seed_generated task uses the short-lived ansible-converge
+# BAO_TOKEN to seed each key pair and reconcile the derived endpoint/region
+# fields. The OpenBao policy grants that identity create/update/read on
+# secret/rustfs/*.
+#
+# Path grammar (the org's ratified secret-path convention, Vikunja EPIC 887):
+# <mount>/<service>/<instance>/<role>, always 4 segments --
+#   secret/rustfs/<bucket>/ro   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
+#                               AWS_ENDPOINT_URL, AWS_REGION, BUCKET
+#   secret/rustfs/<bucket>/rw   (same five fields)
+# Field names are bare (no service/instance/role prefix -- the path already
+# says all of that) and are the vendor's own S3-credential names, matching
+# the convention's own row for "anything speaking S3: Backblaze, RustFS, AWS" --
+# all five fields that row lists, not only the key pair, so a consumer on
+# another host never has to invent the endpoint or region itself.
+object_storage_iam_kv_mount: secret
+object_storage_iam_roles: [ro, rw]
+object_storage_iam_access_key_field: AWS_ACCESS_KEY_ID
+object_storage_iam_secret_key_field: AWS_SECRET_ACCESS_KEY
+object_storage_iam_endpoint_field: AWS_ENDPOINT_URL
+object_storage_iam_region_field: AWS_REGION
+object_storage_iam_bucket_field: BUCKET
+object_storage_iam_access_key_length: 20
+object_storage_iam_secret_key_length: 40
+
+# The RustFS S3 API's endpoint as reached from OTHER guests -- never this
+# guest's own loopback/IP (object_storage_endpoint in 00-core.yml is loopback-
+# only, for the local admin CLI this role itself runs on). Set by tasks/iam.yml
+# from the live "s3" row in tofu_data.ingress (the same tofu-owned table
+# roles/traefik/defaults/main.yml reads as traefik_ingress_routes), asserted
+# to exist and not be SSO-gated, rather than composed here as a bare literal --
+# see tasks/iam.yml for the derivation and why.
+
+# The shared converge token is supplied by the runner, never written to a file.
+object_storage_iam_bao_addr: "{{ lookup('env', 'BAO_ADDR') | default('', true) }}"
+
+# Bucket-scoped RustFS IAM policy actions per role. rw includes delete (the
+# secrets-separation "two keys per bucket" contract: rw = read+write,
+# including delete); ro is list+read only, never write.
+object_storage_iam_policy_actions:
+  ro:
+    - s3:GetObject
+    - s3:GetBucketLocation
+    - s3:ListBucket
+  rw:
+    - s3:GetObject
+    - s3:PutObject
+    - s3:DeleteObject
+    - s3:GetBucketLocation
+    - s3:ListBucket

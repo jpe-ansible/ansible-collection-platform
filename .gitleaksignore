@@ -1,0 +1,2 @@
+# SHA-256 checksum of a public package signing key, not a credential.
+roles/postgres/defaults/main/00-install-and-backup.yml:generic-api-key:63
