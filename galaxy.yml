@@ -23,6 +23,8 @@ issues: https://github.com/jpe-ansible/ansible-collection-platform/issues
 build_ignore:
   - "*.tar.gz"
   - .DS_Store
+  - .token-limits.yaml
+  - .gitleaksignore
   - .worktrees
   - .direnv
   - .github
