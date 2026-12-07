@@ -1,2 +1,4 @@
 # SHA-256 checksum of a public package signing key, not a credential.
 roles/postgres/defaults/main/00-install-and-backup.yml:generic-api-key:63
+# An example block in one branch commit; the next commit replaced it with a documentation range.
+7534640941fbc6af0b4d6aff8769ac93126c4d53:roles/ntp/README.md:dryvist-rfc1918-nondoc:75

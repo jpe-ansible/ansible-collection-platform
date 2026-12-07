@@ -51,7 +51,7 @@ See `defaults/main.yml` for the authoritative list and inline rationale.
 
 - `ntp_servers` (list, default `[]`) — Internal NTP servers. Each entry is
   the full chrony directive following the `server` keyword, so include any
-  options you want (e.g., `["192.168.0.10 iburst", "192.168.0.11 iburst prefer"]`).
+  options you want (e.g., `["192.0.2.10 iburst", "192.0.2.11 iburst prefer"]`).
   Mirrors the `ntp_pools` pattern.
 - `ntp_pools` (list, default Debian pool with 4 entries) — Used only when
   `ntp_servers` is empty.
@@ -71,8 +71,8 @@ See `defaults/main.yml` for the authoritative list and inline rationale.
   vars:
     ntp_serve: true
     ntp_allow_cidrs:
-      - "192.168.0.0/16"
-      - "10.0.0.0/8"
+      - "198.51.100.0/24"
+      - "203.0.113.0/24"
 ```
 
 Result: hosts sync from the Debian public pool and serve NTP to all internal
