@@ -3,6 +3,7 @@
   "packages": {
     ".": {
       "release-type": "simple",
+      "initial-version": "0.1.0",
       "version-file": "VERSION",
       "extra-files": [
         {"type": "generic", "path": "galaxy.yml"}
