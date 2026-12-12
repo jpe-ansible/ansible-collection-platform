@@ -32,7 +32,7 @@
 # shared server's major version. Debian's client trails that major.
 - name: Add the PGDG repository the shared PostgreSQL server uses
   ansible.builtin.include_role:
-    name: jpe_ansible.platform.postgres
+    name: jacobpevans.platform.postgres
     tasks_from: main/install_pgdg.yml
   when:
     - restic_backup_db_name | length > 0
