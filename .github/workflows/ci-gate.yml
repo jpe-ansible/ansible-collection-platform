@@ -3,7 +3,10 @@ name: CI Gate
 
 on:
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -22,8 +25,14 @@ jobs:
     with:
       molecule: false
 
+  collection-ci:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
+
   gate:
-    needs: [ci]
+    needs: [ci, collection-ci]
     # Always runs, even on cancellation, so a failed or cancelled job fails `gate / Merge Gate`.
     if: ${{ always() }}
     permissions:
