@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.2.0...v0.2.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ci:** fail the merge gate when any CI job fails ([#8](https://github.com/jpe-ansible/ansible-collection-platform/issues/8)) ([54c893e](https://github.com/jpe-ansible/ansible-collection-platform/commit/54c893ec2e369b3c2f238fad52f5e79f11c7f4a9))
+* **release:** publish releases instead of leaving them as drafts ([#10](https://github.com/jpe-ansible/ansible-collection-platform/issues/10)) ([78a7bcc](https://github.com/jpe-ansible/ansible-collection-platform/commit/78a7bcca4b7ac056a2745594985605910f52832d))
+
 ## [0.2.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.1.0...v0.2.0) (2026-12-12)
 
 
