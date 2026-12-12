@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.2.1...v0.2.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ci:** run the merge gate even when the run is cancelled ([#13](https://github.com/jpe-ansible/ansible-collection-platform/issues/13)) ([77045d0](https://github.com/jpe-ansible/ansible-collection-platform/commit/77045d040cea0acbb67582f176ce35ff697be0d1))
+
 ## [0.2.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.2.0...v0.2.1) (2026-12-12)
 
 
