@@ -17,22 +17,17 @@ permissions:
   pull-requests: read
 
 jobs:
-  ci:
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
-    with:
-      molecule: false
-
   collection-ci:
     permissions:
       contents: read
       pull-requests: read
     uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
+    with:
+      collection_path: "."
+      molecule_enabled: false
 
   gate:
-    needs: [ci, collection-ci]
+    needs: [collection-ci]
     # Always runs, even on cancellation, so a failed or cancelled job fails `gate / Merge Gate`.
     if: ${{ always() }}
     permissions:
