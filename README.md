@@ -1,5 +1,9 @@
 # ansible-collection-platform
 
+[![CI][ci-badge]][ci-link]
+[![Release][release-badge]][release-link]
+[![License][license-badge]][license-link]
+
 Ansible collection for base platform services. Galaxy name: `jacobpevans.platform`.
 
 ## Roles
@@ -44,3 +48,10 @@ collections:
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+[ci-badge]: https://github.com/jpe-ansible/ansible-collection-platform/actions/workflows/ci-gate.yml/badge.svg?branch=main
+[ci-link]: https://github.com/jpe-ansible/ansible-collection-platform/actions/workflows/ci-gate.yml?query=branch%3Amain
+[release-badge]: https://img.shields.io/github/v/release/jpe-ansible/ansible-collection-platform?sort=semver
+[release-link]: https://github.com/jpe-ansible/ansible-collection-platform/releases
+[license-badge]: https://img.shields.io/github/license/jpe-ansible/ansible-collection-platform
+[license-link]: LICENSE
