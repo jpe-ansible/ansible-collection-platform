@@ -130,11 +130,47 @@
     - docker_engine_install_fuse_overlayfs | bool
     - ansible_facts['virtualization_type'] | default('') == 'lxc'
 
+- name: Validate the optional Docker data root
+  ansible.builtin.assert:
+    that:
+      - docker_engine_data_root is match('^/')
+    fail_msg: docker_engine_data_root must be an absolute path.
+    quiet: true
+  when: docker_engine_data_root | default('') | length > 0
+
+- name: Create the Docker service override directory for its data root
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: docker_engine_data_root | default('') | length > 0
+
+- name: Require the Docker data root mount before starting Docker
+  ansible.builtin.template:
+    src: data-root.conf.j2
+    dest: /etc/systemd/system/docker.service.d/10-data-root.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd daemon
+  when: docker_engine_data_root | default('') | length > 0
+
+- name: Remove the Docker data-root dependency when it is unset
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d/10-data-root.conf
+    state: absent
+  notify: Reload systemd daemon
+  when: docker_engine_data_root | default('') | length == 0
+
 - name: Configure the Docker daemon before installing Docker packages
   ansible.builtin.import_tasks: daemon_json.yml
-  # Roles that leave daemon.json alone keep that; the site play still renders
-  # it for their hosts once Docker is installed.
-  when: docker_engine_configure_daemon_json | bool
+  # Consumers keep their existing daemon.json unless they enable this renderer
+  # or explicitly set docker_engine_data_root. The site play also renders it
+  # for its hosts once Docker is installed.
+  when:
+    - docker_engine_configure_daemon_json | bool or docker_engine_data_root | default('') | length > 0
 
 # Existing hosts apply a changed config before app tasks run. On a first
 # install the handler sees that Docker was absent and skips; the package install
@@ -153,6 +189,11 @@
     state: present
     update_cache: true
   when: docker_engine_installed.rc | default(1) != 0
+
+- name: Reload systemd after installing Docker's data-root dependency
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: docker_engine_data_root | default('') | length > 0
 
 - name: Ensure Docker service is running
   ansible.builtin.systemd:

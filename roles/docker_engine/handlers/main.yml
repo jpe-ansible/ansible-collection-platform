@@ -1,4 +1,8 @@
 ---
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
 - name: Restart docker
   # The daemon must be installed before a restart. In the site play the
   # dockerd stat guards first installs in both real and check mode; in this
