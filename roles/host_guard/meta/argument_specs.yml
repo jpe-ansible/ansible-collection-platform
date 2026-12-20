@@ -1,0 +1,12 @@
+---
+argument_specs:
+  main:
+    short_description: Verify required data mounts are separate from the root filesystem.
+    options:
+      host_guard_required_mounts:
+        type: list
+        elements: str
+        required: false
+        default: []
+        description:
+          - Exact mount points that must be backed by a device distinct from the root filesystem.

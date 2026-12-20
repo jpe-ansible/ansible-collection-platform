@@ -1,0 +1,33 @@
+---
+- name: Gather mount facts when they were not collected by the play
+  ansible.builtin.setup:
+    gather_subset:
+      - hardware
+  when: ansible_facts.mounts is not defined
+
+- name: Assert required mounts are separate from the root filesystem
+  vars:
+    host_guard_mounts: >-
+      {{ ansible_facts.mounts
+         | selectattr('mount', 'equalto', item)
+         | list }}
+    host_guard_root_mounts: >-
+      {{ ansible_facts.mounts
+         | selectattr('mount', 'equalto', '/')
+         | list }}
+  ansible.builtin.assert:
+    that:
+      - host_guard_mounts | length == 1
+      - host_guard_root_mounts | length == 1
+      - >-
+        host_guard_mounts | length != 1
+        or host_guard_root_mounts | length != 1
+        or host_guard_mounts[0].device != host_guard_root_mounts[0].device
+    fail_msg: >-
+      Required mount {{ item }} is missing, is ambiguous, or shares the root
+      filesystem device. Configure an exact mount at this path on a device
+      distinct from `/` before continuing.
+    quiet: true
+  loop: "{{ host_guard_required_mounts }}"
+  loop_control:
+    label: "{{ item }}"
