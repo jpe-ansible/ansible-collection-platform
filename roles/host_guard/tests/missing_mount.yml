@@ -1,12 +1,17 @@
 ---
 - name: Verify host_guard rejects a missing mount
   hosts: localhost
-  gather_facts: true
+  gather_facts: false
   connection: local
   vars:
     host_guard_required_mounts:
       - /host-guard-test-mount-that-does-not-exist
   tasks:
+    - name: Provide an empty mount fixture for the missing-mount test
+      ansible.builtin.set_fact:
+        ansible_facts:
+          mounts: []
+
     - name: Run host_guard and require the missing mount to fail
       block:
         - name: Apply host_guard
@@ -22,4 +27,7 @@
             that:
               - >-
                 'Required mount /host-guard-test-mount-that-does-not-exist'
-                in ansible_failed_result.msg
+                in (ansible_failed_result.results
+                    | map(attribute='msg')
+                    | select('defined')
+                    | join(' '))
