@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.2.2...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* **storage:** add shared disk and log baseline ([#19](https://github.com/jpe-ansible/ansible-collection-platform/issues/19)) ([ea9e935](https://github.com/jpe-ansible/ansible-collection-platform/commit/ea9e93538aeca47388d531d371d9c5a29f88adca))
+
 ## [0.2.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.2.1...v0.2.2) (2026-12-12)
 
 
