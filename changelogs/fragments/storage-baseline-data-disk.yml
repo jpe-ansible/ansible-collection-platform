@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Add the ``data_disk`` role to safely format and mount dedicated data disks with systemd mount dependencies.

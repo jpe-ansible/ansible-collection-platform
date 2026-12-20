@@ -1,0 +1,20 @@
+---
+# A stable selector is required because this role can create a filesystem.
+data_disk_device: ""
+data_disk_filesystem: ext4
+
+# The mount point is a site decision; the role refuses to guess where bulk data
+# should live.
+data_disk_mount_point: ""
+data_disk_mount_options:
+  - defaults
+
+# Formatting is deliberately opt-in. Existing filesystems of the requested
+# type can be mounted without enabling it.
+data_disk_allow_format: false
+
+data_disk_owner: root
+data_disk_mode: "0755"
+
+# Units that must not start before this mount is available.
+data_disk_systemd_units: []

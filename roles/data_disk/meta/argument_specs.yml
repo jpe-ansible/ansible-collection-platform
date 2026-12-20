@@ -1,0 +1,49 @@
+---
+argument_specs:
+  main:
+    short_description: Configure a dedicated data filesystem and mount.
+    options:
+      data_disk_device:
+        type: str
+        default: ""
+        description:
+          - Stable selector for the whole block device, such as /dev/disk/by-id/...
+          - Kernel enumeration paths such as /dev/sdX are rejected.
+      data_disk_filesystem:
+        type: str
+        default: ext4
+        description:
+          - Filesystem to mount and, only when explicitly allowed, create.
+      data_disk_mount_point:
+        type: str
+        default: ""
+        description:
+          - Absolute non-root path that will be mounted.
+      data_disk_mount_options:
+        type: list
+        elements: str
+        default:
+          - defaults
+        description:
+          - Additional mount options; nofail and an x-systemd device timeout are always added.
+      data_disk_allow_format:
+        type: bool
+        default: false
+        description:
+          - Permit creating a filesystem only when the device has no signatures.
+      data_disk_owner:
+        type: str
+        default: root
+        description:
+          - Owner of the mounted filesystem root.
+      data_disk_mode:
+        type: str
+        default: "0755"
+        description:
+          - Mode for the mounted filesystem root.
+      data_disk_systemd_units:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Systemd units that require this mount before they start.
