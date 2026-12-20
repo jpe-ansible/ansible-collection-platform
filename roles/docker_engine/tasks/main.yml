@@ -138,6 +138,10 @@
     quiet: true
   when: docker_engine_data_root | default('') | length > 0
 
+- name: Guard against switching away from existing Docker data
+  ansible.builtin.include_tasks: data_root_guard.yml
+  when: docker_engine_data_root | default('') | length > 0
+
 - name: Create the Docker service override directory for its data root
   ansible.builtin.file:
     path: /etc/systemd/system/docker.service.d
