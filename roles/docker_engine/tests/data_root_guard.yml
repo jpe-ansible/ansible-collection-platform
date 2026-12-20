@@ -24,11 +24,39 @@
         dest: "{{ docker_engine_test_root.path }}/old-nonempty/fixture"
         mode: "0600"
 
+    - name: Create a daemon JSON fixture pointing to the non-empty old data root
+      ansible.builtin.copy:
+        content: "{{ {'data-root': docker_engine_test_root.path ~ '/old-nonempty'} | to_nice_json }}"
+        dest: "{{ docker_engine_test_root.path }}/daemon.json"
+        mode: "0600"
+
     - name: Create an empty old Docker data root
       ansible.builtin.file:
         path: "{{ docker_engine_test_root.path }}/old-empty"
         state: directory
         mode: "0700"
+
+    - name: Require daemon JSON fallback to refuse a non-empty old root
+      vars:
+        docker_engine_data_root: "{{ docker_engine_test_root.path }}/new-from-daemon-json"
+        docker_engine_data_root_migrated: false
+        docker_engine_installed:
+          rc: 1
+        docker_engine_daemon_json_path: "{{ docker_engine_test_root.path }}/daemon.json"
+      block:
+        - name: Run the guard without a running-root fixture
+          ansible.builtin.include_tasks: ../tasks/data_root_guard.yml
+
+        - name: Fail if the daemon JSON fallback accepts the data-root switch
+          ansible.builtin.fail:
+            msg: The guard accepted a non-empty daemon JSON data root.
+      rescue:
+        - name: Confirm the daemon JSON fallback refuses a non-empty root
+          ansible.builtin.assert:
+            that:
+              - "'Stop Docker' in ansible_failed_result.msg"
+              - "'{{ docker_engine_test_root.path }}/old-nonempty' in ansible_failed_result.msg"
+              - "'{{ docker_engine_test_root.path }}/new-from-daemon-json' in ansible_failed_result.msg"
 
     - name: Require an unapproved non-empty data-root switch to fail
       vars:

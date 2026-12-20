@@ -76,6 +76,7 @@ docker_engine_daemon_json_dns_opts: >-
 # daemon JSON unchanged. When set, docker_engine also makes docker.service wait
 # for the filesystem that backs this path.
 docker_engine_data_root_migrated: false # Set true after manually migrating existing Docker data.
+docker_engine_daemon_json_path: /etc/docker/daemon.json
 
 docker_engine_daemon_json_data_root: >-
   {{ {'data-root': docker_engine_data_root}
