@@ -1,0 +1,36 @@
+---
+argument_specs:
+  main:
+    short_description: Bound journald storage and rotate configured application logs.
+    options:
+      log_policy_journald_system_max_use:
+        type: str
+        default: "1G"
+        description: Maximum disk space that the system journal may use.
+      log_policy_journald_system_keep_free:
+        type: str
+        default: "2G"
+        description: Space to keep free for other uses on the journal filesystem.
+      log_policy_journald_max_retention_sec:
+        type: str
+        default: 30day
+        description: Maximum age of journal entries.
+      log_policy_app_logs:
+        type: list
+        elements: dict
+        default: []
+        description: Application logrotate stanzas; an empty list installs no application drop-in.
+        options:
+          paths:
+            type: list
+            elements: str
+            required: true
+            description: Log file paths or globs covered by this stanza.
+          rotate:
+            type: int
+            required: true
+            description: Number of rotated files to retain.
+          size:
+            type: str
+            required: true
+            description: Maximum file size before rotation, using logrotate size syntax.
