@@ -25,6 +25,9 @@ jobs:
     with:
       collection_path: "."
       molecule_enabled: false
+      repository_test_command: >-
+        python -m pip install --disable-pip-version-check 'ansible-core>=2.20,<2.21' pytest &&
+        python -m pytest -vv
 
   gate:
     needs: [collection-ci]

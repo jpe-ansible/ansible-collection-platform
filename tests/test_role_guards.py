@@ -1,0 +1,62 @@
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+
+COLLECTION_ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize(
+    ("playbook", "expected_task"),
+    [
+        (
+            "roles/host_guard/tests/missing_mount.yml",
+            "Confirm the role failure names the missing mount",
+        ),
+        (
+            "roles/docker_engine/tests/data_root_guard.yml",
+            "Confirm the daemon JSON fallback refuses a non-empty root",
+        ),
+    ],
+    ids=["missing-mount", "docker-data-root"],
+)
+def test_role_guard_playbook(playbook: str, expected_task: str, tmp_path: Path) -> None:
+    local_tmp = tmp_path / "local"
+    remote_tmp = tmp_path / "remote"
+    local_tmp.mkdir()
+    remote_tmp.mkdir()
+
+    env = os.environ.copy()
+    roles_path = str(COLLECTION_ROOT / "roles")
+    if env.get("ANSIBLE_ROLES_PATH"):
+        roles_path = os.pathsep.join((roles_path, env["ANSIBLE_ROLES_PATH"]))
+    env.update(
+        {
+            "ANSIBLE_LOCAL_TEMP": str(local_tmp),
+            "ANSIBLE_REMOTE_TEMP": str(remote_tmp),
+            "ANSIBLE_ROLES_PATH": roles_path,
+        }
+    )
+
+    result = subprocess.run(
+        [
+            "ansible-playbook",
+            "--inventory",
+            "localhost,",
+            "--connection",
+            "local",
+            str(COLLECTION_ROOT / playbook),
+        ],
+        cwd=COLLECTION_ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+    output = result.stdout + result.stderr
+
+    assert result.returncode == 0, output
+    assert expected_task in output, output

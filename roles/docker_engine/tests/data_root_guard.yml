@@ -1,0 +1,104 @@
+---
+- name: Verify docker_engine guards data-root changes
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Create temporary Docker data-root fixtures
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: docker-engine-data-root-test
+      register: docker_engine_test_root
+
+    - name: Create a non-empty old Docker data root
+      ansible.builtin.file:
+        path: "{{ docker_engine_test_root.path }}/old-nonempty"
+        state: directory
+        mode: "0700"
+
+    - name: Add a fixture entry to the non-empty old Docker data root
+      ansible.builtin.copy:
+        content: existing Docker data
+        dest: "{{ docker_engine_test_root.path }}/old-nonempty/fixture"
+        mode: "0600"
+
+    - name: Create a daemon JSON fixture pointing to the non-empty old data root
+      ansible.builtin.copy:
+        content: "{{ {'data-root': docker_engine_test_root.path ~ '/old-nonempty'} | to_nice_json }}"
+        dest: "{{ docker_engine_test_root.path }}/daemon.json"
+        mode: "0600"
+
+    - name: Create an empty old Docker data root
+      ansible.builtin.file:
+        path: "{{ docker_engine_test_root.path }}/old-empty"
+        state: directory
+        mode: "0700"
+
+    - name: Require daemon JSON fallback to refuse a non-empty old root
+      vars:
+        docker_engine_data_root: "{{ docker_engine_test_root.path }}/new-from-daemon-json"
+        docker_engine_data_root_migrated: false
+        docker_engine_installed:
+          rc: 1
+        docker_engine_daemon_json_path: "{{ docker_engine_test_root.path }}/daemon.json"
+      block:
+        - name: Run the guard without a running-root fixture
+          ansible.builtin.include_tasks: ../tasks/data_root_guard.yml
+
+        - name: Fail if the daemon JSON fallback accepts the data-root switch
+          ansible.builtin.fail:
+            msg: The guard accepted a non-empty daemon JSON data root.
+      rescue:
+        - name: Confirm the daemon JSON fallback refuses a non-empty root
+          ansible.builtin.assert:
+            that:
+              - "'Stop Docker' in ansible_failed_result.msg"
+              - "'{{ docker_engine_test_root.path }}/old-nonempty' in ansible_failed_result.msg"
+              - "'{{ docker_engine_test_root.path }}/new-from-daemon-json' in ansible_failed_result.msg"
+
+    - name: Require an unapproved non-empty data-root switch to fail
+      vars:
+        docker_engine_data_root: "{{ docker_engine_test_root.path }}/new"
+        docker_engine_data_root_migrated: false
+        docker_engine_installed:
+          rc: 0
+        docker_engine_running_data_root_fixture: "{{ docker_engine_test_root.path }}/old-nonempty"
+      block:
+        - name: Run the standalone data-root guard
+          ansible.builtin.include_tasks: ../tasks/data_root_guard.yml
+
+        - name: Fail if the guard accepts an unapproved data-root switch
+          ansible.builtin.fail:
+            msg: The guard accepted a non-empty old data root without migration approval.
+      rescue:
+        - name: Confirm the guard requires manual data migration
+          ansible.builtin.assert:
+            that:
+              - "'Stop Docker' in ansible_failed_result.msg"
+              - "'rsync -aHAX --numeric-ids' in ansible_failed_result.msg"
+              - "'docker_engine_data_root_migrated' in ansible_failed_result.msg"
+
+    - name: Allow a non-empty old data root after manual migration approval
+      ansible.builtin.include_tasks: ../tasks/data_root_guard.yml
+      vars:
+        docker_engine_data_root: "{{ docker_engine_test_root.path }}/new"
+        docker_engine_data_root_migrated: true
+        docker_engine_installed:
+          rc: 0
+        docker_engine_running_data_root_fixture: "{{ docker_engine_test_root.path }}/old-nonempty"
+
+    - name: Allow a switch when the old data root is empty
+      ansible.builtin.include_tasks: ../tasks/data_root_guard.yml
+      vars:
+        docker_engine_data_root: "{{ docker_engine_test_root.path }}/new"
+        docker_engine_data_root_migrated: false
+        docker_engine_installed:
+          rc: 0
+        docker_engine_running_data_root_fixture: "{{ docker_engine_test_root.path }}/old-empty"
+
+    - name: Remove temporary Docker data-root fixtures
+      ansible.builtin.file:
+        path: "{{ docker_engine_test_root.path }}"
+        state: absent

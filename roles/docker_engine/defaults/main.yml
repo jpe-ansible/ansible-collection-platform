@@ -72,11 +72,22 @@ docker_engine_dns_opts: []
 docker_engine_daemon_json_dns_opts: >-
   {{ {'dns-opts': docker_engine_dns_opts} if docker_engine_dns_opts | length > 0 else {} }}
 
+# Optional Docker data root. Leave this variable undefined to keep the current
+# daemon JSON unchanged. When set, docker_engine also makes docker.service wait
+# for the filesystem that backs this path.
+docker_engine_data_root_migrated: false # Set true after manually migrating existing Docker data.
+docker_engine_daemon_json_path: /etc/docker/daemon.json
+
+docker_engine_daemon_json_data_root: >-
+  {{ {'data-root': docker_engine_data_root}
+     if docker_engine_data_root | default('') | length > 0 else {} }}
+
 docker_engine_daemon_json: >-
   {{ docker_engine_daemon_json_base
      | combine(docker_engine_daemon_json_registry)
      | combine(docker_engine_daemon_json_storage_config)
-     | combine(docker_engine_daemon_json_dns_opts) }}
+     | combine(docker_engine_daemon_json_dns_opts)
+     | combine(docker_engine_daemon_json_data_root) }}
 
 # Extra pip packages installed into the venv alongside the docker SDK (only when
 # docker_engine_manage_venv is true). Roles whose SDK modules need more than the

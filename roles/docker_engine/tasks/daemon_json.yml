@@ -4,12 +4,14 @@
 # dockerd reads the final config on its first start.
 - name: Check whether the Docker configuration directory exists
   ansible.builtin.stat:
-    path: /etc/docker
+    path: "{{ docker_engine_daemon_json_path | dirname }}"
   register: docker_engine_config_directory
+  changed_when: false
+  check_mode: false
 
 - name: Ensure the Docker configuration directory exists
   ansible.builtin.file:
-    path: /etc/docker
+    path: "{{ docker_engine_daemon_json_path | dirname }}"
     state: directory
     owner: root
     group: root
@@ -17,7 +19,7 @@
 
 - name: Configure Docker daemon JSON
   ansible.builtin.copy:
-    dest: /etc/docker/daemon.json
+    dest: "{{ docker_engine_daemon_json_path }}"
     content: "{{ docker_engine_daemon_json | to_nice_json }}\n"
     owner: root
     group: root

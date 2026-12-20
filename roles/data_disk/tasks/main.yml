@@ -1,0 +1,173 @@
+---
+- name: Validate the data disk inputs
+  ansible.builtin.assert:
+    that:
+      - data_disk_device | length > 0
+      - data_disk_device is match('^/dev/(disk/by-(id|path|uuid)|mapper)/')
+      - data_disk_filesystem | length > 0
+      - data_disk_mount_point | length > 0
+      - data_disk_mount_point is match('^/')
+      - data_disk_mount_point != '/'
+      - data_disk_mount_options is sequence
+      - data_disk_mount_options is not string
+      - data_disk_systemd_units is sequence
+      - data_disk_systemd_units is not string
+      - data_disk_systemd_units | select('search', '[/\\]') | list | length == 0
+    fail_msg: >-
+      data_disk_device must be a stable block-device selector, data_disk_mount_point
+      must be an absolute non-root path, and systemd unit names must not contain
+      path separators.
+
+- name: Read the root filesystem directory
+  ansible.builtin.stat:
+    path: /
+    follow: true
+    get_checksum: false
+  register: data_disk_root_stat
+
+- name: Read the mount point before changing the host
+  ansible.builtin.stat:
+    path: "{{ data_disk_mount_point }}"
+    follow: false
+    get_checksum: false
+  register: data_disk_mount_point_stat
+
+- name: Require an existing mount point to be a directory
+  ansible.builtin.assert:
+    that:
+      - not data_disk_mount_point_stat.stat.exists or data_disk_mount_point_stat.stat.isdir
+      - not data_disk_mount_point_stat.stat.islnk | default(false)
+    fail_msg: >-
+      {{ data_disk_mount_point }} exists but is not a real directory. Refusing
+      to replace it with a mount point.
+
+- name: Read entries already at the mount point on the root filesystem
+  ansible.builtin.find:
+    paths: "{{ data_disk_mount_point }}"
+    recurse: false
+    hidden: true
+    file_type: any
+  register: data_disk_mount_point_contents
+  check_mode: false
+  when:
+    - data_disk_mount_point_stat.stat.exists
+    - data_disk_mount_point_stat.stat.isdir
+    - data_disk_mount_point_stat.stat.dev == data_disk_root_stat.stat.dev
+
+- name: Refuse to cover data on the root filesystem
+  ansible.builtin.assert:
+    that:
+      - >-
+        data_disk_mount_point_contents.matched | default(0) == 0
+    fail_msg: >-
+      {{ data_disk_mount_point }} already contains data on the root filesystem.
+      Move that data deliberately before mounting a separate disk there; this
+      role will not hide or migrate existing files.
+
+- name: Resolve the data disk selector
+  ansible.builtin.stat:
+    path: "{{ data_disk_device }}"
+    follow: true
+    get_checksum: false
+  register: data_disk_device_stat
+
+- name: Require the selector to resolve to a block device
+  ansible.builtin.assert:
+    that:
+      - data_disk_device_stat.stat.exists
+      - data_disk_device_stat.stat.isblk | default(false)
+    fail_msg: >-
+      {{ data_disk_device }} does not resolve to a block device. Attach the
+      intended data disk and verify its stable selector before continuing.
+
+- name: Read signatures from the data disk
+  ansible.builtin.command:
+    argv:
+      - blkid
+      - -p
+      - -o
+      - export
+      - "{{ data_disk_device }}"
+  register: data_disk_blkid
+  changed_when: false
+  failed_when: data_disk_blkid.rc not in [0, 2]
+  check_mode: false
+
+- name: Refuse to use a partition table or an unexpected filesystem
+  vars:
+    data_disk_existing_filesystem: >-
+      {{ data_disk_blkid.stdout_lines | select('match', '^TYPE=') | list | first | default('')
+         | regex_replace('^TYPE=', '') }}
+  ansible.builtin.assert:
+    that:
+      - data_disk_blkid.stdout is not search('^PTTYPE=', multiline=True)
+      - data_disk_existing_filesystem | length == 0 or data_disk_existing_filesystem == data_disk_filesystem
+      - data_disk_existing_filesystem | length > 0 or data_disk_allow_format | bool
+    fail_msg: >-
+      {{ data_disk_device }} has a partition table, an unexpected filesystem,
+      or no filesystem while data_disk_allow_format is false. Existing
+      signatures: {{ data_disk_blkid.stdout_lines | default([]) | join(' ') }}.
+      Formatting is permitted only for an empty device when explicitly enabled.
+
+- name: Create a filesystem on the explicitly approved empty device
+  community.general.filesystem:
+    dev: "{{ data_disk_device }}"
+    fstype: "{{ data_disk_filesystem }}"
+    # Never set force: the preceding signature checks and the module's default
+    # protect existing filesystems from being overwritten.
+  when:
+    - data_disk_blkid.stdout_lines | select('match', '^TYPE=') | list | length == 0
+    - data_disk_allow_format | bool
+    - not ansible_check_mode
+
+- name: Ensure the mount point exists
+  ansible.builtin.file:
+    path: "{{ data_disk_mount_point }}"
+    state: directory
+    owner: "{{ data_disk_owner }}"
+    group: root
+    mode: "{{ data_disk_mode }}"
+
+- name: Mount the data disk and persist it in fstab
+  ansible.posix.mount:
+    path: "{{ data_disk_mount_point }}"
+    src: "{{ data_disk_device }}"
+    fstype: "{{ data_disk_filesystem }}"
+    opts: >-
+      {{ (data_disk_mount_options + ['nofail', 'x-systemd.device-timeout=30s'])
+         | unique | join(',') }}
+    state: mounted
+  # In check mode an empty device stays empty, so mounting it would fail after
+  # the filesystem task correctly previewed (but did not perform) formatting.
+  when: >-
+    not ansible_check_mode
+    or (data_disk_blkid.stdout_lines | select('match', '^TYPE=') | list | length > 0)
+  notify: Reload systemd daemon
+
+- name: Set ownership and mode on the mounted filesystem root
+  ansible.builtin.file:
+    path: "{{ data_disk_mount_point }}"
+    state: directory
+    owner: "{{ data_disk_owner }}"
+    group: root
+    mode: "{{ data_disk_mode }}"
+  when: not ansible_check_mode
+
+- name: Create systemd drop-in directories for units that need the mount
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ data_disk_systemd_units }}"
+
+- name: Require the data disk mount before dependent units start
+  ansible.builtin.template:
+    src: requires-mounts.conf.j2
+    dest: "/etc/systemd/system/{{ item }}.d/10-data-disk.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ data_disk_systemd_units }}"
+  notify: Reload systemd daemon

@@ -1,0 +1,10 @@
+{% for log in log_policy_app_logs %}
+{{ log.paths | join(' ') }} {
+    rotate {{ log.rotate }}
+    size {{ log.size }}
+    compress
+    delaycompress
+    missingok
+    notifempty
+}
+{% endfor %}

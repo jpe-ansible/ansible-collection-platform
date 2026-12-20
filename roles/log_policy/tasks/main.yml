@@ -1,0 +1,37 @@
+---
+- name: Install logrotate
+  ansible.builtin.package:
+    name: logrotate
+    state: present
+
+- name: Ensure journald configuration drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure journald retention limits
+  ansible.builtin.template:
+    src: 50-log-policy.conf.j2
+    dest: /etc/systemd/journald.conf.d/50-log-policy.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart systemd-journald
+
+- name: Configure application log rotation
+  ansible.builtin.template:
+    src: app-logs.j2
+    dest: /etc/logrotate.d/ansible-log-policy
+    owner: root
+    group: root
+    mode: "0644"
+  when: log_policy_app_logs | length > 0
+
+- name: Remove application log rotation drop-in when no paths are configured
+  ansible.builtin.file:
+    path: /etc/logrotate.d/ansible-log-policy
+    state: absent
+  when: log_policy_app_logs | length == 0

@@ -1,0 +1,141 @@
+---
+- name: Read the current Docker data root
+  ansible.builtin.command:
+    argv:
+      - docker
+      - info
+      - --format
+      - "{{ '{{' }}.DockerRootDir{{ '}}' }}"
+  register: docker_engine_data_root_probe
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_installed.rc | default(1) == 0
+    - docker_engine_running_data_root_fixture is not defined
+
+- name: Set the current Docker data root from the test fixture
+  ansible.builtin.set_fact:
+    docker_engine_current_data_root: "{{ docker_engine_running_data_root_fixture }}"
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_running_data_root_fixture is defined
+
+- name: Set the current Docker data root from the running daemon
+  ansible.builtin.set_fact:
+    docker_engine_current_data_root: "{{ docker_engine_data_root_probe.stdout | trim }}"
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_running_data_root_fixture is not defined
+    - docker_engine_data_root_probe.rc | default(1) == 0
+    - docker_engine_data_root_probe.stdout | default('') | trim | length > 0
+
+- name: Check whether Docker daemon JSON exists
+  ansible.builtin.stat:
+    path: "{{ docker_engine_daemon_json_path }}"
+  register: docker_engine_daemon_json_stat
+  changed_when: false
+  check_mode: false
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_running_data_root_fixture is not defined
+    - >-
+      docker_engine_data_root_probe.rc | default(1) != 0
+      or docker_engine_data_root_probe.stdout | default('') | trim | length == 0
+
+- name: Read Docker daemon JSON
+  ansible.builtin.slurp:
+    src: "{{ docker_engine_daemon_json_path }}"
+  register: docker_engine_daemon_json_probe
+  changed_when: false
+  check_mode: false
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_running_data_root_fixture is not defined
+    - >-
+      docker_engine_data_root_probe.rc | default(1) != 0
+      or docker_engine_data_root_probe.stdout | default('') | trim | length == 0
+    - docker_engine_daemon_json_stat.stat.exists
+
+- name: Parse Docker daemon JSON
+  ansible.builtin.set_fact:
+    docker_engine_daemon_json_config: "{{ docker_engine_daemon_json_probe.content | b64decode | from_json }}"
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_running_data_root_fixture is not defined
+    - >-
+      docker_engine_data_root_probe.rc | default(1) != 0
+      or docker_engine_data_root_probe.stdout | default('') | trim | length == 0
+    - docker_engine_daemon_json_stat.stat.exists
+    - docker_engine_daemon_json_probe.content is defined
+
+- name: Set the current Docker data root from daemon JSON
+  ansible.builtin.set_fact:
+    docker_engine_current_data_root: >-
+      {{ docker_engine_daemon_json_config.get('data-root') | default('/var/lib/docker', true) | string }}
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_running_data_root_fixture is not defined
+    - >-
+      docker_engine_data_root_probe.rc | default(1) != 0
+      or docker_engine_data_root_probe.stdout | default('') | trim | length == 0
+    - docker_engine_daemon_json_stat.stat.exists
+    - docker_engine_daemon_json_probe.content is defined
+
+- name: Set the default current Docker data root
+  ansible.builtin.set_fact:
+    docker_engine_current_data_root: /var/lib/docker
+  when:
+    - docker_engine_data_root | default('') | length > 0
+    - docker_engine_running_data_root_fixture is not defined
+    - >-
+      docker_engine_data_root_probe.rc | default(1) != 0
+      or docker_engine_data_root_probe.stdout | default('') | trim | length == 0
+    - not docker_engine_daemon_json_stat.stat.exists
+
+- name: Check whether the old Docker data root exists
+  ansible.builtin.stat:
+    path: "{{ docker_engine_current_data_root }}"
+  register: docker_engine_old_data_root_stat
+  changed_when: false
+  check_mode: false
+  when:
+    - docker_engine_current_data_root is defined
+    - docker_engine_current_data_root | length > 0
+    - docker_engine_current_data_root != docker_engine_data_root
+
+- name: Check whether the old Docker data root contains any entries
+  ansible.builtin.find:
+    paths: "{{ docker_engine_current_data_root }}"
+    hidden: true
+    recurse: false
+    file_type: any
+  register: docker_engine_old_data_root_contents
+  changed_when: false
+  check_mode: false
+  when:
+    - docker_engine_current_data_root is defined
+    - docker_engine_current_data_root | length > 0
+    - docker_engine_current_data_root != docker_engine_data_root
+    - docker_engine_old_data_root_stat.stat.exists
+
+- name: Refuse to switch away from a non-empty Docker data root
+  ansible.builtin.assert:
+    that:
+      - >-
+        not docker_engine_old_data_root_stat.stat.exists
+        or (docker_engine_old_data_root_contents.matched | default(0)) == 0
+        or docker_engine_data_root_migrated | bool
+    fail_msg: >-
+      Docker currently uses data root '{{ docker_engine_current_data_root }}',
+      which contains data, and docker_engine_data_root is set to
+      '{{ docker_engine_data_root }}'. Stop Docker, run
+      `rsync -aHAX --numeric-ids {{ docker_engine_current_data_root }}/
+      {{ docker_engine_data_root }}/`, set docker_engine_data_root_migrated to
+      true, and rerun this role. Docker data is not moved automatically.
+    quiet: true
+  when:
+    - docker_engine_current_data_root is defined
+    - docker_engine_current_data_root | length > 0
+    - docker_engine_current_data_root != docker_engine_data_root

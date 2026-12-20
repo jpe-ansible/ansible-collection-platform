@@ -11,6 +11,9 @@ Ansible collection for base platform services. Galaxy name: `jacobpevans.platfor
 | Role | Purpose |
 | --- | --- |
 | `jacobpevans.platform.docker_engine` | >- |
+| `jacobpevans.platform.log_policy` | Bound journald storage and configure application log rotation |
+| `jacobpevans.platform.data_disk` | Safely format and mount a dedicated data disk with systemd mount dependencies |
+| `jacobpevans.platform.host_guard` | Require configured data paths to use separate non-root filesystems |
 | `jacobpevans.platform.postgres` | >- |
 | `jacobpevans.platform.restic_backup` | >- |
 | `jacobpevans.platform.object_storage` | Deploy RustFS S3-compatible object storage |
