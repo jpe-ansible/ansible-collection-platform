@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.3.0...v0.3.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **roles:** sync shared roles with the source ([#22](https://github.com/jpe-ansible/ansible-collection-platform/issues/22)) ([7462ce5](https://github.com/jpe-ansible/ansible-collection-platform/commit/7462ce5fec54be6d0946b89e0909a448e1b59c60))
+
 ## [0.3.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.2.2...v0.3.0) (2026-12-20)
 
 
