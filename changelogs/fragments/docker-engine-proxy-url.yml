@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - docker_engine - write a ``proxies`` block to daemon.json when ``docker_engine_proxy_url`` is set.
