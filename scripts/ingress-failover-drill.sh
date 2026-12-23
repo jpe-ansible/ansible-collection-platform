@@ -41,7 +41,7 @@ mapfile -t HOSTS < <(jq -r '.ingress_hosts[]? // empty' "$INVENTORY_FILE")
 
 log "VIP=$VIP  ingress nodes=${HOSTS[*]}"
 
-on() { ssh "${SSH_OPTS[@]}" "${SSH_USER}@${1}" "${@:2}"; }
+on() { local host="$1"; shift; ssh "${SSH_OPTS[@]}" "${SSH_USER}@${host}" sh -s <<<"$*"; }
 
 # Which node currently holds the VIP?
 holder=""
