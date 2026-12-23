@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.1...v0.7.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **roles:** bring the ingress and name service roles level with their source ([#36](https://github.com/jpe-ansible/ansible-collection-platform/issues/36)) ([7d6b63a](https://github.com/jpe-ansible/ansible-collection-platform/commit/7d6b63ac7a23b6ae2d663055171a172131e684fb))
+
 ## [0.7.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.0...v0.7.1) (2026-12-23)
 
 
