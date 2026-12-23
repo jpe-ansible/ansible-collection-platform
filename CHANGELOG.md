@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.3...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **docker_engine:** support a proxy for image pulls ([#41](https://github.com/jpe-ansible/ansible-collection-platform/issues/41)) ([a5faf91](https://github.com/jpe-ansible/ansible-collection-platform/commit/a5faf91606f02fd07ebd200a43dde0b605b62757))
+
 ## [0.7.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.2...v0.7.3) (2026-12-23)
 
 
