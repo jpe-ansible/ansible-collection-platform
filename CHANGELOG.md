@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* **baseline:** configure the package caches first ([#32](https://github.com/jpe-ansible/ansible-collection-platform/issues/32)) ([330a805](https://github.com/jpe-ansible/ansible-collection-platform/commit/330a8054042b738613b2ab927d9f03f23a2d5c29))
+
 ## [0.6.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
