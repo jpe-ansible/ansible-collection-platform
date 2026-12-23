@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* **roles:** take over the current state of the database and storage roles ([#28](https://github.com/jpe-ansible/ansible-collection-platform/issues/28)) ([18d7087](https://github.com/jpe-ansible/ansible-collection-platform/commit/18d70873930f5f122e2d58eb56a96019f7c45887))
+
 ## [0.5.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 
