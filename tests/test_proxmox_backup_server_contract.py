@@ -52,6 +52,10 @@ def all_tasks():
             yield path.name, task
 
 
+def tasks_by_name():
+    return {task["name"]: task for filename, task in all_tasks() if task.get("name")}
+
+
 class SecretHandling(unittest.TestCase):
     def test_tasks_touching_the_secret_are_no_log(self):
         checked = 0
@@ -122,7 +126,7 @@ class PublishGate(unittest.TestCase):
 
 class DryRun(unittest.TestCase):
     def test_probes_run_in_check_mode_and_report_no_change(self):
-        tasks = {task["name"]: task for _, task in all_tasks() if task.get("name")}
+        tasks = tasks_by_name()
         for name in (
             "List the configured datastores",
             "Re-read the datastores after creation",
@@ -134,13 +138,13 @@ class DryRun(unittest.TestCase):
                 self.assertIs(tasks[name]["changed_when"], False)
 
     def test_re_read_waits_for_a_real_datastore(self):
-        tasks = {task["name"]: task for _, task in all_tasks() if task.get("name")}
+        tasks = tasks_by_name()
         condition = str(tasks["Re-read the datastores after creation"]["when"])
         self.assertIn("not ansible_check_mode", condition)
         self.assertIn("proxmox_backup_server_datastore_list", condition)
 
     def test_services_skip_when_the_install_is_only_previewed(self):
-        tasks = {task["name"]: task for _, task in all_tasks() if task.get("name")}
+        tasks = tasks_by_name()
         self.assertEqual(
             tasks["Install Proxmox Backup Server"]["register"], "proxmox_backup_server_package_install"
         )
@@ -213,7 +217,7 @@ class VerifyNew(unittest.TestCase):
         self.assertIs(defaults["proxmox_backup_server_verify_new"], True)
 
     def test_the_datastore_update_sets_verify_new_and_skips_check_mode(self):
-        tasks = {task["name"]: task for _, task in all_tasks() if task.get("name")}
+        tasks = tasks_by_name()
         update = tasks["Set verify-new on the datastore when it differs"]
         argv = update["ansible.builtin.command"]["argv"]
         self.assertEqual(argv[:3], ["proxmox-backup-manager", "datastore", "update"])
