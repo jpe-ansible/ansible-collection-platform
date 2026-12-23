@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.0...v0.7.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ntp:** let a dry run pass on a guest without chrony ([#34](https://github.com/jpe-ansible/ansible-collection-platform/issues/34)) ([109990f](https://github.com/jpe-ansible/ansible-collection-platform/commit/109990fba85b20b585d231931d9eb47d4b57b205))
+
 ## [0.7.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 
