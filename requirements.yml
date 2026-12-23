@@ -13,3 +13,7 @@ collections:
   - name: https://github.com/jpe-ansible/homelab-contracts.git#/ansible/
     type: git
     version: v5
+  # Roles that playbooks/baseline.yml applies.
+  - name: https://github.com/jpe-ansible/ansible-collection-observability.git
+    type: git
+    version: v0

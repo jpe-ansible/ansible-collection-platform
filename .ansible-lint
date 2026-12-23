@@ -7,3 +7,7 @@ exclude_paths:
   - .direnv/
   - .venv
   - venv
+
+# The importing playbook sets these.
+extra_vars:
+  baseline_hosts: all

@@ -1,0 +1,42 @@
+---
+# What every managed Linux guest gets: time, metrics, log forwarding and restart
+# policies. The importing playbook names its own guests in `baseline_hosts` and
+# loads `tofu_data` on localhost first. Contract: see README.md.
+
+- name: Configure the guest baseline
+  hosts: "{{ baseline_hosts }}"
+  become: true
+  gather_facts: true
+  tags: baseline
+  vars:
+    tofu_data: "{{ hostvars['localhost']['tofu_data'] }}"
+    # renovate: datasource=github-releases depName=prometheus/node_exporter
+    node_exporter_version: "1.13.1"
+    # The commissioned nodes serve time unless PROXMOX_NTP_SERVERS names others.
+    ntp_servers: >-
+      {%- set servers = lookup('ansible.builtin.env', 'PROXMOX_NTP_SERVERS')
+         | split(',') | map('trim') | reject('equalto', '')
+         | map('regex_replace', '^([^ ]+)$', '\1 iburst') | list -%}
+      {%- if servers | length == 0 -%}
+      {%- for node in tofu_data.nodes | dict2items if node.value.commissioned | default(true) -%}
+      {%- set _ = servers.append((node.value.role | default(node.key, true)) ~ '.' ~ tofu_data.domain ~ ' iburst') -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {{ servers }}
+  roles:
+    - role: jacobpevans.platform.ntp
+      tags: ntp
+    - role: jacobpevans.observability.node_exporter
+      tags: node_exporter
+    - role: jacobpevans.observability.syslog_forwarder
+      tags: syslog_forwarder
+    # A failed log forwarder sends a notification.
+    - role: jacobpevans.observability.ntfy_unit_failure
+      vars:
+        ntfy_unit_failure_services: [rsyslog]
+      tags: ntfy_unit_failure
+    - role: jacobpevans.platform.log_policy
+      tags: log_policy
+    - role: jacobpevans.platform.systemd_restart_policy
+      when: systemd_restart_policy_services | default([]) | length > 0
+      tags: restart-policy
