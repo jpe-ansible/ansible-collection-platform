@@ -13,7 +13,8 @@
         that: docker_engine_registry == ''
 
     - name: Load an inventory with two registries
-      ansible.builtin.set_fact:
+      ansible.builtin.add_host:
+        name: localhost
         tofu_data:
           domain: example.test
           constants: {service_ports: {registry: 5000}}
