@@ -24,8 +24,11 @@ jobs:
     uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
     with:
       molecule: true
-      molecule_scenarios: '["proxmox_backup_server"]'
+      molecule_scenarios: '["keepalived", "proxmox_backup_server"]'
       molecule_scenario_filters: |
+        keepalived:
+          - 'roles/keepalived/**'
+          - 'molecule/keepalived/**'
         proxmox_backup_server:
           - 'roles/proxmox_backup_server/**'
           - 'molecule/proxmox_backup_server/**'
