@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.3.1...v0.3.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **docker_engine:** read the registry mirror from package_cache_registry ([#24](https://github.com/jpe-ansible/ansible-collection-platform/issues/24)) ([1ecb13f](https://github.com/jpe-ansible/ansible-collection-platform/commit/1ecb13ff7a7ec169a2a0d8c64ef6c7f849e47b20))
+
 ## [0.3.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.3.0...v0.3.1) (2026-12-21)
 
 
