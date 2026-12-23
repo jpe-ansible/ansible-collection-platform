@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.3.2...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **log_policy:** install the journald limits only when enabled ([#26](https://github.com/jpe-ansible/ansible-collection-platform/issues/26)) ([867ba9f](https://github.com/jpe-ansible/ansible-collection-platform/commit/867ba9f8aad226f5c78eef0ec7565a3f3b2a10f6))
+
 ## [0.3.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.3.1...v0.3.2) (2026-12-23)
 
 
