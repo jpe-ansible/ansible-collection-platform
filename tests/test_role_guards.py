@@ -3,9 +3,21 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 
 COLLECTION_ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_log_policy_changes_no_journal_by_default() -> None:
+    role = COLLECTION_ROOT / "roles/log_policy"
+    defaults = yaml.safe_load((role / "defaults/main.yml").read_text(encoding="utf-8"))
+    tasks = yaml.safe_load((role / "tasks/main.yml").read_text(encoding="utf-8"))
+    journald = [task for task in tasks if "journald" in str(task)]
+
+    assert defaults["log_policy_journald_enabled"] is False
+    assert journald
+    assert all(task.get("when") == "log_policy_journald_enabled | bool" for task in journald)
 
 
 @pytest.mark.parametrize(

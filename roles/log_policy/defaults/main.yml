@@ -1,4 +1,7 @@
 ---
+# journald deletes entries beyond these limits for good. Enable them on a host
+# whose journal is stored elsewhere for the same period.
+log_policy_journald_enabled: false
 log_policy_journald_system_max_use: "1G"
 log_policy_journald_system_keep_free: "2G"
 log_policy_journald_max_retention_sec: "30day"
