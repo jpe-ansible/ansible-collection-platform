@@ -40,7 +40,7 @@ collections:
     version: v0
 ```
 
-## Use
+## Usage
 
 ```yaml
 - hosts: all
@@ -48,7 +48,25 @@ collections:
     - role: jacobpevans.platform.docker_engine
 ```
 
-## Licence
+### Guest baseline
+
+`jacobpevans.platform.baseline` is a playbook: time, metrics, log forwarding and
+restart policies for every managed Linux guest. A repository imports it after
+its inventory loader and names its own guests:
+
+```yaml
+- name: Configure the baseline of our guests
+  ansible.builtin.import_playbook: jacobpevans.platform.baseline
+  vars:
+    baseline_hosts: haproxy_group
+```
+
+It reads `tofu_data` from localhost and the variables of its roles from the
+importer's `group_vars`, for example `systemd_restart_policy_services`. Each
+part has its own tag. The importer also installs
+`jacobpevans.observability`, which holds three of the roles.
+
+## License
 
 Apache-2.0. See [LICENSE](LICENSE).
 
