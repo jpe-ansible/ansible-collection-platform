@@ -42,16 +42,16 @@ provisioner:
     defaults:
       interpreter_python: auto_silent
       roles_path: ${MOLECULE_PROJECT_DIRECTORY}/roles
-  # Per-host facts normally injected by load_tofu.yml. RFC1918 placeholders only.
+  # Per-host facts normally injected by load_tofu.yml. Documentation addresses only.
   # container_ip is this instance's own ingress address; the ingress_hosts list
   # in tofu_data (converge.yml) enrolls both, so the role derives priority/state.
   inventory:
     host_vars:
       keepalived-1-test${CI_INSTANCE_SUFFIX}:
-        container_ip: "192.168.5.101"
+        container_ip: "198.51.100.101"
         hostname: traefik
       keepalived-2-test${CI_INSTANCE_SUFFIX}:
-        container_ip: "192.168.5.107"
+        container_ip: "198.51.100.107"
         hostname: traefik-2
 
 scenario:

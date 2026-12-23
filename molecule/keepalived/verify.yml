@@ -18,11 +18,11 @@
     keepalived_manage_services: false
     tofu_data: >-
       {{ {
-           'ingress_vip': '192.168.5.2',
-           'ingress_hosts': ['192.168.5.101', '192.168.5.107'],
+           'ingress_vip': '198.51.100.2',
+           'ingress_hosts': ['198.51.100.101', '198.51.100.107'],
            'constants': {'ingress_ports': {'keepalived_vrid': 51}},
            'ingress_vips_by_vlan': {
-             'vlan5': '192.168.5.2',
+             'vlan5': '198.51.100.2',
              'vlan20': '192.0.2.2'
            },
            'ingress_legs': {
@@ -42,7 +42,7 @@
     - name: Assert VIP + vrid derive from the tofu inventory
       ansible.builtin.assert:
         that:
-          - keepalived_vip == '192.168.5.2'
+          - keepalived_vip == '198.51.100.2'
           - keepalived_vrid | int == 51
           - keepalived_ha_ready | bool
         fail_msg: "VIP/vrid/HA-ready did not derive correctly on {{ inventory_hostname }}"
@@ -52,7 +52,7 @@
         that:
           - >-
             (keepalived_priority | int > keepalived_priority_base | int - 1)
-            if container_ip == '192.168.5.101'
+            if container_ip == '198.51.100.101'
             else (keepalived_priority | int < keepalived_priority_base | int)
         fail_msg: >-
           Priority wrong on {{ inventory_hostname }} ({{ container_ip }}):
@@ -65,7 +65,7 @@
           - keepalived_unicast_peers | length == 1
           - >-
             keepalived_unicast_peers[0] ==
-            ('192.168.5.107' if container_ip == '192.168.5.101' else '192.168.5.101')
+            ('198.51.100.107' if container_ip == '198.51.100.101' else '198.51.100.101')
         fail_msg: >-
           unicast_peer wrong on {{ inventory_hostname }}:
           {{ keepalived_unicast_peers }}.
@@ -78,11 +78,11 @@
     - name: Assert the rendered config carries the VIP, vrid, and peer
       ansible.builtin.assert:
         that:
-          - "'192.168.5.2' in rendered"
+          - "'198.51.100.2' in rendered"
           - "'virtual_router_id 51' in rendered"
           - >-
-            (('192.168.5.107' in rendered) if container_ip == '192.168.5.101'
-             else ('192.168.5.101' in rendered))
+            (('198.51.100.107' in rendered) if container_ip == '198.51.100.101'
+             else ('198.51.100.101' in rendered))
         fail_msg: "rendered keepalived.conf missing VIP/vrid/peer on {{ inventory_hostname }}"
       vars:
         rendered: "{{ keepalived_rendered.content | b64decode }}"
@@ -94,8 +94,8 @@
         mode: "0600"
       vars:
         tofu_data:
-          ingress_vip: "192.168.5.2"
-          ingress_hosts: ["192.168.5.101", "192.168.5.107"]
+          ingress_vip: "198.51.100.2"
+          ingress_hosts: ["198.51.100.101", "198.51.100.107"]
           constants:
             ingress_ports:
               keepalived_vrid: 51
@@ -121,7 +121,7 @@
           - "'virtual_router_id 100' in vlan_instance"
           - "'virtual_router_id 51' not in vlan_instance"
           - >-
-            ('192.0.2.107' in vlan_instance) if container_ip == '192.168.5.101'
+            ('192.0.2.107' in vlan_instance) if container_ip == '198.51.100.101'
             else ('192.0.2.101' in vlan_instance)
         fail_msg: >-
           The per-VLAN instance did not render the expected interface, id, and
