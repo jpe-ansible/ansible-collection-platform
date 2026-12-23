@@ -80,6 +80,7 @@
     owner: "{{ traefik_user }}"
     group: "{{ traefik_group }}"
     mode: "0640"
+    backup: true
   notify: Restart traefik
 
 # Build the routers from the single tofu-owned ingress table
@@ -117,6 +118,8 @@
   ansible.builtin.import_tasks: wall_kiosk.yml
   when: traefik_wall_kiosk_clients | length > 0
 
+# Traefik loads only .toml, .yaml and .yml files from this directory, so the
+# backup file beside dynamic.yml stays inactive.
 - name: Render the dynamic Traefik config (routers + services)
   ansible.builtin.template:
     src: dynamic.yml.j2
@@ -124,6 +127,7 @@
     owner: "{{ traefik_user }}"
     group: "{{ traefik_group }}"
     mode: "0640"
+    backup: true
   notify: Restart traefik
 
 # --- Dashboard credentials + binary + service (live runs only) ---------------
