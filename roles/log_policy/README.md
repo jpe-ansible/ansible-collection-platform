@@ -9,6 +9,7 @@ The role leaves distribution logrotate configuration untouched.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `log_policy_journald_enabled` | `false` | Install the limits below, which delete older journal entries. `false` changes nothing on the host. |
 | `log_policy_journald_system_max_use` | `1G` | Maximum space used by the system journal. |
 | `log_policy_journald_system_keep_free` | `2G` | Space kept free for other data on the journal filesystem. |
 | `log_policy_journald_max_retention_sec` | `30day` | Maximum journal entry age. |
@@ -25,7 +26,7 @@ log_policy_app_logs:
     size: 100M
 ```
 
-## Example
+## Usage
 
 ```yaml
 - hosts: linux_hosts

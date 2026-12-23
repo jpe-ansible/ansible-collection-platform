@@ -3,6 +3,10 @@ argument_specs:
   main:
     short_description: Bound journald storage and rotate configured application logs.
     options:
+      log_policy_journald_enabled:
+        type: bool
+        default: false
+        description: Install the journald limits, which delete journal entries beyond them.
       log_policy_journald_system_max_use:
         type: str
         default: "1G"

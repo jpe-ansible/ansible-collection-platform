@@ -11,6 +11,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: log_policy_journald_enabled | bool
 
 - name: Configure journald retention limits
   ansible.builtin.template:
@@ -19,6 +20,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: log_policy_journald_enabled | bool
   notify: Restart systemd-journald
 
 - name: Configure application log rotation
