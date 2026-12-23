@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.2...v0.7.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **traefik:** keep the previous configuration file on the guest ([#39](https://github.com/jpe-ansible/ansible-collection-platform/issues/39)) ([9fdb3f1](https://github.com/jpe-ansible/ansible-collection-platform/commit/9fdb3f187110e2a7c937342228dd3f978819e508))
+
 ## [0.7.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.1...v0.7.2) (2026-12-23)
 
 
