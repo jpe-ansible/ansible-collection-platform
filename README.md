@@ -50,7 +50,7 @@ collections:
 
 ### Guest baseline
 
-`jacobpevans.platform.baseline` is a playbook: time, metrics, log forwarding and
+`jacobpevans.platform.baseline` is a playbook: package caches, time, metrics, log forwarding and
 restart policies for every managed Linux guest. A repository imports it after
 its inventory loader and names its own guests:
 
@@ -64,7 +64,9 @@ its inventory loader and names its own guests:
 It reads `tofu_data` from localhost and the variables of its roles from the
 importer's `group_vars`, for example `systemd_restart_policy_services`. Each
 part has its own tag. The importer also installs
-`jacobpevans.observability`, which holds three of the roles.
+`jacobpevans.observability`, which holds three of the roles, and
+`dryvist.homelab`, which holds the apt cache client. A host that is itself an
+apt cache sets `baseline_apt_cache: false`.
 
 ## License
 

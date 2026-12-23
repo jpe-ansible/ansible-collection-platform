@@ -31,8 +31,12 @@ def test_log_policy_changes_no_journal_by_default() -> None:
             "roles/docker_engine/tests/data_root_guard.yml",
             "Confirm the daemon JSON fallback refuses a non-empty root",
         ),
+        (
+            "roles/docker_engine/tests/registry_default.yml",
+            "Confirm the first registry of the inventory is the mirror",
+        ),
     ],
-    ids=["missing-mount", "docker-data-root"],
+    ids=["missing-mount", "docker-data-root", "docker-registry-default"],
 )
 def test_role_guard_playbook(playbook: str, expected_task: str, tmp_path: Path) -> None:
     local_tmp = tmp_path / "local"

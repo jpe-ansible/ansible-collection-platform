@@ -1,0 +1,27 @@
+---
+- name: Verify where docker_engine finds the registry mirror
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  tasks:
+    - name: Load the role's defaults
+      ansible.builtin.include_vars:
+        file: ../defaults/main.yml
+
+    - name: Require no mirror without an inventory
+      ansible.builtin.assert:
+        that: docker_engine_registry == ''
+
+    - name: Load an inventory with two registries
+      ansible.builtin.set_fact:
+        tofu_data:
+          domain: example.test
+          constants: {service_ports: {registry: 5000}}
+          containers:
+            registry-b: {tags: [registry]}
+            registry-a: {tags: [registry]}
+            unrelated: {tags: null}
+
+    - name: Confirm the first registry of the inventory is the mirror
+      ansible.builtin.assert:
+        that: docker_engine_registry == 'registry-a.example.test:5000'
