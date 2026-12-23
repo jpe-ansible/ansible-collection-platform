@@ -1,0 +1,29 @@
+---
+# Molecule converge for technitium_dns.
+#
+# Runs the role with technitium_dns_apply=false: the role resolves the HA
+# topology (primary = lowest-vmid member), builds its A-record list, and gates
+# the record writes by role — but every live Technitium API call is skipped
+# (there is no DNS server in CI). verify.yml asserts the resolved facts. The two
+# instances exercise BOTH modes: technitium10 (vmid 10) -> primary,
+# technitium70 (vmid 11) -> secondary.
+
+- name: Converge
+  hosts: technitium_dns_group
+  gather_facts: false
+
+  vars:
+    technitium_dns_apply: false
+    technitium_dns_host: "{{ container_ip | default(ansible_host) }}"
+    # Stand-in for the published inventory; the leased guest is no Ansible host.
+    tofu_data:
+      ingress: []
+      containers:
+        technitium10: {hostname: technitium10, ip: 192.0.2.10}
+        technitium70: {hostname: technitium70, ip: 192.0.2.11}
+        leasedguest40: {hostname: leasedguest40, ip: leasedguest40.example.net}
+
+  tasks:
+    - name: Include technitium_dns role
+      ansible.builtin.include_role:
+        name: technitium_dns
