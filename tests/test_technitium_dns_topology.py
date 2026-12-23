@@ -28,6 +28,19 @@ def test_an_unusable_zone_list_stops_the_run(reply, fails):
     assert _all(task["when"], variables) is fails
 
 
+def test_a_local_model_host_needs_an_address(monkeypatch):
+    task = _find("roles/technitium_dns/tasks/main/validate_and_auth.yml",
+                 "Assert a locally-named heavy-tier serving host has an address to publish")
+    monkeypatch.delenv("LLM_LARGE_RUNNER_HOST", raising=False)
+    named = {"llm_large_serving_host": "model-host", "llm_large_serving_ip": ""}
+    check = task["ansible.builtin.assert"]["that"]
+    assert _all(task["when"], named) and not _all(check, named)
+    assert _all(check, {**named, "llm_large_serving_ip": "192.0.2.10"})
+    assert not _all(task["when"], {"llm_large_serving_host": ""})
+    monkeypatch.setenv("LLM_LARGE_RUNNER_HOST", "models.example.net")
+    assert not _all(task["when"], named)
+
+
 @pytest.mark.parametrize(
     ("role_map", "guess", "guessed_secondaries", "secondaries"),
     [
