@@ -43,8 +43,12 @@ def test_technitium_pin_has_a_recorded_checksum() -> None:
             "roles/docker_engine/tests/registry_default.yml",
             "Confirm the first registry of the inventory is the mirror",
         ),
+        (
+            "roles/docker_engine/tests/proxy_option.yml",
+            "Confirm the daemon JSON carries the proxy settings",
+        ),
     ],
-    ids=["missing-mount", "docker-data-root", "docker-registry-default"],
+    ids=["missing-mount", "docker-data-root", "docker-registry-default", "docker-proxy-option"],
 )
 def test_role_guard_playbook(playbook: str, expected_task: str, tmp_path: Path) -> None:
     local_tmp = tmp_path / "local"

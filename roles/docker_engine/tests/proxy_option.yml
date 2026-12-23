@@ -1,0 +1,27 @@
+---
+- name: Verify how docker_engine renders the daemon proxy option
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  tasks:
+    - name: Load the role's defaults
+      ansible.builtin.include_vars:
+        file: ../defaults/main.yml
+
+    - name: Require no proxies entry without a proxy URL
+      ansible.builtin.assert:
+        that: "'proxies' not in docker_engine_daemon_json"
+
+    - name: Set a proxy URL and a registry mirror
+      ansible.builtin.set_fact:
+        docker_engine_proxy_url: http://192.0.2.10:3128
+        docker_engine_registry: registry.example.test:5000
+
+    - name: Confirm the daemon JSON carries the proxy settings
+      ansible.builtin.assert:
+        that:
+          - docker_engine_daemon_json['proxies']['http-proxy'] == 'http://192.0.2.10:3128'
+          - docker_engine_daemon_json['proxies']['https-proxy'] == 'http://192.0.2.10:3128'
+          - >-
+            docker_engine_daemon_json['proxies']['no-proxy']
+            == 'localhost,127.0.0.1,::1,registry.example.test:5000'
