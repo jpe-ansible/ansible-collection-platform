@@ -27,6 +27,7 @@ Ansible collection for base platform services. Galaxy name: `jacobpevans.platfor
 | `jacobpevans.platform.ssh_ca_trust` | ssh ca trust |
 | `jacobpevans.platform.systemd_restart_policy` | systemd restart policy |
 | `jacobpevans.platform.apt_recovery` | apt recovery |
+| `jacobpevans.platform.apt_pinned_package` | Install a package and keep it on its declared version |
 | `jacobpevans.platform.windows_baseline` | windows baseline |
 | `jacobpevans.platform.vdi_local_routes` | vdi local routes |
 | `jacobpevans.platform.workstation_connections` | workstation connections |
