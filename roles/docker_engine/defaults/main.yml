@@ -70,6 +70,19 @@ docker_engine_dns_opts: []
 docker_engine_daemon_json_dns_opts: >-
   {{ {'dns-opts': docker_engine_dns_opts} if docker_engine_dns_opts | length > 0 else {} }}
 
+# HTTP proxy the Docker daemon uses for registry pulls. Empty means direct.
+docker_engine_proxy_url: ""
+
+docker_engine_daemon_json_proxies: >-
+  {{ ({
+       'proxies': {
+         'http-proxy': docker_engine_proxy_url,
+         'https-proxy': docker_engine_proxy_url,
+         'no-proxy': (['localhost', '127.0.0.1', '::1']
+                      + ([docker_engine_registry] if docker_engine_registry | length > 0 else [])) | join(',')
+       }
+     }) if docker_engine_proxy_url | length > 0 else {} }}
+
 # Optional Docker data root. Leave this variable undefined to keep the current
 # daemon JSON unchanged. When set, docker_engine also makes docker.service wait
 # for the filesystem that backs this path.
@@ -85,7 +98,8 @@ docker_engine_daemon_json: >-
      | combine(docker_engine_daemon_json_registry)
      | combine(docker_engine_daemon_json_storage_config)
      | combine(docker_engine_daemon_json_dns_opts)
-     | combine(docker_engine_daemon_json_data_root) }}
+     | combine(docker_engine_daemon_json_data_root)
+     | combine(docker_engine_daemon_json_proxies) }}
 
 # Extra pip packages installed into the venv alongside the docker SDK (only when
 # docker_engine_manage_venv is true). Roles whose SDK modules need more than the
