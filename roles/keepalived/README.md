@@ -52,7 +52,7 @@ Included in this repo's Ansible collection; no separate install. The
 
 ## Usage
 
-Applied by `playbooks/site.yml` (Phase 8d) on the `traefik_group`, right after
+Applied by the consuming repository's play on the `traefik_group`, right after
 the `traefik` role:
 
 ```bash
