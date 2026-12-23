@@ -17,7 +17,7 @@ See [defaults/main.yml](defaults/main.yml) for the complete variable set and def
 | `docker_engine_install_fuse_overlayfs` | `true` | Install the storage driver needed by Docker on ZFS-backed LXC guests. |
 | `docker_engine_configure_daemon_json` | `false` | Apply this role's daemon settings. |
 | `docker_engine_storage_driver` | `fuse-overlayfs` | Storage driver used when daemon storage settings are applied. |
-| `docker_engine_registry` | `package_cache_registry`, or empty | Pull-through registry as `host:port`; empty means no mirror. |
+| `docker_engine_registry` | the container tagged `registry` in `tofu_data`, or empty | Registry mirror as `host:port`; `package_cache_registry` overrides it. |
 | `docker_engine_dns_opts` | `[]` | Optional resolver options for containers. |
 | `docker_engine_data_root` | unset | Optional data directory; sets daemon.json and the Docker mount dependency. |
 | `docker_engine_data_root_migrated` | `false` | Allow changing an existing non-empty Docker data root after manually migrating its data. |

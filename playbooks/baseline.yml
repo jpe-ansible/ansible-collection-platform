@@ -1,7 +1,8 @@
 ---
-# What every managed Linux guest gets: time, metrics, log forwarding and restart
-# policies. The importing playbook names its own guests in `baseline_hosts` and
-# loads `tofu_data` on localhost first. Contract: see README.md.
+# What every managed Linux guest gets: package caches, time, metrics, log
+# forwarding and restart policies. The importing playbook names its own guests
+# in `baseline_hosts` and loads `tofu_data` on localhost first. Contract: see
+# README.md.
 
 - name: Configure the guest baseline
   hosts: "{{ baseline_hosts }}"
@@ -24,6 +25,11 @@
       {%- endif -%}
       {{ servers }}
   roles:
+    # First, so every later package comes through the cache. A cache host itself
+    # sets `baseline_apt_cache: false`.
+    - role: dryvist.homelab.apt_cache_client
+      when: baseline_apt_cache | default(true)
+      tags: apt_proxy
     - role: jacobpevans.platform.ntp
       tags: ntp
     - role: jacobpevans.observability.node_exporter
@@ -40,3 +46,17 @@
     - role: jacobpevans.platform.systemd_restart_policy
       when: systemd_restart_policy_services | default([]) | length > 0
       tags: restart-policy
+  tasks:
+    - name: Check whether Docker is installed
+      ansible.builtin.stat:
+        path: /usr/bin/dockerd
+      register: docker_daemon_dockerd
+      tags: registry_mirror
+
+    # The role's restart handler reads the check above and skips `plane_host`.
+    - name: Configure the Docker daemon with the registry mirror
+      ansible.builtin.import_role:
+        name: jacobpevans.platform.docker_engine
+        tasks_from: daemon_json
+      when: docker_daemon_dockerd.stat.exists
+      tags: registry_mirror

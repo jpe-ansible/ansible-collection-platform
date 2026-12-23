@@ -22,8 +22,18 @@ docker_engine_configure_daemon_json: false
 # override this with vfs.
 docker_engine_storage_driver: fuse-overlayfs
 
-# The pull-through registry as host:port. Empty means no mirror.
-docker_engine_registry: "{{ package_cache_registry | default('', true) }}"
+# The pull-through registry as host:port: the first container tagged `registry`
+# in the published inventory. Empty means no mirror.
+docker_engine_registry: "{{ package_cache_registry | default(docker_engine_published_registry, true) }}"
+docker_engine_published_registry: >-
+  {%- set data = hostvars.get('localhost', {}).get('tofu_data', {}) -%}
+  {%- set names = [] -%}
+  {%- for name, container in (data.containers | default({}, true)).items()
+      if 'registry' in (container.tags | default([], true)) -%}
+  {%- set _ = names.append(name) -%}
+  {%- endfor -%}
+  {{ names | sort | first ~ '.' ~ data.domain ~ ':' ~ (data.constants.service_ports.registry | default(5000))
+     if names else '' }}
 
 # Common daemon settings rendered by both the site play and this install role.
 docker_engine_daemon_json_base:
