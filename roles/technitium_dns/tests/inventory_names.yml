@@ -45,6 +45,7 @@
         both-maps: {hostname: both-maps, ip: 192.0.2.99}
         addressed-vm: {hostname: addressed-vm, ip: 192.0.2.11}
         named-vm: {hostname: named-vm, ip: named-vm.guest.test}
+        switched-off-vm: {hostname: switched-off-vm, ip: 192.0.2.14, started: false}
   tasks:
     - name: Build the records
       ansible.builtin.include_role:

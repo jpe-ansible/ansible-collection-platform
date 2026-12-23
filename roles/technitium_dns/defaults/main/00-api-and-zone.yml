@@ -26,12 +26,14 @@ technitium_dns_zone_ttl: 3600
 # Every guest of the published inventory, by inventory name. The records come
 # from here, so a play needs only the DNS servers as Ansible hosts. A container
 # carries `container_ip`, a VM `ansible_host`; a name published in both maps is
-# the container. Application containers (tag `oci-app`) have no record.
+# the container. Application containers (tag `oci-app`) and VMs declared as
+# switched off have no record.
 technitium_dns_guests: >-
   {%- set guests = {} -%}
   {%- for map in ['splunk_vm', 'docker_vms', 'vms', 'containers'] -%}
   {%- for name, guest in (tofu_data[map] | default({}, true)).items()
-        if 'oci-app' not in (guest.tags | default([], true)) -%}
+        if 'oci-app' not in (guest.tags | default([], true))
+        and (map != 'vms' or guest.started | default(true) | bool) -%}
   {%- set _ = guests.update({name: dict(
         [('container_ip' if map == 'containers' else 'ansible_host', guest.ip | default('', true))]
         + ([('hostname', guest.hostname)] if guest.hostname is defined else []))}) -%}
