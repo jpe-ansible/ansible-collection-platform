@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* **technitium_dns:** read the guests from the published inventory ([#46](https://github.com/jpe-ansible/ansible-collection-platform/issues/46)) ([d443477](https://github.com/jpe-ansible/ansible-collection-platform/commit/d443477ad99a199bf15c62443edcac08c583c66d))
+
 ## [0.8.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.7.3...v0.8.0) (2026-12-23)
 
 
