@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - ntp - a dry run passes on a guest without chrony, and recognizes a container.
