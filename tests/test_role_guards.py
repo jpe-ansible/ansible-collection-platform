@@ -40,6 +40,10 @@ def test_technitium_pin_has_a_recorded_checksum() -> None:
             "Confirm the daemon JSON fallback refuses a non-empty root",
         ),
         (
+            "roles/technitium_dns/tests/inventory_names.yml",
+            "Confirm that disabled aliases leave the generated list empty",
+        ),
+        (
             "roles/docker_engine/tests/registry_default.yml",
             "Confirm the first registry of the inventory is the mirror",
         ),
@@ -48,7 +52,7 @@ def test_technitium_pin_has_a_recorded_checksum() -> None:
             "Confirm the daemon JSON carries the proxy settings",
         ),
     ],
-    ids=["missing-mount", "docker-data-root", "docker-registry-default", "docker-proxy-option"],
+    ids=["missing-mount", "docker-data-root", "dns-inventory-names", "docker-registry-default", "docker-proxy-option"],
 )
 def test_role_guard_playbook(playbook: str, expected_task: str, tmp_path: Path) -> None:
     local_tmp = tmp_path / "local"
