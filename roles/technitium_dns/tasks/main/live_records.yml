@@ -1,0 +1,35 @@
+---
+# The write tasks skip a record that the server already holds with the same type,
+# TTL and value. The parent zone is independent on every resolver, so each one
+# reads its own copy; a missing parent zone counts as empty.
+- name: Get existing records of the parent zone
+  delegate_to: localhost
+  ansible.builtin.uri:
+    url: >-
+      {{ technitium_dns_api_url }}/api/zones/records/get?token={{
+      technitium_dns_api_token }}&domain={{
+      technitium_dns_apex_domain | urlencode }}&zone={{
+      technitium_dns_apex_domain | urlencode }}&listZone=true
+    method: GET
+    return_content: true
+    timeout: "{{ technitium_dns_api_timeout }}"
+  register: technitium_dns_existing_apex_records
+  check_mode: false
+  changed_when: false
+  when: technitium_dns_apply | bool
+  no_log: true
+
+- name: Index the live address and alias records by zone and name
+  ansible.builtin.set_fact:
+    technitium_dns_live_records: >-
+      {%- set live = {} -%}
+      {%- for zone, reply in [(technitium_dns_zone, technitium_dns_existing_records),
+                              (technitium_dns_apex_domain, technitium_dns_existing_apex_records)] -%}
+      {%- for record in reply.json.response.records | default([])
+            if record.type in ['A', 'CNAME'] and not (record.disabled | default(false)) -%}
+      {%- set _ = live.setdefault((zone ~ '/' ~ record.name) | lower, []).append(
+            [record.type, record.ttl | int, (record.rData.ipAddress | default(record.rData.cname)) | lower]) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ live }}
+  no_log: true

@@ -1,14 +1,14 @@
 ---
-# Include child owners when inventory aliases need a collision check.
-- name: Get existing A records for zone
+# Every name of the zone, for the comparison before each write and for the
+# collision check of the inventory aliases.
+- name: Get existing records of the zone
   delegate_to: localhost
   ansible.builtin.uri:
     url: >-
       {{ technitium_dns_api_url }}/api/zones/records/get?token={{
       technitium_dns_api_token }}&domain={{
       technitium_dns_zone | urlencode }}&zone={{
-      technitium_dns_zone | urlencode }}&listZone={{
-      (technitium_dns_inventory_cname_records | length > 0) | ternary('true', 'false') }}
+      technitium_dns_zone | urlencode }}&listZone=true
     method: GET
     return_content: true
     timeout: "{{ technitium_dns_api_timeout }}"
@@ -19,6 +19,9 @@
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
   no_log: true
+
+- name: Read the live records the write tasks compare with
+  ansible.builtin.include_tasks: live_records.yml
 
 - name: Create A records for infrastructure hosts
   delegate_to: localhost
@@ -46,6 +49,9 @@
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
+    - >-
+      technitium_dns_live_records[(technitium_dns_zone ~ '/' ~ item.name ~ '.' ~ technitium_dns_zone) | lower]
+      | default([]) != [['A', technitium_dns_zone_ttl | int, item.ip]]
   no_log: true
 
 # `no_log: true` on the loop above hides the API's own errorMessage, so 23
@@ -66,19 +72,18 @@
       {{ _results | rejectattr('skipped', 'defined')
          | selectattr('json.status', 'defined')
          | selectattr('json.status', 'equalto', 'ok') | list | length }}
+    # On the primary a write is skipped only when the live record is right.
+    _in_place: "{{ _results | selectattr('skipped', 'defined') | list | length }}"
   ansible.builtin.assert:
     quiet: true
     that:
       - _failed | length == 0
-      # A run that publishes NOTHING must never be green. Every write failing,
-      # or every write being skipped on the node that believes it is primary,
-      # is the silent-total-no-op that let this estate serve stale DNS for
-      # weeks while each converge reported success.
-      - _written | int > 0
+      # A run that finds and publishes NOTHING must never be green.
+      - _written | int + _in_place | int > 0
     fail_msg: >-
       Infrastructure A-record publication FAILED on {{ inventory_hostname }}
       (live zone type: {{ technitium_dns_live_zone_type | default('unknown') }}).
-      wrote={{ _written }} failed={{ _failed | length }}
+      wrote={{ _written }} in_place={{ _in_place }} failed={{ _failed | length }}
       of {{ technitium_dns_a_records | length }} declared records.
       Distinct API errors: {{ _failed | map(attribute='json.errorMessage')
                               | map('default', '(none)') | unique | list | join(' | ') }}.
@@ -86,7 +91,7 @@
       SECONDARY zone and must not be writing records at all — the role's
       designation disagrees with the live server.
     success_msg: >-
-      Published {{ _written }} infrastructure A records.
+      Published {{ _written }} infrastructure A records, {{ _in_place }} were in place.
   when:
     - not ansible_check_mode
     - technitium_dns_role == 'primary'
@@ -187,6 +192,9 @@
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
+    - >-
+      technitium_dns_live_records[(technitium_dns_zone ~ '/' ~ item.name ~ '.' ~ technitium_dns_zone) | lower]
+      | default([]) != [['CNAME', technitium_dns_zone_ttl | int, (item.target ~ '.' ~ technitium_dns_zone) | lower]]
   no_log: true
 
 - name: Create extra CNAME records (verbatim FQDN target)
@@ -228,6 +236,9 @@
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
+    - >-
+      technitium_dns_live_records[(technitium_dns_zone ~ '/' ~ item.name ~ '.' ~ technitium_dns_zone) | lower]
+      | default([]) != [['CNAME', technitium_dns_zone_ttl | int, item.target | lower]]
   no_log: true
 
 # Static host A records that live outside the Proxmox inventory use the same
@@ -263,8 +274,11 @@
     # A missing target zone (e.g. the apex zone on a fresh rebuild) must NOT abort
     # the play before the critical ingress-alias records run.
     - "'no such zone' not in (technitium_dns_extra_a_result.json.errorMessage | default('') | lower)"
-  notify: Restart Technitium DNS
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
+    - >-
+      technitium_dns_live_records[(technitium_dns_extra_a_record_zone ~ '/'
+      ~ technitium_dns_extra_a_record_domain) | lower]
+      | default([]) != [['A', technitium_dns_zone_ttl | int, item.ip]]
   no_log: true

@@ -28,3 +28,6 @@ The complete variable set and defaults are split across [defaults/main](defaults
   roles:
     - jacobpevans.platform.technitium_dns
 ```
+
+The role writes only records whose type, TTL or value differs from the live zone. A dry run lists the names a real run writes and
+the live names that nothing declares; the role never deletes the latter.

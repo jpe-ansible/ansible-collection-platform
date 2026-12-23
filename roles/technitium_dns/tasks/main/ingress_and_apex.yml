@@ -109,6 +109,9 @@
     - technitium_dns_apply | bool
     # Points at the ingress VIP when published, else the single Traefik LXC's IP.
     - technitium_dns_ingress_target_ip | length > 0
+    - >-
+      technitium_dns_live_records[(technitium_dns_zone ~ '/' ~ item ~ '.' ~ technitium_dns_ingress_domain) | lower]
+      | default([]) != [['A', technitium_dns_zone_ttl | int, technitium_dns_ingress_target_ip]]
 
 - name: Configure Split Horizon app and records for multiple ingress VLANs
   ansible.builtin.include_tasks: ../split_horizon.yml
@@ -116,28 +119,10 @@
     - technitium_dns_apply | bool
     - tofu_data.ingress_vips_by_vlan | default({}) | length > 1
 
-# The SAME Traefik-fronted names also carry a record in the PARENT apex zone
-# (technitium_dns_apex_domain) left over from before this role narrowed to the
-# subdomain-only zone above. That record was never repointed at Traefik, so it
-# still answers with each service's old pre-migration backend address, which no
-# longer terminates TLS: the bare name resolves, then hangs until timeout
-# instead of failing fast or reaching the service. This task overwrites that
-# stale value in place with the same ingress target the subdomain alias above
-# already uses correctly — it never deletes a record, so it cannot touch the
-# apex zone's other content (cluster node entries, any other static record).
-# Scoped to exactly technitium_dns_ingress_aliases, the same fronted-service
-# name list the subdomain task above uses, so this self-heals on every
-# converge without a separate one-off list to maintain.
-#
-# Runs on EVERY resolver, not just the primary: unlike the subdomain zone
-# above (Secondary-type on a secondary, replicated by AXFR), the apex zone has
-# no zone-transfer relationship between resolvers at all — each one holds its
-# own independent Primary-type copy. A primary-only write here would fix one
-# resolver and leave the other answering the stale pre-migration address
-# forever, turning a uniform failure into a split one depending on which
-# resolver a client happens to query. The write is add/overwrite-only from
-# this same shared, derived alias list, so every resolver converges to
-# identical content with no ordering or conflict hazard between them.
+# The same names also have a record in the parent zone, with the same target.
+# Every resolver holds its own copy of that zone and no transfer connects them,
+# so this task runs on each one. It adds or overwrites and never deletes, so the
+# other content of the parent zone stays as it is.
 - name: Create Traefik ingress alias apex A records
   delegate_to: localhost
   ansible.builtin.uri:
@@ -169,6 +154,9 @@
   when:
     - technitium_dns_apply | bool
     - technitium_dns_ingress_target_ip | length > 0
+    - >-
+      technitium_dns_live_records[(technitium_dns_apex_domain ~ '/' ~ item ~ '.' ~ technitium_dns_apex_domain) | lower]
+      | default([]) != [['A', technitium_dns_zone_ttl | int, technitium_dns_ingress_target_ip]]
 
 # The Proxmox API/UI apex (the subdomain zone root itself) resolves directly to
 # the Proxmox node endpoint IPs when PROXMOX_IP_ADDRESSES is set. Delete the old
@@ -271,6 +259,12 @@
 
 - name: Validate and create explicitly named ingress A records
   ansible.builtin.include_tasks: explicit_ingress_names.yml
+
+- name: Preview the records in a dry run
+  ansible.builtin.include_tasks: preview_records.yml
+  when:
+    - ansible_check_mode
+    - technitium_dns_apply | bool
 
 # A transfer ACL that lists the primary's own address authorises nobody: the
 # primary does not transfer from itself, so every real secondary is refused and
