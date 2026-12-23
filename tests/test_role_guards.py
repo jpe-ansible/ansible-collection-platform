@@ -20,6 +20,14 @@ def test_log_policy_changes_no_journal_by_default() -> None:
     assert all(task.get("when") == "log_policy_journald_enabled | bool" for task in journald)
 
 
+def test_technitium_pin_has_a_recorded_checksum() -> None:
+    defaults = yaml.safe_load(
+        (COLLECTION_ROOT / "roles/technitium_install/defaults/main.yml").read_text(encoding="utf-8")
+    )
+
+    assert defaults["technitium_install_app_version"] in defaults["technitium_install_app_sha256s"]
+
+
 @pytest.mark.parametrize(
     ("playbook", "expected_task"),
     [

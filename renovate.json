@@ -2,5 +2,23 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>JacobPEvans/.github"
+  ],
+  "packageRules": [
+    {
+      "description": "The Technitium build is self-hosted: a major also moves the .NET runtime pin, so it is raised by hand.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["technitium/dns-server"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Technitium minor and patch updates get their own pull request without automerge. It stays red until the build's SHA-256 is recorded in roles/technitium_install/defaults/main.yml.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["technitium/dns-server"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "technitium",
+      "automerge": false,
+      "enabled": true
+    }
   ]
 }
