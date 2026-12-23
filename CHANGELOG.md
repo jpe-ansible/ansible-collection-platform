@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* **baseline:** add one playbook for the guest baseline ([#29](https://github.com/jpe-ansible/ansible-collection-platform/issues/29)) ([400be10](https://github.com/jpe-ansible/ansible-collection-platform/commit/400be10ac5e1f1fb2ca96da0280649aa647300fa))
+
 ## [0.4.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.3.2...v0.4.0) (2026-12-23)
 
 
