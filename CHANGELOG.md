@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.9.0...v0.9.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **technitium_dns:** write only the records that differ ([#48](https://github.com/jpe-ansible/ansible-collection-platform/issues/48)) ([163ab54](https://github.com/jpe-ansible/ansible-collection-platform/commit/163ab54a105d0a5235de58cecd5afea7d0669967))
+
 ## [0.9.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 
