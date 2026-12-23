@@ -1,0 +1,87 @@
+---
+# The record builder reads every guest from the published inventory. The guests
+# are no Ansible hosts here, and nothing contacts a DNS server.
+- name: Verify the records built from the published inventory
+  hosts: localhost
+  gather_facts: false
+  vars:
+    technitium_dns_apply: false
+    technitium_dns_zone: example.test
+    technitium_dns_host: 192.0.2.53
+    technitium_dns_proxmox_endpoint_ips: []
+    technitium_dns_ingress_aliases: [ingress-owned, INGRESS-CASE]
+    technitium_dns_explicit_ingress_names: [explicit-ingress.example.test]
+    technitium_dns_cname_records:
+      - {name: service-owned, target: service-target}
+      - {name: SERVICE-CASE, target: service-target}
+    technitium_dns_extra_cname_records:
+      - {name: extra-owned, target: extra-target.other.test}
+      - {name: EXTRA-CASE, target: extra-target.other.test}
+    technitium_dns_extra_a_records:
+      - {name: extra-a-owned, ip: 192.0.2.54, zone: example.test}
+    tofu_data:
+      containers:
+        leased-name: {hostname: leased-node, ip: leased-node.guest.test}
+        ADDRESSED-NAME: {hostname: addressed-node, ip: 192.0.2.10}
+        same-name: {hostname: same-name, ip: same-name.guest.test}
+        SAME-CASE: {hostname: same-case, ip: same-case.guest.test}
+        no-hostname: {ip: unnamed.guest.test}
+        addressed-node: {hostname: canonical-target, ip: canonical-target.guest.test}
+        ingress-owned: {hostname: ingress-target, ip: ingress-target.guest.test}
+        ingress-case: {hostname: ingress-case-target, ip: ingress-case-target.guest.test}
+        explicit-ingress: {hostname: explicit-target, ip: explicit-target.guest.test}
+        service-owned: {hostname: service-target, ip: service-target.guest.test}
+        service-case: {hostname: service-case-target, ip: service-case-target.guest.test}
+        extra-owned: {hostname: extra-target, ip: extra-target.guest.test}
+        extra-case: {hostname: extra-case-target, ip: extra-case-target.guest.test}
+        extra-a-owned: {hostname: extra-a-target, ip: extra-a-target.guest.test}
+        invalid_label: {hostname: invalid-target, ip: invalid-target.guest.test}
+        invalid.label: {hostname: dotted-target, ip: dotted-target.guest.test}
+        "-leading": {hostname: leading-target, ip: leading-target.guest.test}
+        "trailing-": {hostname: trailing-target, ip: trailing-target.guest.test}
+        both-maps: {hostname: both-maps, ip: 192.0.2.12}
+        app-container: {hostname: app-container, ip: 192.0.2.13, tags: [oci-app]}
+      vms:
+        both-maps: {hostname: both-maps, ip: 192.0.2.99}
+        addressed-vm: {hostname: addressed-vm, ip: 192.0.2.11}
+        named-vm: {hostname: named-vm, ip: named-vm.guest.test}
+  tasks:
+    - name: Build the records
+      ansible.builtin.include_role:
+        name: technitium_dns
+        tasks_from: main/build_records.yml
+
+    - name: Assert which guests get an address record
+      ansible.builtin.assert:
+        that:
+          - >-
+            technitium_dns_a_records | sort(attribute='name') == [
+              {'name': 'addressed-node', 'ip': '192.0.2.10'},
+              {'name': 'addressed-vm', 'ip': '192.0.2.11'},
+              {'name': 'both-maps', 'ip': '192.0.2.12'}]
+
+    - name: Assert that only leased containers are forwarded by name
+      ansible.builtin.assert:
+        that:
+          - "'leased-node.guest.test' in technitium_dns_dhcp_guest_fqdns"
+          - "'unnamed.guest.test' in technitium_dns_dhcp_guest_fqdns"
+          - "'named-vm.guest.test' not in technitium_dns_dhcp_guest_fqdns"
+
+    - name: Assert that aliases keep existing owners and skip invalid names
+      ansible.builtin.assert:
+        that:
+          - >-
+            technitium_dns_inventory_cname_records | sort(attribute='name') == [
+              {'name': 'addressed-name', 'target': 'addressed-node.example.test'},
+              {'name': 'leased-name', 'target': 'leased-node.guest.test'}]
+
+    - name: Rebuild the records without inventory aliases
+      ansible.builtin.include_role:
+        name: technitium_dns
+        tasks_from: main/build_records.yml
+      vars:
+        technitium_dns_inventory_name_cnames: false
+
+    - name: Confirm that disabled aliases leave the generated list empty
+      ansible.builtin.assert:
+        that: technitium_dns_inventory_cname_records == []

@@ -14,12 +14,13 @@ The complete variable set and defaults are split across [defaults/main](defaults
 | `technitium_dns_admin_user` | `admin` | API account name. |
 | `technitium_dns_admin_password` | `TECHNITIUM_DNS_ADMIN_PASSWORD` | API password from the environment. |
 | `technitium_dns_zone` | `PROXMOX_SUBDOMAIN` | Authoritative child zone. |
+| `technitium_dns_guests` | every guest in `tofu_data` | Guests whose names the zone publishes. |
 | `technitium_dns_a_records` | `[]` | Explicit A records. |
 | `technitium_dns_cname_records` | role defaults | Service CNAME aliases. |
 | `technitium_dns_forwarders` | role defaults | Upstream resolver endpoints. |
 | `technitium_dns_apex_health_check_enabled` | `true` | Enable the apex health-check timer. |
 
-## Example
+## Usage
 
 ```yaml
 - hosts: technitium_dns_group
