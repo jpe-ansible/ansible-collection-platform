@@ -1,0 +1,34 @@
+---
+# The write tasks register every declared name, and Ansible marks the ones whose
+# condition was false. The rest is what a real run writes.
+- name: Show the names a real run writes and the names nothing declares
+  vars:
+    _preview: >-
+      {%- set declared = [] -%}
+      {%- set written = [] -%}
+      {%- for result, zone in [(technitium_dns_a_record_result, technitium_dns_zone),
+                               (technitium_dns_cname_result, technitium_dns_zone),
+                               (technitium_dns_extra_cname_result, technitium_dns_zone),
+                               (technitium_dns_extra_a_result, technitium_dns_zone),
+                               (technitium_dns_ingress_result, technitium_dns_ingress_domain),
+                               (technitium_dns_ingress_apex_alias_result, technitium_dns_apex_domain),
+                               (technitium_dns_explicit_ingress_result, '')] -%}
+      {%- for row in result.results | default([]) -%}
+      {%- set name = row.item if row.item is string
+            else row.item.name ~ '.' ~ (row.item.zone | default(zone)) -%}
+      {%- set name = (name ~ '.' ~ zone if row.item is string and zone else name) | lower -%}
+      {%- set _ = declared.append(name) -%}
+      {%- if 'false_condition' not in row -%}{%- set _ = written.append(name) -%}{%- endif -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {%- for record in technitium_dns_inventory_cname_records -%}
+      {%- set _ = declared.append((record.name ~ '.' ~ technitium_dns_zone) | lower) -%}
+      {%- endfor -%}
+      {%- if technitium_dns_proxmox_endpoint_a_records or technitium_dns_ingress_apex -%}
+      {%- set _ = declared.append(technitium_dns_zone | lower) -%}
+      {%- endif -%}
+      {{ {'written': written | unique | sort,
+          'undeclared': technitium_dns_live_records | map('regex_replace', '^[^/]*/', '')
+                        | reject('in', declared) | unique | sort} }}
+  ansible.builtin.debug:
+    var: _preview

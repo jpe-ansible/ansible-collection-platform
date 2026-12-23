@@ -41,3 +41,6 @@
     - technitium_dns_apply | bool
     - technitium_dns_ingress_target_ip | length > 0
     - _ingress_record_zone != technitium_dns_zone or technitium_dns_role == 'primary'
+    - >-
+      technitium_dns_live_records[(_ingress_record_zone ~ '/' ~ item) | lower]
+      | default([]) != [['A', technitium_dns_zone_ttl | int, technitium_dns_ingress_target_ip]]
