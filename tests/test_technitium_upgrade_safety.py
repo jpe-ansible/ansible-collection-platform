@@ -77,7 +77,6 @@ class TechnitiumUpgradeSafety(unittest.TestCase):
         )
         self.assertEqual(rendered.strip(), "False")
 
-
     def test_changed_build_is_staged_switched_restarted_then_checked_before_cleanup(self):
         deployment = _task(self.upgrade, "Deploy the pinned Technitium build from local state")
         block = deployment["block"]
