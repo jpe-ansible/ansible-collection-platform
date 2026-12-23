@@ -17,6 +17,19 @@ permissions:
   pull-requests: read
 
 jobs:
+  ci:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
+    with:
+      molecule: true
+      molecule_scenarios: '["proxmox_backup_server"]'
+      molecule_scenario_filters: |
+        proxmox_backup_server:
+          - 'roles/proxmox_backup_server/**'
+          - 'molecule/proxmox_backup_server/**'
+
   collection-ci:
     permissions:
       contents: read
@@ -30,7 +43,7 @@ jobs:
         python -m pytest -vv
 
   gate:
-    needs: [collection-ci]
+    needs: [ci, collection-ci]
     # Always runs, even on cancellation, so a failed or cancelled job fails `gate / Merge Gate`.
     if: ${{ always() }}
     permissions:
