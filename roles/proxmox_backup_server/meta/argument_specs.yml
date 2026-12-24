@@ -1,0 +1,211 @@
+---
+argument_specs:
+  main:
+    short_description: Install Proxmox Backup Server from the community repository and declare one datastore on it.
+    description:
+      - Install the server packages from the community component of the
+        vendor repository, and remove the subscription-gated repository the
+        package ships enabled so package updates keep working without a
+        subscription.
+      - Declare one datastore on a caller-chosen path, on a dedicated by-id
+        disk the role formats and mounts or on a pre-mounted path it verifies,
+        then reconcile the prune, verify, and garbage-collection jobs against
+        it.
+      - Optionally create the backup API identity the virtualization nodes use
+        and publish its connection fields to OpenBao.
+      - Install an hourly timer that appends the data-protection status file
+        the log pipeline ships.
+    options:
+      proxmox_backup_server_repo_url:
+        type: str
+        default: http://download.proxmox.com/debian/pbs
+        description:
+          - Base URL of the vendor package repository the server is installed
+            from.
+      proxmox_backup_server_repo_component:
+        type: str
+        default: pbs-no-subscription
+        description:
+          - Repository component that carries the community build; the role
+            never adds the subscription-gated component.
+      proxmox_backup_server_repo_suite:
+        type: str
+        description:
+          - Repository suite the packages are pinned to; the role derives it
+            from the host's own Debian release codename, so the repository
+            follows a distribution upgrade.
+      proxmox_backup_server_release_key_url:
+        type: str
+        description:
+          - URL of the per-release archive signing key the role downloads; the
+            role builds it from the configured repository suite.
+      proxmox_backup_server_keyring_path:
+        type: path
+        default: /etc/apt/keyrings/proxmox-release.gpg
+        description:
+          - File the signing key is written to; the repository entry trusts
+            the packages it signs through it.
+      proxmox_backup_server_datastore_name:
+        type: str
+        default: ""
+        description:
+          - Name of the single datastore the role declares and reconciles; the
+            role fails while this is empty or holds characters outside letters,
+            digits, dot, underscore, and dash.
+      proxmox_backup_server_datastore_path:
+        type: str
+        default: ""
+        description:
+          - Absolute filesystem path of the datastore directory; the role fails
+            while this is empty.
+      proxmox_backup_server_user:
+        type: str
+        default: backup
+        description:
+          - System account the package creates; the role owns the datastore and
+            runtime directories with it so the daemon can write chunks.
+      proxmox_backup_server_group:
+        type: str
+        default: backup
+        description:
+          - Group paired with the account above, which owns the datastore and
+            runtime directories.
+      proxmox_backup_server_datastore_device:
+        type: str
+        default: ""
+        description:
+          - Stable /dev/disk/by-id (or by-uuid, by-path) path of a dedicated
+            datastore disk the role formats and mounts; empty means the
+            datastore path is already a mount of its own, which the role
+            verifies without formatting anything.
+      proxmox_backup_server_datastore_fstype:
+        type: str
+        default: ext4
+        description:
+          - Filesystem the role creates on a dedicated datastore disk and
+            refuses to replace with another.
+      proxmox_backup_server_timezone:
+        type: str
+        default: Etc/UTC
+        description:
+          - Timezone the role sets on the host before declaring the maintenance
+            jobs, whose schedules are calendar events in the server's own
+            timezone.
+      proxmox_backup_server_prune_job_id:
+        type: str
+        default: pve-backups-prune
+        description:
+          - Identifier of the prune job the role creates and reconciles; the
+            status script matches prune tasks against it.
+      proxmox_backup_server_prune_schedule:
+        type: str
+        default: "06:55"
+        description:
+          - Calendar event that runs the prune job.
+      proxmox_backup_server_prune_keep_daily:
+        type: int
+        default: 7
+        description:
+          - Number of daily snapshots the prune job keeps.
+      proxmox_backup_server_prune_keep_weekly:
+        type: int
+        default: 4
+        description:
+          - Number of weekly snapshots the prune job keeps.
+      proxmox_backup_server_prune_keep_monthly:
+        type: int
+        default: 6
+        description:
+          - Number of monthly snapshots the prune job keeps.
+      proxmox_backup_server_gc_schedule:
+        type: str
+        default: "sat 08:23"
+        description:
+          - Calendar event for datastore garbage collection; the role sets it
+            on the datastore when it differs.
+      proxmox_backup_server_verify_job_id:
+        type: str
+        default: pve-backups-verify
+        description:
+          - Identifier of the verify job the role creates and reconciles; the
+            status script matches verify tasks against it.
+      proxmox_backup_server_verify_schedule:
+        type: str
+        default: "sun 08:29"
+        description:
+          - Calendar event that runs the periodic verify job.
+      proxmox_backup_server_verify_ignore_verified:
+        type: bool
+        default: true
+        description:
+          - Whether the verify job skips snapshots it has already verified.
+      proxmox_backup_server_verify_outdated_after:
+        type: int
+        default: 30
+        description:
+          - Number of days after which a verified snapshot is verified again.
+      proxmox_backup_server_verify_new:
+        type: bool
+        default: true
+        description:
+          - Whether each snapshot is verified when its backup ends, alongside
+            the periodic verify job.
+      proxmox_backup_server_publish_openbao:
+        type: bool
+        default: false
+        description:
+          - Whether the role creates the backup API identity and publishes its
+            connection fields to OpenBao; nothing is published while this is
+            false.
+      proxmox_backup_server_openbao_mount:
+        type: str
+        default: secret
+        description:
+          - KV v2 mount that holds the published connection fields.
+      proxmox_backup_server_openbao_path:
+        type: str
+        default: platform/pbs/pve-nodes
+        description:
+          - KV v2 path under the mount that holds the published connection
+            fields; other fields at the path are left alone.
+      proxmox_backup_server_backup_user_id:
+        type: str
+        default: pve-backup@pbs
+        description:
+          - PBS user account the backup identity runs under; the role creates
+            it when absent and grants it datastore backup permission.
+      proxmox_backup_server_backup_token_name:
+        type: str
+        default: pve
+        description:
+          - Name of the API token the role mints under the backup user when PBS
+            has none; PBS returns its secret only at creation.
+      proxmox_backup_server_status_directory:
+        type: path
+        default: /var/log/data-protection
+        description:
+          - Directory the hourly status timer appends the data-protection
+            status file in.
+      proxmox_backup_server_status_randomized_delay_sec:
+        type: int
+        default: 600
+        description:
+          - Seconds of randomized delay the hourly status timer adds before it
+            runs, so its ticks do not all fire on the hour.
+      proxmox_backup_server_snapshot_max_age_hours:
+        type: int
+        default: 26
+        description:
+          - Age in hours above which the status script reports the newest
+            datastore snapshot as stale.
+      proxmox_backup_server_datastore_create_retries:
+        type: int
+        default: 90
+        description:
+          - Read-back attempts after datastore creation, because the datastore
+            list can lag the worker that builds the chunk store.
+      proxmox_backup_server_datastore_create_delay:
+        type: int
+        default: 10
+        description:
+          - Seconds between the datastore read-back attempts after creation.
