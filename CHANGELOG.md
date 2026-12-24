@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.14.0...v0.15.0) (2026-12-24)
+
+
+### Features
+
+* describe the arguments of proxmox_backup_server ([#62](https://github.com/jpe-ansible/ansible-collection-platform/issues/62)) ([0b61a2d](https://github.com/jpe-ansible/ansible-collection-platform/commit/0b61a2dc3813835fcad8fd33831a8a93c7b8e25d))
+
 ## [0.14.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.13.0...v0.14.0) (2026-12-24)
 
 
