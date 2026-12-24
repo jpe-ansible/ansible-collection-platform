@@ -1,0 +1,393 @@
+---
+argument_specs:
+  main:
+    short_description: Run the reverse proxy that fronts the estate's web services over HTTPS.
+    description:
+      - Install the pinned proxy binary under systemd, render the static and
+        dynamic configuration, and let the proxy fetch and auto-renew a single
+        wildcard certificate through a DNS-01 challenge, so purely internal
+        services still get a valid public certificate.
+      - Fronted routers and services are generated from the inventory's ingress
+        table; each row becomes a hostname under the base domain, optionally
+        gated by the identity portal, confined to source ranges, or published
+        through a loopback tunnel entry point.
+      - The dashboard is never exposed without authentication; it is gated by
+        the identity portal, with a basic-auth break-glass router on a private
+        listener as a fallback that depends on neither the portal nor DNS.
+    options:
+      traefik_version:
+        type: str
+        default: "3.8.2"
+        description:
+          - Version of the proxy binary the role installs; the download is
+            skipped when the installed binary already reports this version.
+      traefik_arch:
+        type: str
+        default: amd64
+        description:
+          - Target architecture of the binary; forms the release archive
+            filename together with the pinned version.
+      traefik_release_base:
+        type: str
+        default: "https://github.com/traefik/traefik/releases/download"
+        description:
+          - Base URL the release archive is downloaded from.
+      traefik_release_file:
+        type: str
+        description:
+          - Release archive filename; built from the pinned version and the
+            target architecture.
+      traefik_release_url:
+        type: str
+        description:
+          - Full download URL of the release archive; built from the release
+            base, the pinned version, and the archive filename.
+      traefik_bin_path:
+        type: path
+        default: /usr/local/bin/traefik
+        description:
+          - Path the proxy binary is installed to; the service unit starts it
+            from there.
+      traefik_user:
+        type: str
+        default: traefik
+        description:
+          - System account the proxy runs as.
+      traefik_group:
+        type: str
+        default: traefik
+        description:
+          - Group the proxy runs as; owns the configuration directories and
+            files.
+      traefik_config_dir:
+        type: path
+        default: /etc/traefik
+        description:
+          - Root of the proxy configuration tree; holds the static
+            configuration and serves as the service account's home.
+      traefik_dynamic_dir:
+        type: path
+        default: /etc/traefik/dynamic
+        description:
+          - Directory the proxy watches for the dynamic configuration holding
+            routers, services, transports, and middlewares.
+      traefik_acme_dir:
+        type: path
+        default: /etc/traefik/acme
+        description:
+          - Directory holding the certificate solver's storage.
+      traefik_acme_storage:
+        type: path
+        default: /etc/traefik/acme/acme.json
+        description:
+          - File the certificate solver stores issued certificates in; created
+            with owner-only permissions because the solver refuses a looser
+            mode.
+      traefik_acme_env_file:
+        type: path
+        default: /etc/traefik/acme.env
+        description:
+          - Root-only environment file the service unit reads for the DNS
+            solver's cloud credentials, keeping them out of the world-readable
+            configuration and off the process arguments.
+      traefik_base_domain:
+        type: str
+        description:
+          - Base domain every fronted service hangs under; taken from the
+            PROXMOX_SUBDOMAIN environment variable, and a live run stops while
+            it is empty.
+      traefik_acme_ca_server:
+        type: str
+        default: "https://acme-v02.api.letsencrypt.org/directory"
+        description:
+          - ACME endpoint the certificate is requested from.
+      traefik_acme_email:
+        type: str
+        description:
+          - Optional contact address the certificate authority sends expiry
+            notices to; taken from an environment variable, and left out of
+            the certificate configuration while empty.
+      traefik_acme_aws_access_key_id:
+        type: str
+        no_log: true
+        description:
+          - Access key id of the least-privilege DNS solver account; taken
+            from the AWS_ACME_ACCESS_KEY_ID environment variable, and a live
+            run stops while it is empty.
+      traefik_acme_aws_secret_access_key:
+        type: str
+        no_log: true
+        description:
+          - Secret access key of the DNS solver account; taken from the
+            AWS_ACME_SECRET_ACCESS_KEY environment variable, and a live run
+            stops while it is empty.
+      traefik_acme_route53_zone_id:
+        type: str
+        description:
+          - Id of the hosted zone the DNS-01 challenge records are written
+            to; taken from an environment variable, and left out of the
+            credentials file when the solver discovers zones by itself.
+      traefik_acme_route53_discovery:
+        type: bool
+        description:
+          - Whether the solver must locate hosted zones by name itself;
+            derived as true when any route asks for a TLS domain outside the
+            base domain, which lets the credentials file drop the zone id.
+      traefik_acme_aws_region:
+        type: str
+        description:
+          - Cloud region the DNS solver talks to; taken from an environment
+            variable, falling back to us-east-1.
+      traefik_acme_dns_resolvers:
+        type: list
+        elements: str
+        default:
+          - "1.1.1.1:53"
+          - "8.8.8.8:53"
+        description:
+          - DNS resolvers the solver uses to check challenge propagation
+            before asking the certificate authority to validate.
+      traefik_acme_disable_propagation_check:
+        type: bool
+        default: true
+        description:
+          - Whether the solver skips its propagation pre-check and waits a
+            fixed delay instead; the pre-check would resolve the challenge
+            name against the internal DNS server, which does not hold the
+            public record.
+      traefik_acme_delay_before_checks:
+        type: str
+        default: "60s"
+        description:
+          - How long the solver waits before validating the challenge,
+            covering publication latency in the public zone.
+      traefik_dashboard_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether the proxy's API and dashboard are served; the dashboard
+            router is only rendered while this is true.
+      traefik_dashboard_user:
+        type: str
+        default: admin
+        description:
+          - Username the dashboard's basic-auth credentials carry.
+      traefik_dashboard_users_file:
+        type: path
+        default: /etc/traefik/dashboard.htpasswd
+        description:
+          - File holding the bcrypt hash the dashboard authenticates
+            against; generated on the host from the password stored in the
+            secret store, so no credential is ever committed.
+      traefik_dashboard_password_file:
+        type: path
+        default: /etc/traefik/.dashboard_password
+        description:
+          - Root-only file holding the dashboard password in plaintext so
+            later runs can verify it against the stored value.
+      traefik_dashboard_password_resync_from_openbao:
+        type: bool
+        default: false
+        description:
+          - One-run recovery switch; when true and the local password copies
+            differ from the stored value, the role backs them up and rewrites
+            them from the store.
+      traefik_dashboard_sso:
+        type: bool
+        default: true
+        description:
+          - Whether the dashboard is gated by the identity portal instead of
+            the generated basic-auth pair; the portal only fronts the
+            dashboard when the inventory publishes an identity route.
+      traefik_dashboard_breakglass_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether a break-glass dashboard router is served on its own
+            private listener with basic-auth only, so the dashboard stays
+            reachable when the identity portal is down.
+      traefik_dashboard_breakglass_port:
+        type: int
+        default: 8083
+        description:
+          - Port the break-glass listener binds.
+      traefik_dashboard_breakglass_entrypoint:
+        type: str
+        default: dashboardbg
+        description:
+          - Name of the entry point the break-glass listener is defined
+            under.
+      traefik_openbao_oauth_callback_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether a dedicated exact-path router receives the OAuth
+            authorization code; it uses the proxy's internal noop service, so
+            no application persists the code.
+      traefik_openbao_oauth_callback_path:
+        type: str
+        default: /oauth/slack/callback
+        description:
+          - The exact path the OAuth callback router matches.
+      traefik_openbao_oauth_callback_priority:
+        type: int
+        default: 10000
+        description:
+          - Router priority of the OAuth callback router, set high enough
+            that the exact-path rule wins over the other routers.
+      traefik_metrics_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether the proxy serves metrics on a dedicated entry point that
+            is never reachable from the public listener.
+      traefik_metrics_port:
+        type: int
+        description:
+          - Port the metrics entry point binds; taken from the inventory's
+            ingress metrics port variable, falling back to 8082, so a scrape
+            target on another host reaches the same port.
+      traefik_metrics_entrypoint:
+        type: str
+        default: metrics
+        description:
+          - Name of the entry point the metrics are served under.
+      traefik_metrics_add_routers_labels:
+        type: bool
+        default: true
+        description:
+          - Whether metric series carry router labels, which turns the proxy
+            into a per-service request source without any application-side
+            work.
+      traefik_tracing_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether the proxy exports traces over OTLP/HTTP; nothing is
+            exported while the collector base URL is empty.
+      traefik_tracing_service_name:
+        type: str
+        default: traefik
+        description:
+          - Service name the exported traces carry.
+      traefik_tracing_sample_rate:
+        type: float
+        default: 1.0
+        description:
+          - Head sampling rate for traces; lower it when trace ingest becomes
+            the constraint rather than the question being answered.
+      traefik_tracing_otlp_base_url:
+        type: str
+        description:
+          - Base URL of the trace collector; taken from the telemetry row of
+            the built ingress routes, and empty when no such row exists,
+            which switches tracing off.
+      traefik_wall_kiosk_clients:
+        type: list
+        elements: str
+        description:
+          - Client names allowed to bypass the identity portal on kiosk
+            routes; taken from a comma-separated environment variable, and
+            empty renders no kiosk router.
+      traefik_wall_kiosk_route_names:
+        type: list
+        elements: str
+        description:
+          - Names of the single sign-on routes eligible for the kiosk bypass;
+            taken from the inventory variable holding the wall's slide list.
+      traefik_wall_kiosk_networks:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Networks allowed to use the kiosk bypass; resolved on the host
+            from the kiosk client names, and empty renders no kiosk router.
+      traefik_tls_min_version:
+        type: str
+        default: VersionTLS12
+        description:
+          - Minimum TLS version every router accepts.
+      traefik_tls_curve_preferences:
+        type: list
+        elements: str
+        default:
+          - X25519MLKEM768
+          - X25519
+          - CurveP256
+          - CurveP384
+        description:
+          - Key-exchange groups offered during the TLS handshake,
+            post-quantum first so capable clients negotiate a
+            quantum-resistant exchange while the classical groups keep older
+            clients working; an empty list restores the proxy's own defaults.
+      traefik_tls_sni_strict:
+        type: bool
+        default: false
+        description:
+          - Whether clients that send no server name are refused; enable only
+            after confirming every client of the ingress sends one.
+      traefik_manage_services:
+        type: bool
+        default: true
+        description:
+          - Whether the binary is downloaded and the service installed and
+            started; CI and template-render runs set it false to only render
+            the configuration.
+      traefik_ingress_routes:
+        type: list
+        elements: dict
+        description:
+          - Rows of the ingress table published from the infrastructure
+            inventory; each row becomes one router and service, and the table
+            is the single source for fronted services.
+      traefik_public_ingress:
+        type: raw
+        description:
+          - Public-ingress publishing record; taken from the published
+            inventory, and the loopback tunnel entry point and the tunnel
+            routers only render while it is set.
+      traefik_public_entrypoint:
+        type: str
+        default: tunnel
+        description:
+          - Name of the loopback-only entry point the public tunnel routers
+            listen on.
+      traefik_health_check_interval:
+        type: str
+        default: "10s"
+        description:
+          - Default interval between backend health checks; a route's own
+            value from the ingress table always wins.
+      traefik_health_check_timeout:
+        type: str
+        default: "5s"
+        description:
+          - Default timeout of a backend health check.
+      traefik_health_check_interval_overrides:
+        type: dict
+        default: {}
+        description:
+          - Per-route interval overrides keyed by route name; applied when
+            the route's own row does not set one.
+      traefik_backend_dial_timeout:
+        type: str
+        default: "10s"
+        description:
+          - How long the proxy waits to establish a connection to a backend;
+            applied as the default transport for every fronted service, so a
+            dead backend fails fast instead of hanging.
+      traefik_backend_response_header_timeout:
+        type: str
+        default: "120s"
+        description:
+          - How long the proxy waits for a backend's response headers before
+            failing the request; generous because it must not cut off a
+            backend that computes before answering, and a route whose row
+            sets its own value gets a transport of its own.
+      traefik_backend_read_idle_timeout:
+        type: str
+        default: "30s"
+        description:
+          - How long an open HTTP/2 backend connection may sit without a
+            frame before the proxy re-checks it; only named transports carry
+            it.
