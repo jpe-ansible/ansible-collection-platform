@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Wait for package-manager locks and repair interrupted package state.
+    description:
+      - Wait for the dpkg and apt lock files to clear, complete any pending
+        dpkg configuration, and repair broken dependencies without removing
+        packages.
+    options:
+      apt_recovery_lock_retries:
+        type: int
+        default: 36
+        description:
+          - Number of checks the role makes while waiting for the
+            package-manager locks to clear.
+      apt_recovery_lock_delay:
+        type: int
+        default: 5
+        description:
+          - Seconds between checks while waiting for the package-manager
+            locks to clear.
+      apt_recovery_lock_paths:
+        type: list
+        elements: str
+        default:
+          - /var/lib/dpkg/lock-frontend
+          - /var/lib/dpkg/lock
+          - /var/lib/apt/lists/lock
+          - /var/cache/apt/archives/lock
+        description:
+          - Lock files that must be clear before the role repairs packages.

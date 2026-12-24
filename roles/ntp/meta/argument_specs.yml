@@ -1,0 +1,73 @@
+---
+argument_specs:
+  main:
+    short_description: Synchronize the system clock with chrony.
+    description:
+      - Install chrony, render and validate the chrony configuration, and keep
+        the chrony service running on hosts. Inside system containers the unit
+        is stopped, disabled and masked, because a container shares the host
+        kernel clock.
+    options:
+      ntp_servers:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Internal NTP servers to sync from; each entry is a full chrony
+            server directive. When non-empty, ntp_pools is ignored.
+      ntp_pools:
+        type: list
+        elements: str
+        default:
+          - "0.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"
+          - "1.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"
+          - "2.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"
+          - "3.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"
+        description:
+          - Public NTP pool fallbacks, used only when ntp_servers is empty.
+      ntp_serve:
+        type: bool
+        default: false
+        description:
+          - Serve NTP to other machines on ntp_allow_cidrs by emitting allow
+            directives for them.
+      ntp_allow_cidrs:
+        type: list
+        elements: str
+        default: []
+        description:
+          - CIDRs permitted to query this host as an NTP server; only used
+            when ntp_serve is true.
+      ntp_makestep_threshold:
+        type: float
+        default: 1.0
+        description:
+          - Clock offset in seconds above which chrony steps the clock rather
+            than slewing it.
+      ntp_makestep_limit:
+        type: int
+        default: -1
+        description:
+          - Number of updates that may step the clock; -1 allows any update
+            to step it.
+      ntp_rtcsync:
+        type: bool
+        default: true
+        description:
+          - Write the corrected system time back to the hardware clock.
+      ntp_service_state:
+        type: str
+        default: started
+        description:
+          - Desired state of the chrony service on hosts.
+      ntp_service_enabled:
+        type: bool
+        default: true
+        description:
+          - Start the chrony service at boot on hosts.
+      ntp_config_file:
+        type: path
+        default: /etc/chrony/chrony.conf
+        description:
+          - Path of the chrony configuration file the role renders and
+            validates.
