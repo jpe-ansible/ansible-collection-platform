@@ -1,0 +1,331 @@
+---
+argument_specs:
+  main:
+    short_description: Load-balance syslog and metrics traffic to collector backends over TCP and UDP.
+    description:
+      - Install the load balancer packages, render the TCP and UDP
+        configurations from the published inventory, and keep both services
+        running; the rendered files are validated by the services' own
+        parsers before they replace the running ones.
+      - The TCP balancer carries the syslog, site-to-site, metrics, and
+        optional HTTP/HTTPS frontends; the UDP stream proxy carries the
+        datagram listeners; every frontend forwards to backend hosts taken
+        from the inventory groups.
+      - A drop-in adds restart-on-failure to both services, and the run
+        verifies every expected port is bound before it finishes, restarting
+        the stream proxy when a listener failed to bind.
+    options:
+      haproxy_package_name:
+        type: str
+        default: haproxy
+        description:
+          - Name of the load balancer package the role installs.
+      haproxy_nginx_packages:
+        type: list
+        elements: str
+        default:
+          - nginx
+          - libnginx-mod-stream
+        description:
+          - Packages installed for the UDP stream proxy; the second entry is
+            the stream module the rendered UDP configuration depends on.
+      haproxy_service_name:
+        type: str
+        default: haproxy
+        description:
+          - Name of the TCP load balancer service the role starts, verifies,
+            and reloads.
+      haproxy_service_state:
+        type: str
+        default: started
+        description:
+          - State the TCP load balancer service is driven to.
+      haproxy_service_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether the TCP load balancer service is enabled at boot.
+      haproxy_nginx_service_name:
+        type: str
+        default: nginx
+        description:
+          - Name of the UDP stream proxy service the role starts, verifies,
+            and restarts.
+      haproxy_nginx_service_state:
+        type: str
+        default: started
+        description:
+          - State the UDP stream proxy service is driven to.
+      haproxy_nginx_service_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether the UDP stream proxy service is enabled at boot.
+      haproxy_nginx_restart_sec:
+        type: int
+        default: 5
+        description:
+          - Seconds the UDP stream proxy waits before restarting after a
+            failure; written into a drop-in that adds crash recovery the
+            vendor unit does not carry itself.
+      haproxy_syslog_routing:
+        type: dict
+        description:
+          - Map of traffic family names to the standard and high port
+            numbers each family uses; taken from the inventory constants
+            published for the local host, and the run stops when those
+            constants are absent.
+      haproxy_syslog_port_mappings:
+        type: list
+        elements: dict
+        description:
+          - One entry per traffic family, each with a frontend port, a
+            backend port, and the family name; derived from the routing map,
+            where standard frontends forward to high backend ports and high
+            frontends pass through unchanged, so both port ranges stay
+            served.
+      haproxy_netflow_port:
+        type: dict
+        default:
+          frontend: 2055
+          backend: 2055
+        description:
+          - Frontend and backend ports of the UDP flow-export listener; the
+            stream proxy forwards the frontend port to the backend port
+            unchanged.
+      haproxy_macos_syslog_port:
+        type: dict
+        description:
+          - Frontend and backend ports of the dedicated desktop syslog
+            relay; taken from the macos family of the routing map, falling
+            back to 521 and 1521 when the family is absent.
+      haproxy_macos_udp_relay_enabled:
+        type: bool
+        description:
+          - Whether the dedicated desktop syslog relay listener is rendered;
+            derived as true only while the routing map does not carry the
+            macos family, because the generic per-family loop then serves the
+            same listener and a duplicate would break the stream proxy.
+      haproxy_cribl_s2s_port:
+        type: int
+        description:
+          - Port of the TCP frontend that carries site-to-site log streams
+            from remote edge nodes; taken from the published inventory
+            constants, and the run stops when the constant is absent.
+      haproxy_cribl_pve_metrics_port:
+        type: int
+        description:
+          - Port of the TCP frontend that receives the virtualization
+            platform's native metric-server traffic; taken from the published
+            inventory constants, and the run stops when the constant is
+            absent.
+      haproxy_cribl_s2s_metrics_port:
+        type: int
+        description:
+          - Port of the TCP frontend dedicated to site-to-site metric events,
+            split from the log-stream port so the collector routes by listener
+            rather than by payload inspection; taken from the published
+            inventory constants, and the run stops when the constant is
+            absent.
+      haproxy_cribl_hec_port:
+        type: int
+        description:
+          - Port of the TCP frontend that receives the deployment tooling's
+            HTTP event-collection ingest; taken from the inventory variable
+            the playbooks set for that port, and the run stops when the
+            variable is undefined.
+      haproxy_ai_log_mappings:
+        type: dict
+        description:
+          - Map of AI log-stream names to the port each stream ingests on;
+            one frontend and backend pair is rendered per entry toward the
+            collector backends, and the map falls back to empty when the
+            published constants do not carry it.
+      haproxy_syslog_backend_servers:
+        type: list
+        elements: dict
+        description:
+          - Backend hosts the syslog frontends forward to; taken from the
+            inventory group of syslog collector hosts, and an empty group
+            renders no syslog backends.
+      haproxy_ipfix_backend_servers:
+        type: list
+        elements: dict
+        description:
+          - Backend hosts the flow-export frontends forward to; taken from
+            the inventory group of flow-processing collector hosts.
+      haproxy_listen_ports:
+        type: list
+        elements: int
+        description:
+          - Frontend ports the run waits for the TCP load balancer to bind
+            before it finishes; derived from the frontend port of every
+            syslog mapping.
+      haproxy_nginx_udp_ports:
+        type: list
+        elements: int
+        description:
+          - UDP ports the run checks are bound after the stream proxy starts,
+            restarting the proxy when any are missing; derived from the
+            frontend ports of the syslog mappings plus the flow-export
+            frontend.
+      haproxy_health_check_interval:
+        type: int
+        default: 5000
+        description:
+          - Milliseconds between backend health-check probes on the TCP
+            frontends.
+      haproxy_stats_enabled:
+        type: bool
+        default: true
+        description:
+          - Whether the statistics dashboard listener is rendered.
+      haproxy_stats_port:
+        type: int
+        default: 8404
+        description:
+          - Port the statistics dashboard listens on.
+      haproxy_stats_user:
+        type: str
+        default: admin
+        description:
+          - Account name the statistics dashboard requires to log in.
+      haproxy_stats_password:
+        type: str
+        no_log: true
+        description:
+          - Password paired with the dashboard account; read from the
+            HAPROXY_STATS_PASSWORD environment variable when the
+            configuration is rendered, and the rendering task hides it from
+            output.
+      haproxy_algorithm:
+        type: str
+        default: roundrobin
+        description:
+          - Load-balancing algorithm every TCP backend uses to pick a
+            server.
+      haproxy_config_file:
+        type: path
+        default: /etc/haproxy/haproxy.cfg
+        description:
+          - Path of the main load balancer configuration; the role backs it
+            up, renders it, validates it with the balancer's own parser, and
+            reloads on change.
+      haproxy_nginx_config_file:
+        type: path
+        default: /etc/nginx/nginx.conf
+        description:
+          - Path of the UDP stream proxy's main configuration; the role
+            validates it with the proxy's own parser before replacing the
+            running one.
+      haproxy_nginx_stream_config_file:
+        type: path
+        default: /etc/nginx/streams.d/syslog-lb.conf
+        description:
+          - Path of the rendered UDP stream configuration; the main
+            configuration includes this directory.
+      haproxy_mode_tcp:
+        type: str
+        default: tcp
+        description:
+          - Protocol mode used by every TCP frontend and backend.
+      haproxy_mode_http:
+        type: str
+        default: http
+        description:
+          - Protocol mode used by the statistics dashboard and the optional
+            HTTP/HTTPS reverse proxy.
+      haproxy_log_option_tcp:
+        type: str
+        default: tcplog
+        description:
+          - Logging preset written for the TCP defaults section.
+      haproxy_log_option_http:
+        type: str
+        default: httplog
+        description:
+          - Logging preset written for the HTTP frontends of the reverse
+            proxy.
+      haproxy_ssl_ca_base:
+        type: path
+        default: /etc/ssl/certs
+        description:
+          - Directory the balancer reads certificate-authority material from.
+      haproxy_ssl_crt_base:
+        type: path
+        default: /etc/ssl/private
+        description:
+          - Directory the balancer reads leaf certificates from; the
+            reverse-proxy entries point here.
+      haproxy_timeout_connect:
+        type: int
+        default: 5000
+        description:
+          - Milliseconds to wait for a backend connection to establish.
+      haproxy_timeout_client:
+        type: int
+        default: 60000
+        description:
+          - Milliseconds of client-side inactivity before a TCP session is
+            dropped.
+      haproxy_timeout_server:
+        type: int
+        default: 60000
+        description:
+          - Milliseconds of backend-side inactivity before a TCP session is
+            dropped.
+      haproxy_timeout_tunnel:
+        type: int
+        default: 3600000
+        description:
+          - Ceiling for long-lived tunnels once established; the health-check
+            timeout must not cut idle senders, so this replaces the client
+            and server timeouts on those sessions.
+      haproxy_stats_timeout:
+        type: str
+        default: 30s
+        description:
+          - Inactivity timeout of the statistics dashboard connection.
+      haproxy_stats_refresh:
+        type: str
+        default: 10s
+        description:
+          - Interval at which the statistics dashboard page refreshes itself.
+      haproxy_http_enabled:
+        type: bool
+        default: false
+        description:
+          - Whether the HTTP/HTTPS reverse proxy section is rendered; the
+            section also needs at least one frontend entry.
+      haproxy_http_port:
+        type: int
+        default: 80
+        description:
+          - Port the HTTP frontend binds; it redirects every request to
+            HTTPS.
+      haproxy_https_port:
+        type: int
+        default: 443
+        description:
+          - Port the HTTPS frontend binds; it carries the service
+            certificates and routes by host header.
+      haproxy_http_redirect_code:
+        type: int
+        default: 301
+        description:
+          - Status code the HTTP frontend redirects with.
+      haproxy_http_forwardfor:
+        type: bool
+        default: true
+        description:
+          - Whether the HTTPS frontend appends the client address to the
+            forwarded-for header.
+      haproxy_http_frontends:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - One entry per reverse-proxied service, each with a name, the host
+            name the request must carry, the backend host and port to forward
+            to, and the certificate path loaded for that name; entries render
+            only when the reverse proxy is enabled.
