@@ -1,0 +1,58 @@
+---
+argument_specs:
+  main:
+    short_description: Install a systemd drop-in that applies a restart policy to a list of services.
+    description:
+      - Create an override directory for each declared service and install a
+        drop-in that sets the restart behaviour, the backoff between restart
+        attempts, and the start-rate limiter.
+      - Reload the systemd manager so the overrides take effect.
+    options:
+      systemd_restart_policy_services:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Names of the systemd services that receive the override; each
+            name gets its own override directory and drop-in file.
+      systemd_restart_policy_restart:
+        type: str
+        default: always
+        description:
+          - Restart behaviour written into the drop-in; the default restarts
+            the service even after a clean exit, since on these workloads a
+            service that exits zero is still an outage.
+      systemd_restart_policy_restart_sec:
+        type: str
+        default: "1s"
+        description:
+          - Delay before the first restart attempt; later attempts back off
+            geometrically from this value toward the maximum delay, so this
+            is the floor and not a fixed interval.
+      systemd_restart_policy_restart_steps:
+        type: int
+        default: 5
+        description:
+          - Number of steps systemd interpolates between the first restart
+            delay and the maximum; zero disables the backoff, and the drop-in
+            then writes a flat interval without the maximum delay.
+      systemd_restart_policy_restart_max_delay_sec:
+        type: str
+        default: "300s"
+        description:
+          - Longest restart delay the backoff grows toward; systemd honours
+            it only while the step count is positive.
+      systemd_restart_policy_start_limit_interval_sec:
+        type: str
+        default: "0"
+        description:
+          - Window the start-rate limiter counts starts in; zero disables
+            the limiter, so the service keeps retrying at the backed-off rate
+            instead of giving up and staying failed.
+      systemd_restart_policy_start_limit_burst:
+        type: str
+        default: "100"
+        description:
+          - Number of starts allowed inside the window; the drop-in leaves it
+            out while the window is zero, since systemd gives the directive
+            no effect then.
