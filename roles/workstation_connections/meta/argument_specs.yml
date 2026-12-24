@@ -1,0 +1,32 @@
+---
+argument_specs:
+  main:
+    short_description: Validate and publish the workstation connection profile to the secret store.
+    description:
+      - Validate the inventory-derived connection profile, checking its keys,
+        type, authentication method, URL shape, credential mount and path,
+        together with the secret store address and token.
+      - Check the token may read the target document and create or update it,
+        read the current document, and write the profile when it differs,
+        passing the document version so a concurrent edit is refused.
+    options:
+      workstation_connections_profile:
+        type: dict
+        description:
+          - Workstation connection profile the role validates and publishes;
+            taken from the published inventory, and it must carry exactly the
+            keys auth_method, credential_mount, credential_path, type, and
+            url.
+      workstation_connections_addr:
+        type: str
+        description:
+          - Address of the secret store API the role reads and writes; taken
+            from the BAO_ADDR environment variable, and the validation fails
+            while it is empty.
+      workstation_connections_token:
+        type: str
+        no_log: true
+        description:
+          - Token the role authenticates to the secret store with; taken from
+            the BAO_TOKEN environment variable, and the validation fails
+            while it is empty.

@@ -1,0 +1,56 @@
+---
+argument_specs:
+  main:
+    short_description: Forward client requests and allow each client group only the destinations its profile names.
+    description:
+      - Render the proxy configuration from the egress profiles, where each
+        profile matches its clients by their MAC address and allows only the
+        hostnames or destination ranges it names, and a final rule refuses
+        everything else.
+      - Install the proxy package and keep the service running; the rendered
+        configuration is checked by the proxy's own parser before it replaces
+        the running file, so a bad render leaves the running configuration in
+        place.
+    options:
+      squid_egress_profiles:
+        type: dict
+        required: true
+        description:
+          - Map of egress profile names to their rules; each profile names
+            its clients by inventory group or explicit host list and the
+            destinations they may reach by hostname or destination range, and
+            the role refuses every request that no profile allows.
+      squid_service_name:
+        type: str
+        default: squid
+        description:
+          - Name of the service unit the role enables, starts, and restarts.
+      squid_config_path:
+        type: path
+        default: /etc/squid/squid.conf
+        description:
+          - Path of the configuration file the role renders; the proxy's own
+            parser validates it before it replaces the running file.
+      squid_port:
+        type: int
+        description:
+          - Port the proxy listens on; taken from the published inventory
+            constants.
+      squid_safe_ports:
+        type: list
+        elements: int
+        default:
+          - 80
+          - 443
+        description:
+          - Ports a client may ask the proxy to fetch; a request for any
+            other port is refused.
+      squid_ssl_ports:
+        type: list
+        elements: int
+        default:
+          - 443
+        description:
+          - Ports a CONNECT tunnel may reach; a tunnel to any other port is
+            refused, so an allowed hostname cannot tunnel to another service
+            on its host.

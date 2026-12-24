@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Apply the guest baseline of WinRM reachability, computer name, private networking and RDP access.
+    description:
+      - Wait briefly for the WinRM listener, ensure the WinRM service starts
+        at boot, set the computer name to the declared hostname, and set the
+        local Administrator password to the estate default when one is
+        published.
+      - Set every network connection profile to Private, allow incoming RDP
+        connections, and enable the Remote Desktop firewall rule group.
+    options:
+      windows_baseline_winrm_port:
+        type: int
+        default: 5985
+        description:
+          - Port the role waits for the WinRM listener on before it touches
+            the guest.
+      windows_baseline_winrm_wait_timeout:
+        type: int
+        default: 60
+        description:
+          - Seconds to wait for the WinRM listener; the wait never fails the
+            run, it only gives a freshly built guest time to come up.
+      windows_baseline_default_password:
+        type: str
+        no_log: true
+        description:
+          - Password the role sets on the local Administrator account the
+            connection authenticated as; derived from the published
+            inventory, and the password task is skipped while it is empty.

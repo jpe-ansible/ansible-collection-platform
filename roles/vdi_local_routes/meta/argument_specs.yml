@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Keep internal subnets reachable over the guest LAN while a VPN default route is up.
+    description:
+      - Add a persistent route per preserved subnet through the guest's LAN
+        gateway, so reply traffic stays on the LAN even when a VPN client
+        installs its own default route, and replace any stale route whose
+        next hop no longer matches.
+      - Fail when the published inventory carries no destinations or no
+        gateway, rather than converging to nothing and looking green.
+    options:
+      vdi_local_routes_destinations:
+        type: list
+        elements: str
+        description:
+          - Subnets that must stay reachable over the guest's own LAN; taken
+            from the published inventory, and the role fails when the list is
+            empty.
+      vdi_local_routes_gateway:
+        type: str
+        description:
+          - Next hop the preserved routes point at, the guest's LAN gateway;
+            taken from the published inventory per guest, and the role fails
+            when it is empty.
+      vdi_local_routes_metric:
+        type: int
+        default: 1
+        description:
+          - Metric assigned to each route; kept below the VPN client's own
+            route metrics so the more specific prefix wins outright.
