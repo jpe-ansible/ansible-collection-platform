@@ -21,6 +21,7 @@ Ansible collection for base platform services. Galaxy name: `jacobpevans.platfor
 | `jacobpevans.platform.traefik` | >- |
 | `jacobpevans.platform.haproxy` | Deploy HAProxy load balancer |
 | `jacobpevans.platform.keepalived` | Float the ingress VRRP virtual IP across the Traefik instances for automatic failover |
+| `jacobpevans.platform.squid` | Forward proxy that allows each client group its own destinations |
 | `jacobpevans.platform.technitium_dns` | Configure Technitium DNS server with internal zone and A records |
 | `jacobpevans.platform.technitium_install` | technitium install |
 | `jacobpevans.platform.ntp` | ntp |
