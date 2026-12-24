@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.9.1...v0.10.0) (2026-12-24)
+
+
+### Features
+
+* **squid:** add the forward proxy role ([#52](https://github.com/jpe-ansible/ansible-collection-platform/issues/52)) ([f2900d9](https://github.com/jpe-ansible/ansible-collection-platform/commit/f2900d93a6b76bd0193d0d04f817d3319d847d4a))
+
 ## [0.9.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.9.0...v0.9.1) (2026-12-23)
 
 
