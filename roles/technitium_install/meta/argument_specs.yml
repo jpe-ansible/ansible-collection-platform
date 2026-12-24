@@ -153,6 +153,5 @@ argument_specs:
       technitium_install_version_marker:
         type: path
         description:
-          - File recording which build version is installed; the role
-            deploys again when it differs from the pin. Derived from the
-            installation root.
+          - File that holds the installed build version; the role
+            deploys again when it differs from the pin.
