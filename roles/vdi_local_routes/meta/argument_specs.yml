@@ -1,0 +1,41 @@
+---
+argument_specs:
+  main:
+    short_description: Pin selected internal subnets to the LAN gateway so a full-tunnel VPN does not cut them off.
+    description:
+      - A full-tunnel VPN client installs its own default route, and from
+        that moment the guest's reply traffic to off-subnet destinations
+        leaves through the tunnel and never arrives. The role writes one
+        more-specific persistent route per preserved subnet through the
+        guest's LAN gateway, so those networks stay on the LAN while
+        everything else still goes to the VPN.
+      - Each route is written to the active and the persistent store in one
+        operation, so it survives a reboot, and a stale entry for a
+        preserved prefix is replaced rather than left alongside.
+      - The run stops before any route is written when the published
+        inventory carries no destinations or no gateway.
+    options:
+      vdi_local_routes_destinations:
+        type: list
+        elements: str
+        description:
+          - Destination subnets in CIDR notation that must stay reachable
+            over the guest's own LAN; one persistent route is written per
+            entry. Derived from the per-host fact the inventory load
+            publishes for this guest (vdi_preserved_cidrs, resolved from
+            the declared preserved VLANs), and empty when the inventory
+            does not publish it, which stops the run.
+      vdi_local_routes_gateway:
+        type: str
+        description:
+          - Next hop of every preserved route; the guest's LAN gateway
+            address. Derived from the per-host fact the inventory load
+            publishes for this guest (vdi_gateway), and empty when the
+            inventory does not publish it, which stops the run.
+      vdi_local_routes_metric:
+        type: int
+        default: 1
+        description:
+          - Metric assigned to every preserved route; lower than the VPN
+            client's own routes, so the more-specific prefix wins outright
+            rather than depending on metric tie-breaks.

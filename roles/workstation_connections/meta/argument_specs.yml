@@ -1,0 +1,62 @@
+---
+argument_specs:
+  main:
+    short_description: Validate and publish the workstation connection profile to the secret store.
+    description:
+      - Check the inventory-derived profile against the exact key set and
+        value shapes the guard enforces, confirm the token can read and
+        create or update the target document, then read the current
+        document and write the profile only when it differs.
+    options:
+      workstation_connections_profile:
+        type: dict
+        description:
+          - The workstation connection profile the role validates and
+            publishes to the secret store. Taken from the published
+            inventory state (tofu_data.workstation_connections.proxman)
+            with no fallback, so a run without that inventory state stops
+            before the tasks.
+        options:
+          auth_method:
+            type: str
+            required: true
+            description:
+              - Authentication method the profile declares; the guard
+                accepts only 'traditional'.
+          credential_mount:
+            type: str
+            required: true
+            description:
+              - Secret store mount the workstation credentials live under;
+                the guard requires it to be set.
+          credential_path:
+            type: str
+            required: true
+            description:
+              - Path of the credential document inside the mount; the
+                guard requires it to be set.
+          type:
+            type: str
+            required: true
+            description:
+              - Platform type of the workstation connection; the guard
+                accepts only 'pve'.
+          url:
+            type: str
+            required: true
+            description:
+              - HTTPS address of the workstation connection endpoint; the
+                guard requires a bare host with no path.
+      workstation_connections_addr:
+        type: str
+        description:
+          - Address of the secret store API the profile is published to;
+            derived from the BAO_ADDR environment variable, and empty when
+            unset, which stops the run.
+      workstation_connections_token:
+        type: str
+        no_log: true
+        description:
+          - Token the role authenticates to the secret store API with;
+            derived from the BAO_TOKEN environment variable, and empty
+            when unset, which stops the run.

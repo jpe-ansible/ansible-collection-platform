@@ -1,0 +1,40 @@
+---
+argument_specs:
+  main:
+    short_description: "Keep a Windows guest reachable for management: WinRM, computer name, private networks, and RDP."
+    description:
+      - Wait briefly for the WinRM listener, keep the WinRM service on
+        automatic start so it survives reboots, and set the computer name
+        to the hostname the inventory declares, so the guest's lease and
+        name resolution carry the guest's own identity rather than the
+        image template's.
+      - Converge the local administrator account's password toward the
+        estate default when the inventory publishes one, mark every network
+        connection profile Private so the Remote Desktop rules apply from
+        other subnets, and allow incoming Remote Desktop connections in the
+        registry and in the built-in firewall rule group.
+    options:
+      windows_baseline_winrm_port:
+        type: int
+        default: 5985
+        description:
+          - Port of the guest's WinRM listener that the role waits for
+            before it starts configuring the guest.
+      windows_baseline_winrm_wait_timeout:
+        type: int
+        default: 60
+        description:
+          - Seconds to wait for the WinRM listener. The wait never fails
+            the run, so a guest that is still installing or unreachable is
+            left to the first real WinRM task to decide; raise it for a
+            fresh build, where the long wait is the point.
+      windows_baseline_default_password:
+        type: str
+        no_log: true
+        description:
+          - Password the role converges the authenticated local
+            administrator account toward. Derived from the estate platform
+            defaults the inventory publishes
+            (platform_defaults.admin_password), and empty when that object
+            is unreadable; the password task skips while the value is empty
+            or already matches the connection's password.
