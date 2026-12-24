@@ -1,0 +1,175 @@
+---
+argument_specs:
+  main:
+    short_description: Back up one service nightly with restic to one encrypted repository per configured target.
+    description:
+      - Install restic and, when a database name is set, the PostgreSQL
+        client, then render one template service and timer pair per enabled
+        repository, so a failure on one repository does not skip another.
+      - Each backup streams the database dump or the configured paths into
+        restic, creates the repository when its configuration cannot be
+        read, and prunes old snapshots with the configured retention.
+      - A repository that is not enabled gets no units, and timers an
+        earlier run installed for it are stopped and disabled.
+    options:
+      restic_backup_name:
+        type: str
+        default: ""
+        description:
+          - Short service name that prefixes the systemd units and the
+            configuration directory; the role asserts it is non-empty, so a
+            run without it fails before anything is installed.
+      restic_backup_config_dir:
+        type: path
+        description:
+          - Directory that holds the restic password file and one environment
+            file per repository, created root-only; derived from the service
+            name as the path /etc/<name>-backup.
+      restic_backup_password_file:
+        type: path
+        description:
+          - File the role writes the restic repository password to, which
+            restic reads through RESTIC_PASSWORD_FILE; derived from the
+            configuration directory.
+      restic_backup_pgpass_file:
+        type: path
+        description:
+          - libpq password file that lets pg_dump authenticate without a
+            prompt, passed to the backup unit as PGPASSFILE; derived from the
+            configuration directory.
+      restic_backup_password:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - Password that encrypts the restic repository, supplied by the
+            caller; required as soon as one repository is enabled, and never
+            changed after the first backup.
+      restic_backup_db_host:
+        type: str
+        default: ""
+        description:
+          - Host pg_dump connects to, written into the pgpass file and
+            passed to the backup unit as PGHOST.
+      restic_backup_db_port:
+        type: int
+        default: 5432
+        description:
+          - Port pg_dump connects to, written into the pgpass file and
+            passed to the backup unit as PGPORT.
+      restic_backup_db_name:
+        type: str
+        default: ""
+        description:
+          - Database the backup unit dumps; an empty value skips the dump
+            and the PostgreSQL client install.
+      restic_backup_db_user:
+        type: str
+        default: ""
+        description:
+          - Database user pg_dump connects as, written into the pgpass file
+            and passed to the backup unit as PGUSER.
+      restic_backup_db_password:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - Password pg_dump authenticates with, written into the root-only
+            pgpass file with colons and backslashes escaped.
+      restic_backup_paths:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Extra filesystem paths the backup unit backs up beside the
+            dump; each path becomes its own restic backup command.
+      restic_backup_repositories:
+        type: list
+        elements: dict
+        default: []
+        no_log: true
+        description:
+          - One entry per backup repository; an enabled entry gets its own
+            timer pair and a root-only environment file, while a disabled
+            entry gets no units and its old timers are stopped.
+        options:
+          name:
+            type: str
+            required: true
+            description:
+              - Name of the repository; it names the systemd template
+                instance and the environment file this entry renders.
+          enabled:
+            type: bool
+            required: true
+            description:
+              - Whether the repository is backed up; disabled entries get
+                no environment file or timers, and timers an earlier run
+                installed for them are stopped and disabled.
+          bucket:
+            type: str
+            description:
+              - Bucket the repository stores its data in; together with the
+                endpoint it forms the restic repository URL.
+          endpoint:
+            type: str
+            description:
+              - S3-compatible endpoint the repository talks to, served over
+                HTTPS; an entry written without a scheme gets one in front
+                of it.
+          access_key_id:
+            type: str
+            description:
+              - Access key the environment file hands restic for this
+                repository.
+          secret_access_key:
+            type: str
+            no_log: true
+            description:
+              - Secret key the environment file hands restic for this
+                repository.
+          region:
+            type: str
+            description:
+              - Region the environment file reports to restic for this
+                repository.
+      restic_backup_backup_on_calendar:
+        type: str
+        default: "*-*-* 06:10:00 UTC"
+        description:
+          - OnCalendar value of the daily backup timer; the explicit UTC
+            offset keeps the window independent of each host's local
+            timezone.
+      restic_backup_check_on_calendar:
+        type: str
+        default: "Mon *-*-* 06:35:00 UTC"
+        description:
+          - OnCalendar value of the weekly integrity check timer; the
+            explicit UTC offset keeps the window independent of each host's
+            local timezone.
+      restic_backup_randomized_delay_sec:
+        type: int
+        default: 600
+        description:
+          - Randomized delay the backup timer applies in seconds, so
+            repositories do not start in the same second.
+      restic_backup_check_randomized_delay_sec:
+        type: int
+        default: 300
+        description:
+          - Randomized delay the check timer applies in seconds.
+      restic_backup_keep_daily:
+        type: int
+        default: 14
+        description:
+          - Daily snapshots restic forget keeps before pruning older ones.
+      restic_backup_keep_weekly:
+        type: int
+        default: 8
+        description:
+          - Weekly snapshots restic forget keeps.
+      restic_backup_keep_monthly:
+        type: int
+        default: 24
+        description:
+          - Monthly snapshots restic forget keeps.
