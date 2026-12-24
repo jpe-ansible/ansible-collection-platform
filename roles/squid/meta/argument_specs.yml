@@ -1,0 +1,95 @@
+---
+argument_specs:
+  main:
+    short_description: Run a forward proxy that gives each client group its own destinations.
+    description:
+      - Install the proxy package, render the access rules, and run the
+        service; the proxy's own parser validates the rendered file before it
+        is moved into place, so a bad configuration leaves the running proxy
+        alone.
+      - Each client group is matched by the layer-2 address the inventory
+        records for it, and anything the rules do not allow is refused.
+    options:
+      squid_egress_profiles:
+        type: dict
+        required: true
+        description:
+          - Map of profile names to the clients each profile allows and what
+            those clients may reach; clients come from an inventory group or
+            an explicit host list and are matched by their MAC address, and
+            each profile either allows a list of domains or refuses a list of
+            address ranges and allows every other address.
+          - Required with no default, so a missing value stops the run before
+            the configuration changes.
+      squid_service_name:
+        type: str
+        default: squid
+        description:
+          - Name of the systemd service the role enables, starts, and
+            restarts.
+      squid_config_path:
+        type: path
+        default: /etc/squid/squid.conf
+        description:
+          - File the rendered configuration is written to; the proxy's own
+            parser validates it before the file is moved into place.
+      squid_port:
+        type: int
+        description:
+          - Port the proxy listens on; derived from the service-ports
+            constant for the proxy published in the inventory, and the run
+            stops when that constant is missing.
+      squid_safe_ports:
+        type: list
+        elements: int
+        default:
+          - 80
+          - 443
+        description:
+          - Ports a client may ask for; a request to any other port is
+            refused before the profile rules are consulted.
+      squid_ssl_ports:
+        type: list
+        elements: int
+        default:
+          - 443
+        description:
+          - Ports a CONNECT tunnel may reach; CONNECT is confined to this
+            list so an allowed name cannot be used to tunnel to some other
+            service on that host.
+      squid_non_public_destinations:
+        type: list
+        elements: str
+        default:
+          - 0.0.0.0/8
+          - 10.0.0.0/8  # gitleaks:allow (RFC 1918 range)
+          - 100.64.0.0/10
+          - 127.0.0.0/8
+          - 169.254.0.0/16
+          - 172.16.0.0/12  # gitleaks:allow (RFC 1918 range)
+          - 192.0.0.0/24
+          - 192.0.2.0/24
+          - 192.88.99.0/24
+          - 192.168.0.0/16  # gitleaks:allow (RFC 1918 range)
+          - 198.18.0.0/15
+          - 198.51.100.0/24
+          - 203.0.113.0/24
+          - 224.0.0.0/4
+          - 240.0.0.0/4
+          - "::/128"
+          - "::1/128"
+          - "64:ff9b::/96"
+          - "64:ff9b:1::/48"
+          - "100::/64"
+          - "2001::/23"
+          - "2001:db8::/32"
+          - "2002::/16"
+          - "3fff::/20"
+          - "fc00::/7"
+          - "fe80::/10"
+          - "fec0::/10"
+          - "ff00::/8"
+        description:
+          - Every IPv4 and IPv6 range that is not public web space; a
+            profile's denied_destinations is drawn from this list, which is
+            then that profile's whole boundary.
