@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.10.0...v0.11.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-b3a7f0de42b22c90 ([1e6728b](https://github.com/jpe-ansible/ansible-collection-platform/commit/1e6728bd82ae66bc261859d1f6de757e960536c3))
+* describe the arguments of ntp and log_policy and apt_recovery and apt_pinned_package and ssh_ca_trust ([#55](https://github.com/jpe-ansible/ansible-collection-platform/issues/55)) ([1e6728b](https://github.com/jpe-ansible/ansible-collection-platform/commit/1e6728bd82ae66bc261859d1f6de757e960536c3))
+
 ## [0.10.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.9.1...v0.10.0) (2026-12-24)
 
 
