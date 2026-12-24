@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.14.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.13.0...v0.14.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-2b7733bc830edcfc ([cc9e3b4](https://github.com/jpe-ansible/ansible-collection-platform/commit/cc9e3b49392cf3d05eaf37bb6847abf3003bf50e))
+* **agent:** qwen-code-local run j-39be7ab05ccdd493 ([f0e7695](https://github.com/jpe-ansible/ansible-collection-platform/commit/f0e76956e5939183dc2dc8d698471a6a5b292678))
+* describe the arguments of restic_backup ([#61](https://github.com/jpe-ansible/ansible-collection-platform/issues/61)) ([cc9e3b4](https://github.com/jpe-ansible/ansible-collection-platform/commit/cc9e3b49392cf3d05eaf37bb6847abf3003bf50e))
+* describe the arguments of vdi_local_routes and windows_baseline and workstation_connections ([#63](https://github.com/jpe-ansible/ansible-collection-platform/issues/63)) ([f0e7695](https://github.com/jpe-ansible/ansible-collection-platform/commit/f0e76956e5939183dc2dc8d698471a6a5b292678))
+
 ## [0.13.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.12.0...v0.13.0) (2026-12-24)
 
 
