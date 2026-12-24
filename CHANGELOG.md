@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.16.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.15.0...v0.16.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-50980503cfa55895 ([a658381](https://github.com/jpe-ansible/ansible-collection-platform/commit/a6583817933ce0ad6caaf39a8fda31ca91f474fe))
+* **agent:** qwen-code-local run j-a2a65ef834020878 ([1736ecc](https://github.com/jpe-ansible/ansible-collection-platform/commit/1736ecc95e07d30f694b19f98a6a48644e9fc88a))
+* describe the arguments of haproxy ([#66](https://github.com/jpe-ansible/ansible-collection-platform/issues/66)) ([a658381](https://github.com/jpe-ansible/ansible-collection-platform/commit/a6583817933ce0ad6caaf39a8fda31ca91f474fe))
+* describe the arguments of traefik ([#65](https://github.com/jpe-ansible/ansible-collection-platform/issues/65)) ([1736ecc](https://github.com/jpe-ansible/ansible-collection-platform/commit/1736ecc95e07d30f694b19f98a6a48644e9fc88a))
+
 ## [0.15.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.14.0...v0.15.0) (2026-12-24)
 
 
