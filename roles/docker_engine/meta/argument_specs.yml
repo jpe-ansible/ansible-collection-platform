@@ -1,0 +1,150 @@
+---
+argument_specs:
+  main:
+    short_description: Install the Docker engine and render the shared daemon configuration.
+    description:
+      - Install the Docker packages and the compose plugin from the upstream
+        package repository, after checking the container features the storage
+        driver needs.
+      - Render the daemon configuration before the packages install, so the
+        first start reads the final settings.
+      - Optionally manage a Python virtual environment with the Docker SDK for
+        the SDK-based modules, and optionally move the Docker data root behind
+        a guard that refuses to switch away from a non-empty data root until
+        its data was migrated by hand.
+    options:
+      docker_engine_manage_venv:
+        type: bool
+        default: false
+        description:
+          - Install the Python virtual environment with the Docker SDK; only
+            the SDK-based modules need it, the compose module shells out to
+            the CLI.
+      docker_engine_set_global_interpreter:
+        type: bool
+        default: false
+        description:
+          - Point the interpreter of every later task at the managed virtual
+            environment; leave false to keep the role's own tasks on the
+            system interpreter.
+      docker_engine_install_fuse_overlayfs:
+        type: bool
+        default: true
+        description:
+          - Install the storage driver package Docker needs on ZFS-backed
+            containers; disable where the host storage driver is fine.
+      docker_engine_configure_daemon_json:
+        type: bool
+        default: false
+        description:
+          - Render and apply this role's daemon settings; consumers keep an
+            existing daemon configuration unless this is true or a data root
+            is configured.
+      docker_engine_storage_driver:
+        type: str
+        default: fuse-overlayfs
+        description:
+          - Storage driver written into the daemon configuration when the
+            storage settings are applied.
+      docker_engine_registry:
+        type: str
+        description:
+          - Pull-through registry used as a mirror, as host and port; derived
+            from the package cache registry when set, otherwise from the
+            registry published in the inventory. Empty means no mirror.
+      docker_engine_published_registry:
+        type: str
+        description:
+          - Registry the published inventory exposes; derived by taking the
+            first inventory container tagged registry and joining its name
+            with the inventory domain and service port, empty when the
+            inventory has none.
+      docker_engine_daemon_json_base:
+        type: dict
+        description:
+          - Base daemon settings combined with the registry, storage,
+            resolver, data-root, and proxy fragments into the final daemon
+            JSON; carries journald logging tagged with the container name.
+      docker_engine_daemon_json_registry:
+        type: dict
+        description:
+          - Registry mirror fragment of the daemon JSON; empty when no mirror
+            is configured.
+      docker_engine_daemon_json_storage:
+        type: dict
+        description:
+          - Storage fragment the daemon settings build on; pins the
+            configured storage driver and keeps the containerd snapshotter
+            off.
+      docker_engine_daemon_json_storage_config:
+        type: dict
+        description:
+          - Storage fragment the daemon JSON carries; rendered when the host
+            runs in a container, or when the daemon renderer is enabled on a
+            non-VM host, empty otherwise.
+      docker_engine_dns_opts:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Resolver options written into every container's resolver
+            configuration; empty keeps the defaults.
+      docker_engine_daemon_json_dns_opts:
+        type: dict
+        description:
+          - Resolver option fragment of the daemon JSON; empty when no
+            resolver options are set.
+      docker_engine_proxy_url:
+        type: str
+        default: ""
+        description:
+          - HTTP proxy the daemon uses for registry pulls; empty means direct
+            connections.
+      docker_engine_daemon_json_proxies:
+        type: dict
+        description:
+          - Proxy fragment of the daemon JSON; carries the proxy URL and
+            exempts the loopback addresses and the registry mirror, empty
+            when no proxy is set.
+      docker_engine_data_root_migrated:
+        type: bool
+        default: false
+        description:
+          - Acknowledge that existing Docker data was moved by hand; the
+            guard refuses to switch away from a non-empty data root until
+            this is true.
+      docker_engine_daemon_json_path:
+        type: path
+        default: /etc/docker/daemon.json
+        description:
+          - Path of the daemon configuration file the role renders.
+      docker_engine_daemon_json_data_root:
+        type: dict
+        description:
+          - Data-root fragment of the daemon JSON; empty while no data root
+            is configured.
+      docker_engine_daemon_json:
+        type: dict
+        description:
+          - The complete daemon configuration, combined from the base,
+            registry, storage, resolver, data-root, and proxy fragments.
+      docker_engine_venv_extra_packages:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Extra Python packages installed into the managed virtual
+            environment alongside the Docker SDK.
+      docker_engine_vm_virtualization_types:
+        type: list
+        elements: str
+        default:
+          - kvm
+          - qemu
+          - vmware
+          - xen
+          - virtualbox
+          - hyperv
+        description:
+          - Virtualization types that count as virtual machines; the storage
+            fragment skips pinning a driver on those hosts.

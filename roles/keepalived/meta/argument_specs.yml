@@ -1,0 +1,128 @@
+---
+argument_specs:
+  main:
+    short_description: Float the ingress VRRP virtual IP across the ingress instances.
+    description:
+      - Render the keepalived configuration from the published inventory and
+        keep the service running, so the virtual IP moves to a healthy
+        instance when one fails.
+      - Elect the master deterministically from the sorted peer list and drop
+        the priority of a node whose local reverse proxy stops answering, so
+        the VIP leaves even when the host itself stays up.
+      - Skip cleanly until a VIP is published and at least two ingress
+        instances exist.
+    options:
+      keepalived_manage_services:
+        type: bool
+        default: true
+        description:
+          - Install and start the live service; CI and template-render runs
+            set it false to only render the configuration.
+      keepalived_vip:
+        type: str
+        description:
+          - Virtual IP address the instances share; taken from the published
+            inventory, and an empty value keeps the role a no-op.
+      keepalived_peers_all:
+        type: list
+        elements: str
+        description:
+          - Addresses of every ingress instance; taken from the published
+            inventory.
+      keepalived_this_addr:
+        type: str
+        description:
+          - This node's own ingress address; derived from the address the
+            inventory facts publish for this host.
+      keepalived_unicast_peers:
+        type: list
+        elements: str
+        description:
+          - Addresses VRRP adverts are exchanged with; every ingress address
+            except this node's own.
+      keepalived_vrid:
+        type: int
+        description:
+          - Virtual router id of the ingress instance; taken from the
+            published inventory constants, falling back to 51.
+      keepalived_vlan_vrid_base:
+        type: int
+        default: 100
+        description:
+          - First virtual router id used for the additional per-VLAN
+            instances, kept distinct from the ingress id.
+      keepalived_priority_base:
+        type: int
+        default: 200
+        description:
+          - Starting VRRP priority; the role subtracts this node's position
+            in the sorted peer list from it to elect a deterministic master.
+      keepalived_priority:
+        type: int
+        description:
+          - This node's VRRP priority; derived from the base priority minus
+            this node's position in the sorted peer list, so the first
+            instance leads; nodes outside the peer list get a fixed lower
+            priority.
+      keepalived_preempt_delay_seconds:
+        type: int
+        default: 30
+        description:
+          - Seconds a recovered higher-priority node stays in backup state
+            before reclaiming the VIP, so a flapping proxy does not bounce it
+            twice per incident.
+      keepalived_interface:
+        type: str
+        default: eth0
+        description:
+          - Network interface that carries the VLAN address and the floating
+            VIP.
+      keepalived_auth_pass:
+        type: str
+        no_log: true
+        description:
+          - Shared secret for VRRP authentication, taken from the
+            KEEPALIVED_AUTH_PASS environment variable; the authentication
+            block is omitted while it is empty, and keepalived truncates it
+            to eight characters.
+      keepalived_track_command:
+        type: str
+        default: "/usr/bin/curl --silent --show-error --max-time 2 --insecure https://127.0.0.1:443/ -o /dev/null"
+        description:
+          - Command the track script runs to probe the local reverse proxy
+            over HTTPS; any completed response counts as healthy, so only a
+            connect failure or timeout fails it.
+      keepalived_track_interval:
+        type: int
+        default: 2
+        description:
+          - Seconds between track script runs.
+      keepalived_track_fall:
+        type: int
+        default: 2
+        description:
+          - Consecutive failed checks before the track script reports failure.
+      keepalived_track_rise:
+        type: int
+        default: 2
+        description:
+          - Consecutive successful checks before the track script reports
+            success again.
+      keepalived_track_weight:
+        type: int
+        default: -40
+        description:
+          - Priority dropped from this node when the track script fails,
+            handing the VIP to a healthy peer.
+      keepalived_ha_ready:
+        type: bool
+        description:
+          - Whether the deployment is HA-ready; derived as true only when a
+            VIP is published and at least two ingress instances exist, and
+            the whole configuration is skipped when false.
+      keepalived_config_file:
+        type: path
+        default: /etc/keepalived/keepalived.conf
+        description:
+          - Path of the keepalived configuration file the role renders and
+            validates.

@@ -1,0 +1,157 @@
+---
+argument_specs:
+  main:
+    short_description: Install or upgrade the Technitium DNS Server from a pinned mirror archive.
+    description:
+      - Deploy the pinned application archive into an immutable versioned
+        directory and switch the atomic symlink the service unit follows, so a
+        failed upgrade falls back to the previous build.
+      - Install the ASP.NET Core runtimes from the platform package repository
+        before swapping builds, keeping the previous runtime installed so a
+        rollback can start.
+      - Back up the DNS data before an upgrade and restore it when the upgrade
+        fails, then verify the server API and the running version.
+    options:
+      technitium_install_admin_password:
+        type: str
+        no_log: true
+        description:
+          - Password for the server admin account, taken from the
+            TECHNITIUM_DNS_ADMIN_PASSWORD environment variable; the role
+            refuses to run while it is empty.
+      technitium_install_admin_user:
+        type: str
+        default: admin
+        description:
+          - Admin account name the role logs in with.
+      technitium_install_default_password:
+        type: str
+        default: admin
+        no_log: true
+        description:
+          - Factory password the server ships with, used once to log in while
+            the default credentials are still active so the role can set the
+            configured admin password.
+      technitium_install_port:
+        type: int
+        default: 5380
+        description:
+          - Port the server listens on; forms the base of the API URL.
+      technitium_install_api_url:
+        type: str
+        description:
+          - Base URL of the server API; built from the DNS host published in
+            the inventory and the listening port.
+      technitium_install_api_timeout:
+        type: int
+        default: 30
+        description:
+          - Seconds to wait for each API call.
+      technitium_install_dotnet_pkgs:
+        type: list
+        elements: str
+        default:
+          - aspnetcore-runtime-10.0
+          - aspnetcore-runtime-9.0
+        description:
+          - ASP.NET Core runtime packages installed before the binaries are
+            swapped; the first entry must match the framework the pinned build
+            targets, and earlier runtimes stay installed so a rollback can
+            start.
+      technitium_install_dotnet_framework_major:
+        type: str
+        default: "10"
+        description:
+          - Major framework version the active runtime must report before the
+            role swaps builds; a mismatch stops the deployment with the old
+            build still running.
+      technitium_install_dotnet_apt_root:
+        type: path
+        default: /usr/share/dotnet
+        description:
+          - Root of the package-managed runtime; the generated service unit
+            records it so the runtime location is visible there.
+      technitium_install_dotnet_legacy_root:
+        type: path
+        default: /opt/dotnet
+        description:
+          - Root of the old tarball runtime; when the runtime muxer symlink
+            points there, the role removes it so the package manager can own
+            the path.
+      technitium_install_mirror_endpoint:
+        type: str
+        description:
+          - Base URL of the internal object-storage mirror; derived from the
+            published inventory, and the archive URL is built from it.
+      technitium_install_app_version:
+        type: str
+        default: "15.4.0"
+        description:
+          - Version of the application archive the role deploys; also the key
+            into the checksum map.
+      technitium_install_app_filename:
+        type: str
+        description:
+          - Name of the archive the mirror serves; built from the pinned
+            version and the target framework.
+      technitium_install_app_url:
+        type: str
+        description:
+          - Full download URL of the archive; built from the mirror endpoint
+            and the archive filename.
+      technitium_install_app_sha256s:
+        type: dict
+        default:
+          "15.4.0": c696f7ce59dc3833d6044a26042a0d0e9a5e53e375129e4e1f744eb76fc38f0e
+        description:
+          - Checksums of the mirror archives, keyed by version; the download
+            of the pinned version is verified against its entry.
+      technitium_install_app_sha256:
+        type: str
+        description:
+          - Checksum the download is verified against; looked up in the
+            checksum map by the pinned version.
+      technitium_install_app_version_clean:
+        type: str
+        description:
+          - The pinned version normalized to the form the server API reports;
+            used to confirm the running version after an upgrade.
+      technitium_install_app_dir:
+        type: path
+        default: /opt/technitium
+        description:
+          - Root of the application installation; holds the builds directory,
+            the current build link, and the version marker.
+      technitium_install_data_dir:
+        type: path
+        default: /etc/dns
+        description:
+          - Directory the server stores its DNS data in; passed to the server
+            process and backed up before an upgrade.
+      technitium_install_backup_dir:
+        type: path
+        default: /var/backups/technitium
+        description:
+          - Directory the role stores DNS data archives in for upgrade
+            rollback.
+      technitium_install_builds_dir:
+        type: path
+        description:
+          - Directory holding one immutable directory per application version;
+            derived from the installation root.
+      technitium_install_current_link:
+        type: path
+        description:
+          - Symlink the service unit follows to find the active build; the
+            role switches it atomically once a build is published. Derived
+            from the installation root.
+      technitium_install_release_dir:
+        type: path
+        description:
+          - Directory the pinned version's build is staged in and published
+            to; derived from the builds directory and the pinned version.
+      technitium_install_version_marker:
+        type: path
+        description:
+          - File that holds the installed build version; the role
+            deploys again when it differs from the pin.
