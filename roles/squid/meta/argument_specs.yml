@@ -19,6 +19,8 @@ argument_specs:
             an explicit host list and are matched by their MAC address, and
             each profile either allows a list of domains or refuses a list of
             address ranges and allows every other address.
+          - A profile with a parent proxy sends its clients' requests out
+            through that proxy only.
           - Required with no default, so a missing value stops the run before
             the configuration changes.
       squid_service_name:
