@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+
+### Features
+
+* describe the arguments of technitium_install and keepalived and docker_engine ([#57](https://github.com/jpe-ansible/ansible-collection-platform/issues/57)) ([c276145](https://github.com/jpe-ansible/ansible-collection-platform/commit/c2761452ac47c1f651d4055982e79e9d385a21c1))
+
 ## [0.11.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.10.0...v0.11.0) (2026-12-24)
 
 
