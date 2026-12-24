@@ -9,6 +9,13 @@
       - ansible_distribution*
       - ansible_architecture
 
+- name: Assert the repository suite is known
+  ansible.builtin.assert:
+    that: proxmox_backup_server_repo_suite | length > 0
+    fail_msg: >-
+      proxmox_backup_server_repo_suite is empty: the host reports no Debian
+      release codename. Set the suite explicitly.
+
 - name: Assert the datastore is declared
   ansible.builtin.assert:
     that:
