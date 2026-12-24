@@ -1,5 +1,7 @@
 """Which client may reach what, read from the rendered proxy config."""
 
+import ipaddress
+
 import pytest
 import yaml
 from ansible.errors import AnsibleError
@@ -56,6 +58,24 @@ def test_a_public_web_client_is_refused_private_addresses_first():
         "http_access allow web_clients",
         "http_access deny all",
     ]
+
+
+def test_the_ready_deny_list_covers_every_non_public_address():
+    defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text(encoding="utf-8"))
+    networks = [ipaddress.ip_network(entry) for entry in defaults["squid_non_public_destinations"]]
+
+    def denied(address):
+        return any(ipaddress.ip_address(address) in network for network in networks)
+
+    # One address from every IPv4 /16 the standard library does not call global.
+    every_block = (ipaddress.ip_address(start + 1) for start in range(0, 2**32, 2**16))
+    non_public = [str(address) for address in every_block if not address.is_global] + [
+        "224.0.0.251", "255.255.255.255", "::", "::1", "64:ff9b::a00:1", "2002:a00:1::", "fd00::1", "fe80::1",
+        "ff02::1", "2001:2::1", "2001:20::1", "2001:db8::1", "3fff::1",
+    ]
+    assert len(non_public) > 256
+    assert [address for address in non_public if not denied(address)] == []
+    assert [address for address in ("1.1.1.1", "2606:4700:4700::1111") if denied(address)] == []
 
 
 def test_a_profile_without_clients_allows_nothing():
