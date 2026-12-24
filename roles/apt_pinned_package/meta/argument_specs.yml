@@ -1,0 +1,25 @@
+---
+argument_specs:
+  main:
+    short_description: Install one apt package and pin it to a declared version.
+    description:
+      - Write an apt preferences pin for the package, install it, and keep it
+        on the declared version through later upgrades of the distribution.
+    options:
+      apt_pinned_package_name:
+        type: str
+        default: ""
+        description:
+          - Name of the package the role installs; every caller sets it.
+      apt_pinned_package_version:
+        type: str
+        default: ""
+        description:
+          - Version pattern the package stays on, such as 0.8*; empty removes
+            any existing pin and installs without a version limit.
+      apt_pinned_package_default_release:
+        type: str
+        default: ""
+        description:
+          - Suite to prefer for the install, such as a backports suite; empty
+            uses the apt default.

@@ -1,0 +1,90 @@
+---
+argument_specs:
+  main:
+    short_description: Trust a pinned SSH client certificate authority.
+    description:
+      - Fetch the CA public key from OpenBao, verify it against a pinned
+        fingerprint, install the trust file and the per-user principals
+        files, and validate the effective sshd configuration before reloading
+        it. The role is a no-op unless rollout is enabled and a fingerprint
+        is set.
+    options:
+      ssh_ca_trust_rollout_enabled:
+        type: bool
+        default: false
+        description:
+          - Explicitly enable the rollout for this host group; together with
+            a pinned CA fingerprint this gates the whole role.
+      ssh_ca_trust_enabled:
+        type: bool
+        description:
+          - Whether the role is active; derived as true only when a pinned CA
+            fingerprint exists and rollout is enabled.
+      ssh_ca_trust_bao_addr:
+        type: str
+        description:
+          - Address of OpenBao the role fetches the CA public key from;
+            derived from the BAO_ADDR environment variable, falling back to
+            VAULT_ADDR and then to empty.
+      ssh_ca_trust_mount:
+        type: str
+        default: ssh-client-ca
+        description:
+          - OpenBao mount that serves the CA public key.
+      ssh_ca_trust_ca_fingerprint:
+        type: str
+        description:
+          - Pinned CA public key fingerprint in ssh-keygen SHA256 form;
+            derived from the SSH_CA_FINGERPRINT environment variable and
+            empty when unset, which leaves the role a no-op.
+      ssh_ca_trust_extra_ca_keys:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Additional CA public keys appended after the fetched key, used
+            when rotating the CA.
+      ssh_ca_trust_principals:
+        type: dict
+        default:
+          debian:
+            - ansible
+            - semaphore
+        description:
+          - Map of principal names to the login users allowed to present
+            them; one principals file is written per key.
+      ssh_ca_trust_ca_file:
+        type: path
+        default: /etc/ssh/trusted-user-ca-keys.pem
+        description:
+          - File sshd reads the trusted CA public keys from.
+      ssh_ca_trust_principals_dir:
+        type: path
+        default: /etc/ssh/principals
+        description:
+          - Directory holding one file per principal that lists the allowed
+            principals.
+      ssh_ca_trust_dropin:
+        type: path
+        default: /etc/ssh/sshd_config.d/99-openbao-ca.conf
+        description:
+          - sshd drop-in that points sshd at the trust file and the
+            principals map.
+      ssh_ca_trust_kex_preferred:
+        type: list
+        elements: str
+        default:
+          - mlkem768x25519-sha256
+          - sntrup761x25519-sha512
+          - sntrup761x25519-sha512@openssh.com
+          - curve25519-sha256
+          - curve25519-sha256@libssh.org
+        description:
+          - Preferred key-exchange algorithms in preference order, written as
+            KexAlgorithms when the host's OpenSSH supports them.
+      ssh_ca_trust_kex_enabled:
+        type: bool
+        default: true
+        description:
+          - Write the supported subset of the preferred key-exchange list
+            into the sshd drop-in.
