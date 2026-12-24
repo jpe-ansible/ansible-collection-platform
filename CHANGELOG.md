@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.12.0...v0.13.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-8e1bee80fec979f4 ([67715a9](https://github.com/jpe-ansible/ansible-collection-platform/commit/67715a99baf02a81b83bae436f54f3ee2841fdbb))
+* describe the arguments of squid and systemd_restart_policy ([#59](https://github.com/jpe-ansible/ansible-collection-platform/issues/59)) ([67715a9](https://github.com/jpe-ansible/ansible-collection-platform/commit/67715a99baf02a81b83bae436f54f3ee2841fdbb))
+
 ## [0.12.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.11.0...v0.12.0) (2026-12-24)
 
 
