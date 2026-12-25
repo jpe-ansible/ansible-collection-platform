@@ -56,7 +56,7 @@
 
     - name: Re-import the role to expose its default principals map
       ansible.builtin.import_role:
-        name: ssh_ca_trust
+        name: jacobpevans.platform.ssh_ca_trust
 
     - name: Assert the deny-by-default principals map
       ansible.builtin.assert:

@@ -5,17 +5,28 @@ import unittest
 
 from ansible.template import trust_as_template
 
-from test_openbao_denied_vs_absent_writes import _all, _find, _render
+from role_task_support import REPO
+from test_openbao_denied_object_storage import _all, _find, _render
 
-PROFILE = "roles/workstation_connections/tasks/main.yml"
+PROFILE = REPO / "roles/workstation_connections/tasks/main.yml"
+
 
 class ConnectionProfile(unittest.TestCase):
     def setUp(self):
-        self.profile = {"url": "https://pve.example.com", "type": "pve", "auth_method": "traditional", "credential_mount": "secret", "credential_path": "apps/cluster-client"}
+        self.profile = {
+            "url": "https://pve.example.com",
+            "type": "pve",
+            "auth_method": "traditional",
+            "credential_mount": "secret",
+            "credential_path": "apps/cluster-client",
+        }
 
     def test_publish_exact_inventory_profile_with_cas_and_idempotence(self):
         task = _find(PROFILE, "Publish the inventory-derived workstation connection profile")
-        variables = {"workstation_connections_profile": self.profile, "workstation_connections_existing": {"secret": deepcopy(self.profile), "metadata": {"version": 7}}}
+        variables = {
+            "workstation_connections_profile": self.profile,
+            "workstation_connections_existing": {"secret": deepcopy(self.profile), "metadata": {"version": 7}},
+        }
         self.assertFalse(_all(task["when"], variables))
         variables["workstation_connections_existing"]["secret"]["url"] = "https://old.example.com"
         self.assertTrue(_all(task["when"], variables))
@@ -34,6 +45,7 @@ class ConnectionProfile(unittest.TestCase):
                 variables = {"workstation_connections_capabilities": {"data": response}}
                 variables.update({key: trust_as_template(value) for key, value in cap_gate["vars"].items()})
                 self.assertEqual(_all(cap_gate["ansible.builtin.assert"]["that"], variables), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
