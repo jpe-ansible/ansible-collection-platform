@@ -37,7 +37,7 @@ probe() {
 
 api_token=$(curl -sS -m 10 -X POST "$API/api/user/login" \
     -d "user=${TECHNITIUM_DNS_ADMIN_USER:?}" \
-    --data-urlencode "pass=${TECHNITIUM_DNS_ADMIN_PASSWORD:?}" |
+    --data-urlencode pass@<(printf '%s' "${TECHNITIUM_DNS_ADMIN_PASSWORD:?}") |
     jq -r '.token // empty')
 if [ -z "$api_token" ]; then
     log "FATAL: could not authenticate to the DNS API; leaving records untouched"
@@ -78,7 +78,7 @@ if [ -z "${healthy[*]}" ]; then
 fi
 
 published=$(curl -sS -m 10 \
-    "$API/api/zones/records/get?token=$api_token&domain=$ZONE&zone=$ZONE&listZone=false" |
+    -K <(printf 'url = "%s"\n' "$API/api/zones/records/get?token=$api_token&domain=$ZONE&zone=$ZONE&listZone=false") |
     jq -r '.response.records[]? | select(.type=="A") | .rData.ipAddress' | sort -u)
 
 want=$(printf '%s\n' "${healthy[@]}" | sort -u)
@@ -87,7 +87,7 @@ changed=0
 while read -r addr; do
     [ -z "$addr" ] && continue
     if ! grep -qxF "$addr" <<<"$published"; then
-        curl -sS -m 10 -X POST "$API/api/zones/records/add?token=$api_token" \
+        curl -sS -m 10 -X POST -K <(printf 'url = "%s"\n' "$API/api/zones/records/add?token=$api_token") \
             -d "domain=$ZONE" -d "zone=$ZONE" -d "type=A" \
             -d "ipAddress=$addr" -d "ttl=$TTL" >/dev/null
         log "ADDED $addr (healthy, was not published)"
@@ -98,7 +98,7 @@ done <<<"$want"
 while read -r addr; do
     [ -z "$addr" ] && continue
     if ! grep -qxF "$addr" <<<"$want"; then
-        curl -sS -m 10 -X POST "$API/api/zones/records/delete?token=$api_token" \
+        curl -sS -m 10 -X POST -K <(printf 'url = "%s"\n' "$API/api/zones/records/delete?token=$api_token") \
             -d "domain=$ZONE" -d "zone=$ZONE" -d "type=A" \
             -d "ipAddress=$addr" >/dev/null
         log "REMOVED $addr (published, not healthy)"
