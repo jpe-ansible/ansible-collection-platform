@@ -13,10 +13,6 @@ technitium_dns_forwarders:
 # Do not volunteer the client subnet (EDNS Client Subnet) to upstream resolvers.
 technitium_dns_edns_client_subnet: false
 
-# DNS server settings
-technitium_dns_recursion: true
-technitium_dns_cache_enabled: true
-
 # --- Query-log export to the central syslog pipeline --------------------------
 # Ship every DNS query log to the dns_query syslog family (syslog CNAME ->
 # HAProxy -> Cribl Edge -> Splunk index=dns). Implemented via Technitium's

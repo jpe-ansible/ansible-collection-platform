@@ -1,0 +1,459 @@
+---
+# Argument spec for the postgres role: ansible-doc renders it, and Ansible
+# checks and coerces every value when the role starts.
+argument_specs:
+  main:
+    short_description: >-
+      Install and manage a PostgreSQL cluster with databases, backups, replication and optional high availability
+    description: >-
+      Installs the PostgreSQL server from its package repository, keeps the cluster data on persistent storage,
+      manages databases, roles and client access rules, and configures scheduled logical backups, object-storage
+      archiving with point-in-time recovery, streaming replication or an automatically managed high availability
+      cluster. Not checked at the start, because the value comes from the inventory or the run: postgres_ha_pki_mount,
+      postgres_ha_pki_patroni_role, postgres_ha_pki_role, postgres_replication_password.
+    options:
+      postgres_version:
+        type: str
+        description: >-
+          Major version of the server to install, where an empty value installs the package that tracks the current
+          stable major.
+      postgres_package:
+        type: str
+        description: Name of the package that provides the server.
+      postgres_cluster_name:
+        type: str
+        description: Name of the cluster managed on the host.
+      postgres_data_root:
+        type: path
+        description: Directory that holds all persistent state of the cluster.
+      postgres_data_dir:
+        type: path
+        description: Directory that holds the data files of the cluster.
+      postgres_conf_dir:
+        type: path
+        description: Directory that holds the configuration files of the cluster.
+      postgres_port:
+        type: int
+        description: Port the server listens on.
+      postgres_listen_addresses:
+        type: str
+        description: Addresses the server binds to.
+      postgres_password_encryption:
+        type: str
+        description: Encryption method used for stored role passwords.
+      postgres_max_connections:
+        type: str
+        description: Maximum number of concurrent connections, where an empty value keeps the server default.
+      postgres_shared_buffers:
+        type: str
+        description: >-
+          Memory reserved for the shared buffer cache, where an empty value keeps the server default.
+      postgres_pgdg_key_url:
+        type: str
+        description: Location the package repository signing key is fetched from.
+      postgres_pgdg_keyring:
+        type: path
+        description: Keyring file the package repository is trusted through.
+      postgres_pgdg_key_staging_path:
+        type: path
+        description: Path the signing key is staged to before it is installed.
+      postgres_pgdg_key_sha256:
+        type: str
+        description: Expected checksum of the package repository signing key.
+      postgres_pgdg_repo:
+        type: str
+        description: Repository entry added so the server packages can be installed.
+      postgres_managed_databases:
+        type: list
+        elements: dict
+        description: Databases with their owning role, password source and admitted client network.
+      postgres_database_consumers:
+        type: list
+        elements: dict
+        description: Catalog entries describing services that consume databases from this cluster.
+      postgres_database_consumer_cluster:
+        type: str
+        description: Cluster identity used to select catalog entries for this invocation.
+      postgres_database_consumer_databases:
+        type: list
+        elements: dict
+        description: Database entries resolved from the catalog for this cluster.
+      postgres_managed_databases_effective:
+        type: list
+        elements: dict
+        description: Managed databases combined with the catalog-resolved entries.
+      postgres_readonly_logins:
+        type: list
+        elements: dict
+        description: Read-only logins granted access to selected tables in existing databases.
+      postgres_extension_packages:
+        type: dict
+        description: Mapping of extension names to the package suffix that provides them.
+      postgres_extension_package_versions:
+        type: dict
+        description: Version pins applied to individual extension packages.
+      postgres_extension_debs:
+        type: dict
+        description: >-
+          Extensions installed from upstream release packages with their download and checksum details.
+      postgres_allow_restart:
+        type: bool
+        description: Whether the role may restart the cluster for a changed list of preloaded libraries.
+      postgres_backup_enabled:
+        type: bool
+        description: Whether scheduled logical backups are configured.
+      postgres_backup_dir:
+        type: path
+        description: Directory the logical backups are written to.
+      postgres_backup_on_calendar:
+        type: str
+        description: Calendar expression that triggers the backup timer.
+      postgres_backup_randomized_delay_sec:
+        type: int
+        description: Random delay added to the backup timer to spread runs.
+      postgres_backup_retention_days:
+        type: int
+        description: Number of days logical backups are kept.
+      postgres_backup_healthcheck_url:
+        type: str
+        description: Endpoint notified when a backup run succeeds or fails.
+      postgres_standby_pull_pubkeys:
+        type: str
+        description: Public keys authorized to pull the backup directory.
+      postgres_dr_restore_db:
+        type: str
+        description: Database a restore run writes into.
+      postgres_dr_restore_dump:
+        type: path
+        description: Dump file a restore run reads.
+      postgres_dr_restore_source_db:
+        type: str
+        description: Database whose newest on-host dump is restored and compared.
+      postgres_dr_restore_drop_after:
+        type: bool
+        description: Whether the restored database is removed when the run ends.
+      postgres_dr_restore_checksum_tables:
+        type: list
+        elements: str
+        description: Tables whose content is compared between the source and the restored database.
+      postgres_connection_report_db:
+        type: str
+        description: Database used for the read-only connection report.
+      postgres_release_deb_extensions:
+        type: list
+        elements: str
+        description: Extensions requested by managed databases that ship as release packages.
+      postgres_primary_host:
+        type: str
+        description: >-
+          Host that acts as the primary, where an empty value makes every host a standalone primary.
+      postgres_role:
+        type: str
+        description: Role this host takes in the cluster.
+      postgres_replication_enabled:
+        type: bool
+        description: Whether replication is configured.
+      postgres_cluster_group:
+        type: str
+        description: Inventory group that holds the members of this cluster.
+      postgres_replication_user:
+        type: str
+        description: Login role a standby authenticates to the primary with.
+      postgres_replication_slot:
+        type: str
+        description: Physical replication slot used by a standby.
+      postgres_expected_replication_slots:
+        type: list
+        elements: str
+        description: Slot names the primary must hold, one per standby.
+      postgres_assert_topology:
+        type: bool
+        description: Whether the running topology is verified against the declared one.
+      postgres_replication_cidr:
+        type: str
+        description: Network admitted for replication connections.
+      postgres_primary_fqdn:
+        type: str
+        description: Name a standby streams from.
+      postgres_standby_reinit:
+        type: bool
+        description: Whether a standby may reinitialize an already populated data directory.
+      postgres_standby_max_streaming_delay:
+        type: str
+        description: >-
+          Delay a standby waits before applying conflicting changes, where an empty value keeps the server default.
+      postgres_pgbackrest_enabled:
+        type: bool
+        description: Whether object-storage archiving and base backups are configured.
+      postgres_pgbackrest_credentials_present:
+        type: bool
+        description: >-
+          Whether the endpoint and both keys of the object storage are set, which switches archiving on.
+      postgres_archive_timeout:
+        type: int
+        description: Seconds an idle write-ahead log segment waits before it is forced into the archive.
+      postgres_pgbackrest_stanza:
+        type: str
+        description: Stanza name that groups the backups of one cluster.
+      postgres_backup_s3_bucket:
+        type: str
+        description: Bucket the primary repository writes to.
+      postgres_pgbackrest_repo_path:
+        type: str
+        description: Prefix inside the bucket that holds the repository objects.
+      postgres_backup_s3_endpoint:
+        type: str
+        description: Endpoint of the object storage service.
+      postgres_backup_s3_region:
+        type: str
+        description: Region reported to the object storage client.
+      postgres_backup_s3_uri_style:
+        type: str
+        description: URI style used to address the bucket.
+      postgres_backup_s3_access_key_id:
+        type: str
+        no_log: true
+        description: Access key used for the primary object storage repository.
+      postgres_backup_s3_secret_access_key:
+        type: str
+        no_log: true
+        description: Secret key used for the primary object storage repository.
+      postgres_pgbackrest_repo2_enabled:
+        type: bool
+        description: Whether the offsite repository is configured.
+      postgres_pgbackrest_repo2_path:
+        type: str
+        description: Prefix inside the offsite bucket that holds the repository objects.
+      postgres_backup_repo2_s3_bucket:
+        type: str
+        description: Bucket the offsite repository writes to.
+      postgres_backup_repo2_s3_endpoint:
+        type: str
+        description: Endpoint of the offsite object storage service.
+      postgres_backup_repo2_s3_region:
+        type: str
+        description: Region reported to the offsite object storage client.
+      postgres_backup_repo2_s3_uri_style:
+        type: str
+        description: URI style used to address the offsite bucket.
+      postgres_backup_repo2_s3_access_key_id:
+        type: str
+        no_log: true
+        description: Access key used for the offsite repository.
+      postgres_backup_repo2_s3_secret_access_key:
+        type: str
+        no_log: true
+        description: Secret key used for the offsite repository.
+      postgres_pgbackrest_repo2_retention_full_type:
+        type: str
+        description: Unit used to express offsite full backup retention.
+      postgres_pgbackrest_repo2_retention_full:
+        type: int
+        description: >-
+          Retention of offsite full backups, in the unit of postgres_pgbackrest_repo2_retention_full_type.
+      postgres_pgbackrest_repo1_cipher_type:
+        type: str
+        description: Cipher used to encrypt the primary repository.
+      postgres_pgbackrest_repo1_cipher_pass:
+        type: str
+        no_log: true
+        description: Passphrase for the primary repository cipher.
+      postgres_pgbackrest_repo2_cipher_type:
+        type: str
+        description: Cipher used to encrypt the offsite repository.
+      postgres_pgbackrest_repo2_cipher_pass:
+        type: str
+        no_log: true
+        description: Passphrase for the offsite repository cipher.
+      postgres_pgbackrest_archive_async:
+        type: bool
+        description: Whether write-ahead log segments are pushed to the repository asynchronously.
+      postgres_pgbackrest_spool_path:
+        type: path
+        description: Directory used for asynchronous archive acknowledgements.
+      postgres_pgbackrest_queue_max:
+        type: str
+        description: Amount of write-ahead log kept before segments are dropped instead of queued.
+      postgres_pgbackrest_retention_full:
+        type: int
+        description: Number of full backups kept in the primary repository.
+      postgres_pgbackrest_schedules:
+        type: list
+        elements: dict
+        description: Backup timers, each with a backup type and its calendar expression.
+      postgres_pgbackrest_randomized_delay_sec:
+        type: int
+        description: Random delay added to the backup timers to spread runs.
+      postgres_pgbackrest_restore:
+        type: bool
+        description: Whether a point-in-time restore is performed.
+      postgres_pgbackrest_restore_target:
+        type: str
+        description: Recovery target the restore replays to.
+      postgres_pgbackrest_restore_target_type:
+        type: str
+        description: Kind of the recovery target.
+      postgres_pgbackrest_exporter_version:
+        type: str
+        description: Version of the metrics exporter to install.
+      postgres_pgbackrest_exporter_sha256sums:
+        type: dict
+        description: Expected checksums of the exporter packages per architecture.
+      postgres_pgbackrest_exporter_arch:
+        type: str
+        description: Exporter package architecture for the target platform.
+      postgres_pgbackrest_exporter_sha256:
+        type: str
+        description: Expected checksum of the exporter package.
+      postgres_pgbackrest_exporter_filename:
+        type: str
+        description: File name of the exporter package.
+      postgres_pgbackrest_exporter_download_url:
+        type: str
+        description: Location the exporter package is downloaded from.
+      postgres_pgbackrest_exporter_port:
+        type: int
+        description: Port the metrics exporter listens on.
+      postgres_pgbackrest_exporter_config_path:
+        type: path
+        description: Configuration file the metrics exporter reads.
+      postgres_pgbackrest_exporter_listen_address:
+        type: str
+        description: Address and port the metrics exporter binds to.
+      postgres_ha_manager:
+        type: str
+        description: Component that manages leader election and promotion for the cluster.
+      postgres_ha_patroni_package:
+        type: str
+        description: Package that provides the high availability manager.
+      postgres_ha_patroni_etcd_client_package:
+        type: str
+        description: Package that provides the client library for the distributed configuration store.
+      postgres_ha_etcd_version:
+        type: str
+        description: Version of the distributed configuration store to install.
+      postgres_ha_etcd_release_base_url:
+        type: str
+        description: Location the configuration store releases are downloaded from.
+      postgres_ha_etcd_archive_filename:
+        type: str
+        description: File name of the configuration store release archive.
+      postgres_ha_etcd_archive_url:
+        type: str
+        description: Location the configuration store release archive is downloaded from.
+      postgres_ha_etcd_checksums_filename:
+        type: str
+        description: File name of the release checksum list.
+      postgres_ha_etcd_checksums_url:
+        type: str
+        description: Location the release checksum list is downloaded from.
+      postgres_download_timeout:
+        type: int
+        description: Seconds one etcd download may take.
+      postgres_ha_etcd_install_dir:
+        type: path
+        description: Directory the configuration store binaries are installed into.
+      postgres_ha_etcd_user:
+        type: str
+        description: System account that runs the configuration store.
+      postgres_ha_etcd_data_dir:
+        type: path
+        description: Directory that holds the configuration store data.
+      postgres_ha_etcd_config_file:
+        type: path
+        description: Configuration file of the configuration store.
+      postgres_ha_etcd_client_port:
+        type: int
+        description: Port clients use to reach the configuration store.
+      postgres_ha_etcd_peer_port:
+        type: int
+        description: Port peers use to replicate within the configuration store.
+      postgres_ha_scope:
+        type: str
+        description: Name of the high availability cluster shared by all of its members.
+      postgres_ha_cluster_members:
+        type: list
+        elements: str
+        description: Members of the high availability cluster.
+      postgres_ha_fqdn_suffix:
+        type: str
+        description: Domain appended to member names to form fully qualified names.
+      postgres_ha_bao_addr:
+        type: str
+        description: Location of the secrets service used to issue certificates.
+      postgres_ha_bao_role_id:
+        type: str
+        no_log: true
+        description: Identity used to authenticate to the secrets service.
+      postgres_ha_bao_secret_id:
+        type: str
+        no_log: true
+        description: Secret used to authenticate to the secrets service.
+      postgres_ha_bao_validate_certs:
+        type: bool
+        description: Whether the certificate of the secrets service is validated.
+      postgres_ha_etcd_tls_dir:
+        type: path
+        description: Directory that holds the configuration store certificates.
+      postgres_ha_etcd_cert_ttl:
+        type: str
+        description: Lifetime requested for the configuration store certificates.
+      postgres_ha_etcd_cert_renew_before_days:
+        type: int
+        description: Days before expiry at which the certificates are reissued.
+      postgres_ha_patroni_tls_dir:
+        type: path
+        description: Directory that holds the high availability manager certificates.
+      postgres_ha_patroni_config_dir:
+        type: path
+        description: Directory that holds the high availability manager configuration.
+      postgres_ha_patroni_config_file:
+        type: path
+        description: Configuration file of the high availability manager.
+      postgres_ha_patroni_rest_port:
+        type: int
+        description: Port the high availability manager interface listens on.
+      postgres_ha_patroni_api_user:
+        type: str
+        description: Login used for the high availability manager interface.
+      postgres_ha_etcd_root_user:
+        type: str
+        description: Administrative account of the configuration store.
+      postgres_ha_etcd_root_password:
+        type: str
+        no_log: true
+        description: Password of the administrative configuration store account.
+      postgres_ha_etcd_patroni_user:
+        type: str
+        description: Account the high availability manager uses against the configuration store.
+      postgres_ha_etcd_patroni_password:
+        type: str
+        no_log: true
+        description: Password of the configuration store account used by the high availability manager.
+      postgres_ha_etcd_credential_length:
+        type: int
+        description: Length of the generated configuration store password.
+      postgres_ha_patroni_api_password:
+        type: str
+        no_log: true
+        description: Password for the high availability manager interface.
+      postgres_ha_superuser_password:
+        type: str
+        no_log: true
+        description: Password of the superuser account used for health checks and rewind.
+      postgres_ha_create_replica_methods:
+        type: list
+        elements: str
+        description: Methods tried in order when a replica is created.
+      postgres_ha_synchronous_mode:
+        type: bool
+        description: Whether commits wait for a synchronous standby.
+      postgres_ha_patroni_adopt:
+        type: bool
+        description: Whether an already running cluster is adopted by the high availability manager.
+      postgres_ha_patroni_scopes:
+        type: list
+        elements: str
+        description: >-
+          Clusters for which high availability certificates and configuration are prepared; the role has no default
+          for it.

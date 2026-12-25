@@ -1,0 +1,292 @@
+---
+# Argument spec for the object_storage role: ansible-doc renders it, and Ansible
+# checks and coerces every value when the role starts.
+argument_specs:
+  main:
+    short_description: Installs and configures an S3-compatible object store
+    description: >-
+      Installs the object store binary, configures and runs its service, creates and configures the declared buckets,
+      provisions per-bucket credentials in the secret store, and optionally schedules offsite copies of the buckets.
+      Not checked at the start, because the value comes from the inventory or the run: object_storage_infra_mirrors.
+    options:
+      object_storage_rustfs_version:
+        type: str
+        description: Version of the object store binary to install.
+      object_storage_binary_base:
+        type: str
+        description: Base URL that the release archive is downloaded from.
+        default: https://github.com/rustfs/rustfs/releases/download
+      object_storage_binary_asset:
+        type: str
+        description: File name of the release archive downloaded for the selected version.
+      object_storage_checksums_url:
+        type: str
+        description: URL of the checksum file used to verify the downloaded archive.
+      object_storage_install_dir:
+        type: path
+        description: Directory the object store binary is installed into.
+        default: /usr/local/bin
+      object_storage_data_dir:
+        type: path
+        description: Directory that holds the object store data.
+        default: /srv/object-storage/data
+      object_storage_env_file:
+        type: path
+        description: File that holds the environment of the service.
+        default: /etc/default/object-storage
+      object_storage_config_dir:
+        type: path
+        description: Directory that holds the configuration files of the service.
+        default: /etc/object-storage
+      object_storage_iam_netrc_path:
+        type: path
+        description: File that holds the credentials for the calls to the administration API.
+      object_storage_s3_port:
+        type: int
+        description: Port the S3 API listens on.
+        default: 9000
+      object_storage_console_port:
+        type: int
+        description: Port the administration console listens on.
+        default: 9001
+      object_storage_region:
+        type: str
+        description: Region name reported by the object store.
+        default: us-east-1
+      object_storage_user:
+        type: str
+        description: System user that runs the service.
+        default: rustfs
+      object_storage_group:
+        type: str
+        description: System group that runs the service.
+        default: rustfs
+      object_storage_root_user:
+        type: str
+        description: Access key of the administrative account used for local administration.
+      object_storage_root_password:
+        type: str
+        no_log: true
+        description: Secret key of the administrative account used for local administration.
+      object_storage_endpoint:
+        type: str
+        description: Endpoint used by the local administration commands.
+      object_storage_aws_env:
+        type: dict
+        no_log: true
+        description: Environment of the aws commands that manage buckets, lifecycle rules and mirrors.
+      object_storage_default_buckets:
+        type: list
+        elements: dict
+        description: >-
+          Buckets created and configured by the role, with their policies, credential roles and lifecycle settings.
+      object_storage_noncurrent_expiration_days:
+        type: int
+        description: Number of days after which noncurrent object versions expire by default.
+        default: 3650
+      object_storage_download_timeout:
+        type: int
+        description: Seconds to wait for a controller-staged download to complete.
+        default: 60
+      object_storage_rustfs_drive_timeout_health_action:
+        type: str
+        description: Action taken when a drive health check times out.
+        default: ignore_scanner
+      object_storage_rustfs_drive_suspect_failure_threshold:
+        type: int
+        description: Number of failed drive checks before a drive is treated as suspect.
+        default: 5
+      object_storage_rustfs_drive_max_timeout_duration:
+        type: int
+        description: Seconds after which a drive operation counts as timed out.
+        default: 60
+      object_storage_rustfs_drive_metadata_timeout_secs:
+        type: int
+        description: Seconds allowed for drive metadata operations.
+        default: 60
+      object_storage_rustfs_drive_disk_info_timeout_secs:
+        type: int
+        description: Seconds allowed for drive information queries.
+        default: 60
+      object_storage_rustfs_drive_list_dir_timeout_secs:
+        type: int
+        description: Seconds allowed for directory listings on a drive.
+        default: 60
+      object_storage_rustfs_drive_walkdir_timeout_secs:
+        type: int
+        description: Seconds allowed for a full directory walk on a drive.
+        default: 60
+      object_storage_rustfs_drive_walkdir_stall_timeout_secs:
+        type: int
+        description: Seconds without progress allowed during a directory walk.
+        default: 60
+      object_storage_rustfs_drive_walkdir_peek_timeout_secs:
+        type: int
+        description: Seconds allowed to peek at the next directory entry during a walk.
+        default: 120
+      object_storage_rustfs_drive_active_check_timeout_secs:
+        type: int
+        description: Seconds allowed for an active drive check.
+        default: 30
+      object_storage_rustfs_scanner_speed:
+        type: str
+        description: Speed at which the background scanner runs.
+        default: slowest
+      object_storage_rustfs_heal_max_concurrent_heals:
+        type: int
+        description: Number of repairs the heal process runs at once.
+        default: 1
+      object_storage_drive_timeout_profile:
+        type: str
+        description: Named profile of drive timeout settings rendered into the service environment.
+        default: high_latency
+      object_storage_iam_legacy_buckets:
+        type: list
+        elements: str
+        description: Buckets whose credentials are stored at the fixed legacy path.
+      object_storage_iam_arrangement_mount:
+        type: str
+        description: Secret store mount that holds the arrangement records.
+        default: config
+      object_storage_iam_arrangement_path:
+        type: str
+        description: Path within the arrangement mount that holds the arrangement records.
+        default: openbao/arrangement
+      object_storage_iam_arrangement_role_id:
+        type: str
+        no_log: true
+        description: Identity used to read the arrangement records.
+      object_storage_iam_arrangement_secret_id:
+        type: str
+        no_log: true
+        description: Secret paired with the identity that reads the arrangement records.
+      object_storage_iam_kv_mount:
+        type: str
+        description: >-
+          Secret store mount of the credentials for the buckets in object_storage_iam_legacy_buckets.
+        default: secret
+      object_storage_iam_roles:
+        type: list
+        elements: str
+        description: Credential roles created for each bucket.
+        default:
+          - ro
+          - rw
+      object_storage_iam_access_key_field:
+        type: str
+        description: Field name that holds the access key inside a stored credential.
+        default: AWS_ACCESS_KEY_ID
+      object_storage_iam_secret_key_field:
+        type: str
+        description: Field name that holds the secret key inside a stored credential.
+        default: AWS_SECRET_ACCESS_KEY
+      object_storage_iam_endpoint_field:
+        type: str
+        description: Field name that holds the endpoint inside a stored credential.
+        default: AWS_ENDPOINT_URL
+      object_storage_iam_region_field:
+        type: str
+        description: Field name that holds the region inside a stored credential.
+        default: AWS_REGION
+      object_storage_iam_bucket_field:
+        type: str
+        description: Field name that holds the bucket name inside a stored credential.
+        default: BUCKET
+      object_storage_iam_access_key_length:
+        type: int
+        description: Length of the generated access key.
+        default: 20
+      object_storage_iam_secret_key_length:
+        type: int
+        description: Length of the generated secret key.
+        default: 40
+      object_storage_iam_bao_addr:
+        type: str
+        description: Secret store endpoint used to seed the bucket credentials.
+      object_storage_iam_policy_actions:
+        type: dict
+        description: Actions granted for each credential role in a bucket policy.
+      object_storage_offsite_enabled:
+        type: bool
+        description: Whether the scheduled offsite copy job is installed.
+        default: false
+      object_storage_offsite_buckets:
+        type: list
+        elements: dict
+        description: >-
+          Buckets copied offsite, each with the path of its credential in the external secret store.
+        default: []
+      object_storage_offsite_endpoint_field:
+        type: str
+        description: Field name that holds the offsite endpoint inside a credential.
+        default: S3_ENDPOINT
+      object_storage_offsite_bucket_field:
+        type: str
+        description: Field name that holds the offsite bucket name inside a credential.
+        default: BUCKET
+      object_storage_offsite_key_id_field:
+        type: str
+        description: Field name that holds the offsite access key inside a credential.
+        default: RW_KEY_ID
+      object_storage_offsite_app_key_field:
+        type: str
+        description: Field name that holds the offsite secret key inside a credential.
+        default: RW_APP_KEY
+      object_storage_offsite_secret_fields:
+        type: list
+        elements: str
+        description: Fields read from each offsite credential.
+      object_storage_offsite_owner_managed:
+        type: list
+        elements: str
+        description: Buckets whose writer maintains its own offsite copy and is excluded from the job.
+      object_storage_offsite_bao_addr:
+        type: str
+        description: Secret store endpoint used to read the offsite credentials.
+      object_storage_offsite_bao_role_id:
+        type: str
+        no_log: true
+        description: Identity used to read the offsite credentials.
+      object_storage_offsite_bao_secret_id:
+        type: str
+        no_log: true
+        description: Secret paired with the identity that reads the offsite credentials.
+      object_storage_offsite_healthcheck_urls:
+        type: dict
+        description: Deadman ping URL per bucket, keyed by bucket name.
+        default: {}
+      object_storage_offsite_unit:
+        type: str
+        description: >-
+          Name of the offsite copy units the role enables; the unit files keep the name object-storage-offsite.
+        default: object-storage-offsite
+      object_storage_offsite_schedule:
+        type: str
+        description: When the offsite copy runs.
+        default: "*-*-* 06:55:00 UTC"
+      object_storage_offsite_splay:
+        type: int
+        description: Random delay added to the offsite schedule so the buckets do not start together.
+        default: 300
+      object_storage_offsite_transfers:
+        type: int
+        description: Number of concurrent transfers used by the offsite copy.
+        default: 8
+      object_storage_offsite_bandwidth_limit:
+        type: str
+        description: Bandwidth limit applied to the offsite copy, empty for no limit.
+        default: ""
+      object_storage_offsite_stats_interval:
+        type: str
+        description: Interval between statistics reports during the offsite copy.
+        default: 5m
+      object_storage_offsite_timeout:
+        type: str
+        description: Stall ceiling for the whole offsite copy of a bucket.
+        default: 6h
+      object_storage_rclone_version:
+        type: str
+        description: Version of the transfer tool installed for the offsite copy.
+      object_storage_rclone_zip_sha256:
+        type: str
+        description: Checksum used to verify the downloaded transfer tool archive.

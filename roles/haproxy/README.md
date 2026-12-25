@@ -46,7 +46,6 @@ All variables in `defaults/main.yml` are user-configurable.
 | `nginx_service_enabled` | true | Enable Nginx on boot |
 | `haproxy_listen_ports` | 1514-1518, 2055 | TCP frontend ports |
 | `nginx_udp_ports` | 1514-1518, 2055 | UDP frontend ports |
-| `haproxy_backends` | cribl-edge-* | Backend Cribl Edge nodes |
 | `haproxy_stats_port` | 8404 | HAProxy admin interface |
 
 ## Examples
