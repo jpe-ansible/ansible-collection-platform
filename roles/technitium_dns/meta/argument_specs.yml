@@ -1,0 +1,311 @@
+---
+# Argument spec for the technitium_dns role: ansible-doc renders it, and Ansible
+# checks and coerces every value when the role starts.
+argument_specs:
+  main:
+    short_description: >-
+      Configure a Technitium DNS Server authoritative zone, its records, upstream forwarders and query log export
+    description: >-
+      Manages an authoritative child zone on a Technitium DNS Server: the zone itself, its address and canonical name
+      records, conditional forwarders, upstream resolver settings, the log export and split horizon applications, and
+      primary/secondary zone transfer between the members of a group. All changes are applied through the server API
+      unless live application is disabled. Set or computed while the play runs, so not checked at the start:
+      technitium_dns_api_url.
+    options:
+      technitium_dns_admin_user:
+        type: str
+        description: Account name used to authenticate against the DNS server API.
+        default: admin
+      technitium_dns_admin_password:
+        type: str
+        no_log: true
+        description: Password used to authenticate against the DNS server API.
+      technitium_dns_api_token:
+        type: str
+        no_log: true
+        description: API token used to authenticate against the DNS server API.
+      technitium_dns_zone:
+        type: str
+        description: Name of the authoritative zone the role creates and manages.
+      technitium_dns_zone_type:
+        type: str
+        description: Zone type requested for the managed zone.
+        default: Primary
+      technitium_dns_zone_ttl:
+        type: int
+        description: Default time to live in seconds applied to the records in the zone.
+        default: 3600
+      technitium_dns_guests:
+        type: dict
+        description: Mapping of inventory guest names to the addresses used for their records.
+      technitium_dns_a_records:
+        type: list
+        elements: dict
+        description: Address records created for the managed zone.
+        default: []
+      technitium_dns_dhcp_guest_fqdns:
+        type: list
+        elements: str
+        description: >-
+          Fully qualified names forwarded to the local resolver instead of being published as records.
+        default: []
+      technitium_dns_existing_zone_types:
+        type: list
+        elements: str
+        description: Zone types already present on the server, used to protect them from replacement.
+        default: []
+      technitium_dns_retired_records:
+        type: list
+        elements: str
+        description: Bare hostnames whose address records are removed from the zone when present.
+        default: []
+      technitium_dns_cname_records:
+        type: list
+        elements: dict
+        description: Canonical name aliases published in the managed zone.
+        default:
+          - name: cribl-edge
+            target: cribl-edge-01
+          - name: cribl-stream
+            target: cribl-stream-01
+          - name: syslog
+            target: haproxy
+      technitium_dns_extra_cname_records:
+        type: list
+        elements: dict
+        description: Additional canonical name aliases whose target is published verbatim.
+        default: []
+      technitium_dns_inventory_name_cnames:
+        type: bool
+        description: Whether aliases are published for inventory names that differ from their hostnames.
+        default: true
+      technitium_dns_extra_a_records:
+        type: list
+        elements: dict
+        description: Additional address records for hosts that are not part of the inventory.
+        default: []
+      technitium_dns_apex_domain:
+        type: str
+        description: Parent domain above the managed zone.
+      technitium_dns_apex_forwarder_enabled:
+        type: bool
+        description: Whether the parent domain is forwarded to the local resolver.
+        default: true
+      technitium_dns_conditional_forwarder_zones:
+        type: list
+        elements: str
+        description: Zones the role manages as conditional forwarders.
+      technitium_dns_ingress_host:
+        type: str
+        description: Name of the node that fronts the published service aliases.
+        default: traefik
+      technitium_dns_ingress_fallback_ip:
+        type: str
+        description: Fallback address published for service aliases when the preferred address is unusable.
+      technitium_dns_ingress_target_ip:
+        type: str
+        description: Address published for the fronted service aliases.
+      technitium_dns_ingress_probe_port:
+        type: int
+        description: Port probed to check that the published ingress address answers.
+        default: 443
+      technitium_dns_ingress_probe_timeout:
+        type: int
+        description: Seconds to wait for the ingress address probe.
+        default: 5
+      technitium_dns_ingress_alias_exclude:
+        type: list
+        elements: str
+        description: Names that keep their own address record instead of an ingress alias.
+        default: []
+      technitium_dns_split_horizon_names:
+        type: list
+        elements: str
+        description: Names published as split horizon application records.
+        default:
+          - llm
+      technitium_dns_ingress_aliases:
+        type: list
+        elements: str
+        description: Service names aliased to the ingress target.
+      technitium_dns_ingress_apex:
+        type: list
+        elements: dict
+        description: Ingress entries published at the zone apex.
+      technitium_dns_explicit_ingress_routes:
+        type: list
+        elements: dict
+        description: Ingress entries that declare their own fully qualified names.
+      technitium_dns_explicit_ingress_names:
+        type: list
+        elements: str
+        description: Names taken from the explicit ingress routes and their host aliases.
+      technitium_dns_cluster_ingress_owned:
+        type: bool
+        description: Whether the cluster interface is served through an explicit ingress route.
+      technitium_dns_proxmox_endpoint_ips:
+        type: list
+        elements: str
+        description: Addresses published for the zone apex instead of the ingress target.
+      technitium_dns_proxmox_endpoint_a_records:
+        type: list
+        elements: dict
+        description: Address records published for the cluster endpoints at the zone apex.
+        default: []
+      technitium_dns_ingress_domain:
+        type: str
+        description: Domain the service aliases are published under.
+      technitium_dns_forwarder_protocol:
+        type: str
+        description: Protocol used for queries to the upstream resolvers.
+        default: Https
+      technitium_dns_forwarders:
+        type: list
+        elements: str
+        description: Upstream resolvers used for every non authoritative query.
+        default:
+          - https://cloudflare-dns.com/dns-query (1.1.1.1)
+          - https://dns.google/dns-query (8.8.8.8)
+      technitium_dns_edns_client_subnet:
+        type: bool
+        description: Whether the client subnet is sent to the upstream resolvers.
+        default: false
+      technitium_dns_recursion:
+        type: bool
+        description: Whether the server performs recursive resolution.
+        default: true
+      technitium_dns_cache_enabled:
+        type: bool
+        description: Whether response caching is enabled on the server.
+        default: true
+      technitium_dns_query_log_enabled:
+        type: bool
+        description: Whether query logs are exported to the central syslog pipeline.
+        default: true
+      technitium_dns_query_log_force_set:
+        type: bool
+        description: Whether the log export application configuration is reloaded on this run.
+        default: false
+      technitium_dns_query_log_app_name:
+        type: str
+        description: Name of the log export application installed on the server.
+        default: Log Exporter
+      technitium_dns_query_log_app_mirror_endpoint:
+        type: str
+        description: Base URL of the internal mirror the application package is fetched from.
+      technitium_dns_query_log_app_version:
+        type: str
+        description: Version of the log export application package to install.
+      technitium_dns_query_log_app_filename:
+        type: str
+        description: File name of the log export application package.
+      technitium_dns_query_log_app_url:
+        type: str
+        description: Full URL the server downloads the log export application package from.
+      technitium_dns_query_log_app_sha256:
+        type: str
+        description: Checksum of the mirrored log export application package.
+      technitium_dns_split_horizon_app_name:
+        type: str
+        description: Name of the split horizon application installed on the server.
+        default: Split Horizon
+      technitium_dns_split_horizon_app_version:
+        type: str
+        description: Version of the split horizon application package to install.
+      technitium_dns_split_horizon_app_filename:
+        type: str
+        description: File name of the split horizon application package.
+      technitium_dns_split_horizon_app_url:
+        type: str
+        description: Full URL the server downloads the split horizon application package from.
+      technitium_dns_split_horizon_app_sha256:
+        type: str
+        description: Checksum of the mirrored split horizon application package.
+      technitium_dns_query_log_syslog_host:
+        type: str
+        description: Syslog target the query log entries are exported to.
+      technitium_dns_query_log_syslog_port:
+        type: int
+        description: Port of the syslog target the query log entries are exported to.
+      technitium_dns_query_log_syslog_protocol:
+        type: str
+        description: Transport protocol used for the query log export.
+        default: TCP
+      technitium_dns_query_log_syslog:
+        type: dict
+        description: Query log export settings merged over the application's own configuration.
+      technitium_dns_role:
+        type: str
+        description: Role of this node in the zone, either primary or secondary.
+        default: ""
+      technitium_dns_primary_ip:
+        type: str
+        description: Address of the node that authors the zone.
+        default: ""
+      technitium_dns_secondary_ips:
+        type: list
+        elements: str
+        description: Addresses of the nodes that receive the zone by transfer.
+        default: []
+      technitium_dns_zone_transfer_protocol:
+        type: str
+        description: Protocol the secondary nodes use to pull the zone from the primary.
+        default: Tcp
+      technitium_dns_existing_zones:
+        type: list
+        elements: dict
+        description: Zones discovered from the server at runtime.
+        default: []
+      technitium_dns_apply:
+        type: bool
+        description: Whether live API calls are made instead of only the fact building logic.
+        default: true
+      technitium_dns_api_timeout:
+        type: int
+        description: Seconds to wait for an API request.
+        default: 30
+      technitium_dns_apex_health_check_enabled:
+        type: bool
+        description: Whether the published apex records are reconciled against the healthy nodes.
+        default: true
+      technitium_dns_apex_health_check_port:
+        type: int
+        description: Port probed to decide whether a node is healthy.
+        default: 8006
+      technitium_dns_apex_health_check_interval:
+        type: int
+        description: Seconds between health check runs.
+        default: 30
+      technitium_dns_apex_health_check_timeout:
+        type: int
+        description: Seconds to wait for a single health check probe.
+        default: 3
+      technitium_dns_apex_health_check_ttl:
+        type: int
+        description: Time to live in seconds published for the health checked records.
+        default: 60
+      technitium_dns_apex_health_check_script:
+        type: path
+        description: Path of the health check script installed on the primary.
+        default: /usr/local/bin/technitium-apex-health
+      technitium_dns_apex_health_check_env_file:
+        type: path
+        description: Path of the environment file read by the health check script.
+        default: /etc/default/technitium-apex-health
+      technitium_dns_apex_health_check_packages:
+        type: list
+        elements: str
+        description: Packages installed so the health check script can run.
+        default:
+          - curl
+          - jq
+      technitium_dns_apex_health_check_targets:
+        type: list
+        elements: str
+        description: Candidate nodes considered for the health checked apex records.
+      technitium_dns_serial_heal_needed:
+        type: bool
+        description: Whether a secondary zone must be recreated because its serial is ahead of the primary.
+      technitium_dns_host:
+        type: str
+        description: Name of the DNS server node the API requests are sent to; the role has no default for it.
