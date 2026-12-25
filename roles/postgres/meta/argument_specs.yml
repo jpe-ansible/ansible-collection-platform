@@ -6,10 +6,10 @@ argument_specs:
     short_description: >-
       Install and manage a PostgreSQL cluster with databases, backups, replication and optional high availability
     description: >-
-      Installs the PostgreSQL server from its package repository, keeps the cluster data and configuration on
-      persistent storage, manages databases, roles and client access rules, and configures scheduled logical backups,
-      object-storage archiving with point-in-time recovery, streaming replication or an automatically managed high
-      availability cluster. Set or computed while the play runs, so not checked at the start: postgres_ha_pki_mount,
+      Installs the PostgreSQL server from its package repository, keeps the cluster data on persistent storage,
+      manages databases, roles and client access rules, and configures scheduled logical backups, object-storage
+      archiving with point-in-time recovery, streaming replication or an automatically managed high availability
+      cluster. Not checked at the start, because the value comes from the inventory or the run: postgres_ha_pki_mount,
       postgres_ha_pki_patroni_role, postgres_ha_pki_role, postgres_replication_password.
     options:
       postgres_version:
@@ -35,9 +35,6 @@ argument_specs:
       postgres_port:
         type: int
         description: Port the server listens on.
-      postgres_listener_probe_timeout:
-        type: int
-        description: Seconds the probe waits for the listener to answer after a restart.
       postgres_listen_addresses:
         type: str
         description: Addresses the server binds to.
@@ -101,7 +98,7 @@ argument_specs:
           Extensions installed from upstream release packages with their download and checksum details.
       postgres_allow_restart:
         type: bool
-        description: Whether a configuration change is allowed to restart the cluster.
+        description: Whether the role may restart the cluster for a changed list of preloaded libraries.
       postgres_backup_enabled:
         type: bool
         description: Whether scheduled logical backups are configured.
@@ -190,7 +187,8 @@ argument_specs:
         description: Whether object-storage archiving and base backups are configured.
       postgres_pgbackrest_credentials_present:
         type: bool
-        description: Whether all object-storage credentials are available.
+        description: >-
+          Whether the endpoint and both keys of the object storage are set, which switches archiving on.
       postgres_archive_timeout:
         type: int
         description: Seconds an idle write-ahead log segment waits before it is forced into the archive.
@@ -251,7 +249,8 @@ argument_specs:
         description: Unit used to express offsite full backup retention.
       postgres_pgbackrest_repo2_retention_full:
         type: int
-        description: Amount of offsite full backups kept.
+        description: >-
+          Retention of offsite full backups, in the unit of postgres_pgbackrest_repo2_retention_full_type.
       postgres_pgbackrest_repo1_cipher_type:
         type: str
         description: Cipher used to encrypt the primary repository.
@@ -350,7 +349,7 @@ argument_specs:
         description: Location the release checksum list is downloaded from.
       postgres_download_timeout:
         type: int
-        description: Seconds a staged download waits before it fails.
+        description: Seconds one etcd download may take.
       postgres_ha_etcd_install_dir:
         type: path
         description: Directory the configuration store binaries are installed into.
@@ -452,15 +451,6 @@ argument_specs:
       postgres_ha_patroni_adopt:
         type: bool
         description: Whether an already running cluster is adopted by the high availability manager.
-      postgres_ha_connection_host_list:
-        type: str
-        description: Comma-separated list of cluster members clients may connect to.
-      postgres_ha_connection_dsn_write_suffix:
-        type: str
-        description: Query string appended to a connection string that needs the leader.
-      postgres_ha_connection_dsn_read_suffix:
-        type: str
-        description: Query string appended to a connection string that prefers a replica.
       postgres_ha_patroni_scopes:
         type: list
         elements: str

@@ -216,21 +216,3 @@ postgres_ha_synchronous_mode: false
 # instead of refusing to touch it. See tasks/main/patroni_adopt.yml (tagged
 # never,patroni_adopt) for the exact ordered steps this gates.
 postgres_ha_patroni_adopt: false
-
-# --- Derived consumer DSN (one base variable feeds every consumer) ----------
-# The host-list + query-string a client DSN needs, computed once here so no
-# consumer role re-derives cluster membership on its own. 'native' renders
-# exactly what today's single-host consumers already build themselves
-# (postgres_primary_host~'.'~domain, no query string), so wiring a consumer to
-# this is a no-op until its inventory sets postgres_ha_manager: patroni.
-# Wiring hindsight_docker/llm_router (ansible-proxmox-ai) to these is a
-# separate follow-up PR — this only defines the formula.
-postgres_ha_connection_host_list: >-
-  {{ ((postgres_ha_cluster_members if (postgres_ha_manager == 'patroni' and postgres_ha_cluster_members | length > 0)
-       else [postgres_primary_host if postgres_primary_host | length > 0 else inventory_hostname]))
-     | map('regex_replace', '^(.*)$', '\1' ~ postgres_ha_fqdn_suffix)
-     | join(',') }}
-postgres_ha_connection_dsn_write_suffix: >-
-  {{ '?target_session_attrs=read-write' if postgres_ha_manager == 'patroni' else '' }}
-postgres_ha_connection_dsn_read_suffix: >-
-  {{ '?target_session_attrs=prefer-standby' if postgres_ha_manager == 'patroni' else '' }}
