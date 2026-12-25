@@ -7,7 +7,7 @@ argument_specs:
     description: >-
       Installs the object store binary, configures and runs its service, creates and configures the declared buckets,
       provisions per-bucket credentials in the secret store, and optionally schedules offsite copies of the buckets.
-      Set or computed while the play runs, so not checked at the start: object_storage_infra_mirrors.
+      Not checked at the start, because the value comes from the inventory or the run: object_storage_infra_mirrors.
     options:
       object_storage_rustfs_version:
         type: str
@@ -40,7 +40,7 @@ argument_specs:
         default: /etc/object-storage
       object_storage_iam_netrc_path:
         type: path
-        description: File that holds the credentials used by the local administration commands.
+        description: File that holds the credentials for the calls to the administration API.
       object_storage_s3_port:
         type: int
         description: Port the S3 API listens on.
@@ -74,7 +74,7 @@ argument_specs:
       object_storage_aws_env:
         type: dict
         no_log: true
-        description: Environment applied to every local administration command.
+        description: Environment of the aws commands that manage buckets, lifecycle rules and mirrors.
       object_storage_default_buckets:
         type: list
         elements: dict
@@ -162,7 +162,8 @@ argument_specs:
         description: Secret paired with the identity that reads the arrangement records.
       object_storage_iam_kv_mount:
         type: str
-        description: Secret store mount that holds the bucket credentials.
+        description: >-
+          Secret store mount of the credentials for the buckets in object_storage_iam_legacy_buckets.
         default: secret
       object_storage_iam_roles:
         type: list
@@ -256,7 +257,8 @@ argument_specs:
         default: {}
       object_storage_offsite_unit:
         type: str
-        description: Name of the service unit that runs the offsite copy.
+        description: >-
+          Name of the offsite copy units the role enables; the unit files keep the name object-storage-offsite.
         default: object-storage-offsite
       object_storage_offsite_schedule:
         type: str
