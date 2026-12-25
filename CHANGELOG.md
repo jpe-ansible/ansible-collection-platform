@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.17.1...v0.18.0) (2026-12-25)
+
+
+### Features
+
+* **squid:** send a profile's clients out through a parent proxy only ([#70](https://github.com/jpe-ansible/ansible-collection-platform/issues/70)) ([063c32d](https://github.com/jpe-ansible/ansible-collection-platform/commit/063c32db23e22a5fc41463c33a7078934352aa1b))
+
 ## [0.17.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.17.0...v0.17.1) (2026-12-25)
 
 
