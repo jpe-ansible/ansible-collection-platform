@@ -6,8 +6,51 @@ expressions out of the role's task files.
 """
 
 import unittest
+from pathlib import Path
 
-from test_openbao_denied_vs_absent_writes import ROOT, _all, _cli, _find, _render
+import yaml
+from ansible.parsing.dataloader import DataLoader
+from ansible.template import Templar, trust_as_template
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _find(rel, name):
+    def walk(items):
+        for t in items or []:
+            if t.get("name") == name:
+                return t
+            for key in ("block", "rescue", "always"):
+                if key in t:
+                    hit = walk(t[key])
+                    if hit:
+                        return hit
+        return None
+
+    hit = walk(yaml.safe_load(rel.read_text(encoding="utf-8")))
+    if hit is None:
+        raise AssertionError(f"task {name!r} not found in {rel}")
+    return hit
+
+
+def _render(expr, variables, wrap=True):
+    templar = Templar(loader=DataLoader())
+    templar.available_variables = variables
+    text = "{{ " + expr + " }}" if wrap else expr
+    return templar.template(trust_as_template(text))
+
+
+def _all(conds, variables):
+    """Render a `failed_when` list: Ansible needs every condition to hold, and a bare boolean stays as it is."""
+    if not isinstance(conds, list):
+        conds = [conds]
+    return all(
+        c if isinstance(c, bool) else bool(_render(c, variables)) for c in conds
+    )
+
+
+def _cli(rc, stderr, stdout="{}"):
+    return {"rc": rc, "stderr": stderr, "stdout": stdout}
 
 
 class ObjectStorageProbes(unittest.TestCase):

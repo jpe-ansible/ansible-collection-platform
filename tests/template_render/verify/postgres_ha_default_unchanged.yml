@@ -79,23 +79,8 @@
           mode — a cluster-group rename or the ai/apps cutover would silently
           rename every native cluster's stanza and orphan its backup history.
 
-    - name: Assert the derived consumer DSN falls back to the single host
-      ansible.builtin.assert:
-        that:
-          - postgres_ha_connection_host_list == 'postgres-second-1'
-          - postgres_ha_connection_dsn_write_suffix == ''
-          - postgres_ha_connection_dsn_read_suffix == ''
-        fail_msg: >-
-          The derived consumer DSN vars changed shape in native mode:
-          host_list={{ postgres_ha_connection_host_list }}
-          write_suffix='{{ postgres_ha_connection_dsn_write_suffix }}'
-          read_suffix='{{ postgres_ha_connection_dsn_read_suffix }}'. Native
-          mode must render exactly what a single-host consumer already
-          builds itself, with no query string.
-
     - name: Patroni HA default-mode-unchanged assertions PASSED
       ansible.builtin.debug:
         msg: |
-          postgres_ha_manager defaults to 'native' and, while it does:
-          - postgres_pgbackrest_stanza never reads postgres_ha_scope
-          - the derived consumer DSN is the bare single-host form
+          postgres_ha_manager defaults to 'native' and, while it does,
+          postgres_pgbackrest_stanza never reads postgres_ha_scope

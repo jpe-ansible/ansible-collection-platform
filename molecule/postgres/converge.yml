@@ -83,4 +83,4 @@
   tasks:
     - name: Include postgres role
       ansible.builtin.include_role:
-        name: postgres
+        name: jacobpevans.platform.postgres

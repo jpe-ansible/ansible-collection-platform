@@ -24,11 +24,22 @@ jobs:
     uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
     with:
       molecule: true
-      molecule_scenarios: '["keepalived", "proxmox_backup_server", "technitium_dns"]'
+      molecule_scenarios: >-
+        ["keepalived", "object_storage", "postgres", "postgres_patroni", "proxmox_backup_server", "technitium_dns"]
       molecule_scenario_filters: |
         keepalived:
           - 'roles/keepalived/**'
           - 'molecule/keepalived/**'
+        object_storage:
+          - 'roles/object_storage/**'
+          - 'molecule/object_storage/**'
+        postgres:
+          - 'roles/postgres/**'
+          - 'molecule/postgres/**'
+        postgres_patroni:
+          - 'roles/apt_pinned_package/**'
+          - 'roles/postgres/**'
+          - 'molecule/postgres_patroni/**'
         proxmox_backup_server:
           - 'roles/proxmox_backup_server/**'
           - 'molecule/proxmox_backup_server/**'

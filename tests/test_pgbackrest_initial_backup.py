@@ -4,7 +4,7 @@ import re
 
 import yaml
 
-from health_probes_check_mode_support import REPO, _tasks_in
+from role_task_support import REPO, _tasks_in
 
 
 TASKS = list(_tasks_in(yaml.safe_load(

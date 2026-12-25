@@ -4,7 +4,7 @@ import re
 
 import yaml
 
-from health_probes_check_mode_support import REPO
+from role_task_support import REPO
 
 
 ROLE = REPO / "roles/postgres"

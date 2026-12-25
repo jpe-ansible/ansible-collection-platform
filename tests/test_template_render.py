@@ -1,6 +1,5 @@
-"""Every playbook under template_render/verify renders its templates and passes its own assertions."""
+"""Every verify playbook renders the roles' own files and passes its own assertions."""
 
-import os
 import subprocess
 from pathlib import Path
 
@@ -12,7 +11,7 @@ PLAYBOOKS = [
     path
     for path in [
         *sorted(TESTS.glob("template_render/verify/*.yml")),
-        *sorted(TESTS.glob("cribl_stream_rotation/verify_*.yml")),
+        *sorted(TESTS.glob("object_storage_*/verify_*.yml")),
     ]
     if "\n  hosts:" in path.read_text(encoding="utf-8")
 ]
@@ -23,8 +22,6 @@ def test_templates_render(playbook, tmp_path):
     result = subprocess.run(
         ["ansible-playbook", playbook, "-e", f"render_tmp={tmp_path}"]
         + ["-c", "local"],
-        # Nothing resolves the domain, but the roles refuse an empty one.
-        env={**os.environ, "PROXMOX_SUBDOMAIN": "example.invalid"},
         capture_output=True,
         text=True,
         check=False,

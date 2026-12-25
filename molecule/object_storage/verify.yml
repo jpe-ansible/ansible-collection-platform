@@ -191,7 +191,7 @@
   tasks:
     - name: Run the object_storage role in check mode with an extra missing bucket
       ansible.builtin.include_role:
-        name: object_storage
+        name: jacobpevans.platform.object_storage
         apply:
           check_mode: true
 

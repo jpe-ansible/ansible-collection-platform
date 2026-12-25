@@ -111,9 +111,9 @@
 
     - name: Include object_storage role
       ansible.builtin.include_role:
-        name: object_storage
+        name: jacobpevans.platform.object_storage
 
     - name: Provision per-bucket RustFS IAM against the real running server
       ansible.builtin.include_role:
-        name: object_storage
+        name: jacobpevans.platform.object_storage
         tasks_from: iam_provision

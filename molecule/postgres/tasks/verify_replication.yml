@@ -16,7 +16,7 @@
 
 - name: Re-run the role so the primary reconcile drops the orphan
   ansible.builtin.include_role:
-    name: postgres
+    name: jacobpevans.platform.postgres
   vars:
     postgres_listen_addresses: localhost
     postgres_primary_host: "{{ inventory_hostname }}"
