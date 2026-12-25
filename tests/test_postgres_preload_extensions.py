@@ -75,13 +75,16 @@ def test_preload_task_runs_only_when_a_database_needs_a_preload_library():
     task = _preload_task()
     debs = _defaults()["postgres_extension_debs"]
     env = _env()
-    gate = lambda dbs: all(
-        env.compile_expression(c)(
-            postgres_extension_debs=debs,
-            postgres_managed_databases_effective=dbs,
+
+    def gate(dbs):
+        return all(
+            env.compile_expression(c)(
+                postgres_extension_debs=debs,
+                postgres_managed_databases_effective=dbs,
+            )
+            for c in task["when"]
         )
-        for c in task["when"]
-    )
+
     assert gate([{"name": "immich", "extensions": ["vchord"]}])
     assert not gate([{"name": "nautobot"}])
 
@@ -91,7 +94,13 @@ def test_preload_change_restarts_only_with_explicit_permission():
     handlers = _load("roles/postgres/handlers/main.yml")
     (handler,) = [h for h in handlers if h["name"] == "Restart postgresql for preload libraries"]
     env = _env()
-    allowed = lambda value: all(env.compile_expression(c)(postgres_allow_restart=value, ansible_check_mode=False) for c in handler["when"])
+
+    def allowed(value):
+        return all(
+            env.compile_expression(c)(postgres_allow_restart=value, ansible_check_mode=False)
+            for c in handler["when"]
+        )
+
     assert allowed(True)
     assert not allowed(False)
     assert _load("roles/postgres/defaults/main/00-install-and-backup.yml")["postgres_allow_restart"] is False

@@ -167,6 +167,7 @@ class BucketRoleDerivation(unittest.TestCase):
     def test_at_least_one_bucket_is_declared(self):
         self.assertTrue(_bucket_names(), "object_storage_default_buckets is empty")
 
+
 class PolicyActionAsymmetry(unittest.TestCase):
     """rw must be able to write and delete; ro must never be able to."""
 
@@ -273,9 +274,9 @@ class SecretFieldCompleteness(unittest.TestCase):
         # Same {name, hostname} precedence roles/traefik/tasks/main.yml uses
         # for every other ingress row -- an "s3" row need not fix its public
         # hostname to its route name.
-        _, assert_holds, endpoint = _render_ingress_endpoint(
+        assert_holds, endpoint = _render_ingress_endpoint(
             ingress=[{"name": "s3", "hostname": "s3-alt", "sso": False}]
-        )
+        )[1:]
         self.assertTrue(assert_holds)
         self.assertEqual(endpoint, "https://s3-alt.pve.example.test")
 
