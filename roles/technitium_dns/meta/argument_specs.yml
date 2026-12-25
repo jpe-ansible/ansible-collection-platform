@@ -9,8 +9,8 @@ argument_specs:
       Manages an authoritative child zone on a Technitium DNS Server: the zone itself, its address and canonical name
       records, conditional forwarders, upstream resolver settings, the log export and split horizon applications, and
       primary/secondary zone transfer between the members of a group. All changes are applied through the server API
-      unless live application is disabled. Set or computed while the play runs, so not checked at the start:
-      technitium_dns_api_url.
+      unless live application is disabled. Not checked at the start, because the value comes from the inventory or the
+      run: technitium_dns_api_url.
     options:
       technitium_dns_admin_user:
         type: str
@@ -51,8 +51,8 @@ argument_specs:
         default: []
       technitium_dns_existing_zone_types:
         type: list
-        elements: str
-        description: Zone types already present on the server, used to protect them from replacement.
+        elements: dict
+        description: Zones on the server with their types, read by the role to protect them from replacement.
         default: []
       technitium_dns_retired_records:
         type: list
@@ -170,14 +170,6 @@ argument_specs:
         type: bool
         description: Whether the client subnet is sent to the upstream resolvers.
         default: false
-      technitium_dns_recursion:
-        type: bool
-        description: Whether the server performs recursive resolution.
-        default: true
-      technitium_dns_cache_enabled:
-        type: bool
-        description: Whether response caching is enabled on the server.
-        default: true
       technitium_dns_query_log_enabled:
         type: bool
         description: Whether query logs are exported to the central syslog pipeline.
@@ -204,7 +196,8 @@ argument_specs:
         description: Full URL the server downloads the log export application package from.
       technitium_dns_query_log_app_sha256:
         type: str
-        description: Checksum of the mirrored log export application package.
+        description: >-
+          Checksum of the mirrored log export package, for the person who mirrors it; the role does not check it.
       technitium_dns_split_horizon_app_name:
         type: str
         description: Name of the split horizon application installed on the server.
@@ -220,7 +213,8 @@ argument_specs:
         description: Full URL the server downloads the split horizon application package from.
       technitium_dns_split_horizon_app_sha256:
         type: str
-        description: Checksum of the mirrored split horizon application package.
+        description: >-
+          Checksum of the mirrored split horizon package, for the person who mirrors it; the role does not check it.
       technitium_dns_query_log_syslog_host:
         type: str
         description: Syslog target the query log entries are exported to.
@@ -253,8 +247,8 @@ argument_specs:
         default: Tcp
       technitium_dns_existing_zones:
         type: list
-        elements: dict
-        description: Zones discovered from the server at runtime.
+        elements: str
+        description: Names of the zones on the server, read by the role.
         default: []
       technitium_dns_apply:
         type: bool
