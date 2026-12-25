@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.16.0...v0.17.0) (2026-12-25)
+
+
+### Features
+
+* describe the arguments of object_storage, postgres and technitium_dns ([#71](https://github.com/jpe-ansible/ansible-collection-platform/issues/71)) ([d0c50e8](https://github.com/jpe-ansible/ansible-collection-platform/commit/d0c50e88e482d2f7c6119fdd56b3018a75600cc8))
+
 ## [0.16.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.15.0...v0.16.0) (2026-12-24)
 
 
