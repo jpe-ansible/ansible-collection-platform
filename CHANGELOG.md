@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.18.1...v0.19.0) (2026-12-25)
+
+
+### Features
+
+* meet the Ansible collection requirements ([#83](https://github.com/jpe-ansible/ansible-collection-platform/issues/83)) ([403e3b8](https://github.com/jpe-ansible/ansible-collection-platform/commit/403e3b8117793f5c70b9f0bf09a85ffb0fc4fd78))
+
 ## [0.18.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.18.0...v0.18.1) (2026-12-25)
 
 
