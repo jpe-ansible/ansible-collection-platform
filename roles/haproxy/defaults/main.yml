@@ -100,7 +100,6 @@ haproxy_listen_ports: >-
 haproxy_nginx_udp_ports: >-
   {{ haproxy_syslog_port_mappings | map(attribute='frontend') | list
      + [haproxy_netflow_port.frontend] }}
-haproxy_backends: "{{ haproxy_syslog_backend_servers }}"
 
 # Health check configuration
 haproxy_health_check_interval: 5000
