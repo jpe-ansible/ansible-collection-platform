@@ -5,7 +5,7 @@
 # nested variable resolution. Getting a real, non-'localhost' inventory_hostname
 # for this fixture instead means adding an actual host to the in-memory
 # inventory and targeting it — the same mechanism a real 3-node converge uses,
-# just with an add_host stand-in for postgres_ai_group.
+# just with an add_host stand-in for postgres_second_group.
 - name: Register the fixture cluster member as a local-connection host
   hosts: localhost
   connection: local
@@ -42,7 +42,7 @@
       ansible.builtin.set_fact:
         postgres_cluster_version: 18
         postgres_ha_manager: patroni
-        postgres_cluster_group: postgres_ai_group
+        postgres_cluster_group: postgres_second_group
         postgres_primary_host: ""
         # Bypassing groups.get(...) on purpose: this offline fixture has no
         # real inventory group to derive from, so the member list is supplied
