@@ -31,6 +31,7 @@ one hostname from another, and this role can.
 | `denied_destinations` | Address ranges to refuse; every other address is allowed, and `domains` is ignored |
 | `per_host` | `true` gives each client its own allowlist and refuses it everything else |
 | `domains_by_host` | With `per_host`: hostname lists by client, added to `domains` |
+| `parent` | Another proxy, as `address:port`, that every request of these clients leaves through |
 
 Rules that follow from this:
 
@@ -46,6 +47,8 @@ Rules that follow from this:
 - **`denied_destinations`** suits a client that must read any public page. The proxy
   resolves the name and refuses the request if an address is in the list.
   `squid_non_public_destinations` holds every range that isn't public.
+- **`parent`** suits clients that must leave through a VPN. While the parent is down their
+  requests fail; this proxy never sends them out itself.
 
 Adding a hostname widens what the clients can send out as well as what they can fetch.
 Treat it like a new firewall rule.

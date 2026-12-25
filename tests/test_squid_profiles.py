@@ -60,6 +60,18 @@ def test_a_public_web_client_is_refused_private_addresses_first():
     ]
 
 
+def test_a_profile_with_a_parent_never_goes_out_directly():
+    lines = config({"squid_egress_profiles": {
+        "web": {"hosts": ["three"], "denied_destinations": ["192.0.2.0/24"], "parent": "198.51.100.7:8888"},
+        "other": {"hosts": ["one"], "domains": ["a.example.com"]}}})
+    assert [line for line in lines if line.startswith(("cache_peer", "never_direct"))] == [
+        "cache_peer 198.51.100.7 parent 8888 0 no-query no-digest name=web_parent",
+        "cache_peer_access web_parent allow web_clients",
+        "cache_peer_access web_parent deny all",
+        "never_direct allow web_clients",
+    ]
+
+
 def test_the_ready_deny_list_covers_every_non_public_address():
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text(encoding="utf-8"))
     networks = [ipaddress.ip_network(entry) for entry in defaults["squid_non_public_destinations"]]

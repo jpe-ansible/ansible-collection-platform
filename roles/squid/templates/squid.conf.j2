@@ -63,6 +63,13 @@ http_access allow {{ members.name }}_clients {{ members.name }}_domains
 {% if per_host %}
 http_access deny {{ members.name }}_clients
 {% endif %}
+{% if spec.parent is defined %}
+{# never_direct refuses a request while the parent is down, instead of sending it out from here. #}
+cache_peer {{ spec.parent | split(':') | first }} parent {{ spec.parent | split(':') | last }} 0 no-query no-digest name={{ members.name }}_parent
+cache_peer_access {{ members.name }}_parent allow {{ members.name }}_clients
+cache_peer_access {{ members.name }}_parent deny all
+never_direct allow {{ members.name }}_clients
+{% endif %}
 {% endif %}
 {% endfor %}
 {% endfor %}
