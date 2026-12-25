@@ -19,6 +19,8 @@ tags:
   - ansible
   - infrastructure
 repository: https://github.com/jpe-ansible/ansible-collection-platform
+documentation: https://github.com/jpe-ansible/ansible-collection-platform
+homepage: https://github.com/jpe-ansible/ansible-collection-platform
 issues: https://github.com/jpe-ansible/ansible-collection-platform/issues
 build_ignore:
   - "*.tar.gz"

@@ -42,10 +42,10 @@ All variables in `defaults/main.yml` are user-configurable.
 | --- | --- | --- |
 | `haproxy_service_state` | started | HAProxy service state |
 | `haproxy_service_enabled` | true | Enable HAProxy on boot |
-| `nginx_service_state` | started | Nginx service state |
-| `nginx_service_enabled` | true | Enable Nginx on boot |
+| `haproxy_nginx_service_state` | started | Nginx service state |
+| `haproxy_nginx_service_enabled` | true | Enable Nginx on boot |
 | `haproxy_listen_ports` | 1514-1518, 2055 | TCP frontend ports |
-| `nginx_udp_ports` | 1514-1518, 2055 | UDP frontend ports |
+| `haproxy_nginx_udp_ports` | 1514-1518, 2055 | UDP frontend ports |
 | `haproxy_stats_port` | 8404 | HAProxy admin interface |
 
 ## Examples
