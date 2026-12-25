@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.17.0...v0.17.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **technitium_dns:** pass credentials to curl through a file descriptor ([#75](https://github.com/jpe-ansible/ansible-collection-platform/issues/75)) ([11b5b71](https://github.com/jpe-ansible/ansible-collection-platform/commit/11b5b71873aeb6512b4a6a3fb056461ebc2a42fd))
+
 ## [0.17.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.16.0...v0.17.0) (2026-12-25)
 
 
