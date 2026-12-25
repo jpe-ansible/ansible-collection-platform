@@ -76,7 +76,7 @@
       block:
         - name: Include postgres role
           ansible.builtin.include_role:
-            name: postgres
+            name: jacobpevans.platform.postgres
       rescue:
         # ponytail: dumped only on failure, never on a clean converge — a
         # unit that never started has no useful journal without this, and

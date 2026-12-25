@@ -1,4 +1,4 @@
-"""The standby replay delay is empty by default, set for postgres_ai, and applied only on a standby by reload.
+"""The standby replay delay is empty by default and applied only on a standby by reload.
 
 roles/postgres/tasks/main/cluster_config.yml writes max_standby_streaming_delay only when the node is a
 standby and postgres_standby_max_streaming_delay is non-empty. The task's own when-clauses are rendered
@@ -34,11 +34,6 @@ def _gate_passes(task: dict, **variables) -> bool:
 def test_role_default_is_empty():
     defaults = _load("roles/postgres/defaults/main/01-replication.yml")
     assert defaults["postgres_standby_max_streaming_delay"] == ""
-
-
-def test_postgres_ai_group_sets_thirty_minutes():
-    group_vars = _load("inventory/group_vars/postgres_ai_group.yml")
-    assert group_vars["postgres_standby_max_streaming_delay"] == "30min"
 
 
 def test_setting_is_written_only_on_a_standby_with_a_value():

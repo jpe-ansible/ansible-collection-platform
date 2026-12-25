@@ -2,7 +2,7 @@
 
 import yaml
 
-from health_probes_check_mode_support import REPO, _tasks_in
+from role_task_support import REPO, _tasks_in
 
 
 def test_etcd_binary_copy_is_gated_by_guest_state_in_check_mode():

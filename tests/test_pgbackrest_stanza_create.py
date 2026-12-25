@@ -7,7 +7,7 @@ import yaml
 from ansible.parsing.dataloader import DataLoader
 from ansible.template import Templar, trust_as_template
 
-from health_probes_check_mode_support import REPO, _tasks_in
+from role_task_support import REPO, _tasks_in
 
 
 TASKS = list(_tasks_in(yaml.safe_load(

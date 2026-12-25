@@ -13,7 +13,7 @@
   block:
     - name: Attempt a restore into the managed database
       ansible.builtin.include_role:
-        name: postgres
+        name: jacobpevans.platform.postgres
         tasks_from: main/dr_restore.yml
       vars:
         postgres_dr_restore_db: nautobot
@@ -32,7 +32,7 @@
   block:
     - name: Attempt a restore with an injected table name
       ansible.builtin.include_role:
-        name: postgres
+        name: jacobpevans.platform.postgres
         tasks_from: main/dr_restore.yml
       vars:
         postgres_dr_restore_db: nautobot_drill
@@ -50,7 +50,7 @@
 
 - name: Restore the newest nautobot dump into a scratch database and compare
   ansible.builtin.include_role:
-    name: postgres
+    name: jacobpevans.platform.postgres
     tasks_from: main/dr_restore.yml
   vars:
     postgres_dr_restore_db: nautobot_drill
@@ -84,7 +84,7 @@
 # row the report must show, with no client address.
 - name: Report the clients connected to the postgres database
   ansible.builtin.include_role:
-    name: postgres
+    name: jacobpevans.platform.postgres
     tasks_from: main/connection_report.yml
   vars:
     postgres_connection_report_db: postgres

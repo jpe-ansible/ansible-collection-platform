@@ -52,13 +52,6 @@ def test_vchord_ships_as_a_pinned_release_deb_for_postgres_18():
     assert deb["preload"] == "vchord"
 
 
-def test_pgvector_pin_applies_to_the_shared_app_cluster_only():
-    # Immich accepts pgvector >=0.5 <1; PGDG's newest is 1.x.
-    assert _defaults()["postgres_extension_package_versions"] == {}
-    group_vars = _load("inventory/group_vars/postgres_group.yml")
-    assert group_vars["postgres_extension_package_versions"] == {"vector": "0.8*"}
-
-
 def test_preload_value_keeps_existing_entries_and_adds_vchord_once():
     expression = _preload_task()["community.postgresql.postgresql_alter_system"]["value"]
     template = _env().from_string(expression)
@@ -123,18 +116,3 @@ def test_preload_extensions_wait_until_the_library_is_loaded():
     assert not creates("vchord", "")
     assert creates("vchord", "vchord")
     assert creates("earthdistance", "")
-
-
-def test_immich_database_is_declared_on_the_shared_cluster():
-    group_vars = _load("inventory/group_vars/postgres_group.yml")
-    (immich,) = [d for d in group_vars["postgres_managed_databases"] if d["name"] == "immich"]
-    assert immich["user"] == "immich"
-    assert immich["extensions"] == ["vector", "cube", "earthdistance"]
-    assert "bao_apps_secrets.immich_db_password" in immich["password"]
-    assert "mandatory(" in immich["password"]
-
-
-def test_shared_cluster_pins_its_running_major():
-    # The unversioned package follows PGDG's newest major and would create a second, empty cluster.
-    group_vars = _load("inventory/group_vars/postgres_group.yml")
-    assert group_vars.get("postgres_version") == "18"
