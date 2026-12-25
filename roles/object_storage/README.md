@@ -12,7 +12,7 @@ The full variable set and defaults are split across [defaults/main](defaults/mai
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `object_storage_rustfs_version` | `1.0.7` | Pinned RustFS release. |
+| `object_storage_rustfs_version` | `1.0.6` | Pinned RustFS release. |
 | `object_storage_data_dir` | `/srv/object-storage/data` | Persistent object data directory. |
 | `object_storage_s3_port` | `9000` | S3 API port. |
 | `object_storage_console_port` | `9001` | Web console port. |
