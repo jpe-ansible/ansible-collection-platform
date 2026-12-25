@@ -20,6 +20,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+from role_task_support import _tasks_in
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = ROOT / "roles" / "object_storage"
@@ -46,12 +47,10 @@ ARGV_FIELDS = ("argv", "cmd")
 
 
 def _iter_command_tasks():
-    """Yield (file, task) for every command/shell task in the role."""
+    """Yield every command/shell task in the role, blocks included."""
     for path in TASK_FILES:
         loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or []
-        for task in loaded:
-            if not isinstance(task, dict):
-                continue
+        for task in _tasks_in(loaded):
             for module in ("ansible.builtin.command", "ansible.builtin.shell"):
                 if module in task:
                     yield path, task, module
