@@ -19,13 +19,13 @@
   tasks:
     - name: Converge — no pin, rollout default (expect no-op)
       ansible.builtin.include_role:
-        name: ssh_ca_trust
+        name: jacobpevans.platform.ssh_ca_trust
       vars:
         ssh_ca_trust_ca_fingerprint: ""
 
     - name: Converge — pin present, rollout OFF (expect no-op)
       ansible.builtin.include_role:
-        name: ssh_ca_trust
+        name: jacobpevans.platform.ssh_ca_trust
       vars:
         ssh_ca_trust_ca_fingerprint: "SHA256:fakeFAKEfakeFAKEfakeFAKEfakeFAKEfakeFAKEfak"
         ssh_ca_trust_rollout_enabled: false

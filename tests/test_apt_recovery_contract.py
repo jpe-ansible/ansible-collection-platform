@@ -1,4 +1,4 @@
-"""Contract checks for bounded package-lock recovery before Homarr installs."""
+"""Contract checks for bounded package-lock recovery."""
 
 from pathlib import Path
 
@@ -31,29 +31,6 @@ They must be configured using dpkg --configure or the configure
 menu option in dselect for them to work:
  python3.13           Interactive high-level object-oriented language
 """
-
-
-def test_recovery_precedes_homarr_package_install_and_long_installer_is_polled():
-    tasks = _load(ROOT / "roles/homarr/tasks/main.yml")
-    recovery_index = next(
-        index
-        for index, task in enumerate(tasks)
-        if task.get("ansible.builtin.import_role", {}).get("name") == "apt_recovery"
-    )
-    apt_index = next(
-        index
-        for index, task in enumerate(tasks)
-        if "ansible.builtin.apt" in task
-    )
-    installer = next(
-        task
-        for task in tasks
-        if task.get("name") == "Install Homarr via the pinned community-scripts installer"
-    )
-
-    assert recovery_index < apt_index
-    assert installer["async"] == "{{ homarr_install_timeout }}"
-    assert installer["poll"] > 0
 
 
 def test_lock_wait_is_bounded_and_recovery_only_runs_for_incomplete_dpkg():
