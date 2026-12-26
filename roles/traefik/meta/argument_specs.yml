@@ -352,6 +352,20 @@ argument_specs:
         description:
           - Name of the loopback-only entry point the public tunnel routers
             listen on.
+      traefik_restricted_listeners:
+        type: list
+        elements: dict
+        default: []
+        options:
+          name: {type: str, required: true}
+          port: {type: int, required: true}
+          method: {type: str, required: true}
+          path: {type: str, required: true}
+          client_ranges:
+            type: list
+            elements: str
+            required: true
+          backend_url: {type: str, required: true}
       traefik_health_check_interval:
         type: str
         default: "10s"
