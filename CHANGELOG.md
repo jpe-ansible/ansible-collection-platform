@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.19.0...v0.20.0) (2026-12-26)
+
+
+### Features
+
+* **traefik:** add restricted single-path listeners ([#86](https://github.com/jpe-ansible/ansible-collection-platform/issues/86)) ([043b0c3](https://github.com/jpe-ansible/ansible-collection-platform/commit/043b0c33e52771d1803e49901d97d9b99afeb49c))
+
 ## [0.19.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.18.1...v0.19.0) (2026-12-25)
 
 
