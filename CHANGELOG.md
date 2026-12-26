@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.19.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.18.1...v0.19.0) (2026-12-25)
+
+
+### Features
+
+* meet the Ansible collection requirements ([#83](https://github.com/jpe-ansible/ansible-collection-platform/issues/83)) ([403e3b8](https://github.com/jpe-ansible/ansible-collection-platform/commit/403e3b8117793f5c70b9f0bf09a85ffb0fc4fd78))
+
+## [0.18.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.18.0...v0.18.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **object_storage:** pin RustFS to 1.0.6 and skip 1.0.7 ([#80](https://github.com/jpe-ansible/ansible-collection-platform/issues/80)) ([2da2614](https://github.com/jpe-ansible/ansible-collection-platform/commit/2da2614577668e67bdd815cca9e6188a328aa2e6))
+
 ## [0.18.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.17.1...v0.18.0) (2026-12-25)
 
 

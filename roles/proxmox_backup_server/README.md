@@ -79,9 +79,9 @@ and never prints them.
 | `proxmox_backup_server_prune_keep_daily` | `7` | Daily snapshots to keep |
 | `proxmox_backup_server_prune_keep_weekly` | `4` | Weekly snapshots to keep |
 | `proxmox_backup_server_prune_keep_monthly` | `6` | Monthly snapshots to keep |
-| `proxmox_backup_server_gc_schedule` | `sat 08:00` | Datastore garbage-collection calendar event |
+| `proxmox_backup_server_gc_schedule` | `sat 08:23` | Datastore garbage-collection calendar event |
 | `proxmox_backup_server_verify_job_id` | `pve-backups-verify` | Verify job ID |
-| `proxmox_backup_server_verify_schedule` | `sun 08:00` | Verify job calendar event |
+| `proxmox_backup_server_verify_schedule` | `sun 08:29` | Verify job calendar event |
 | `proxmox_backup_server_verify_ignore_verified` | `true` | Skip snapshots verified recently |
 | `proxmox_backup_server_verify_outdated_after` | `30` | Days after which a verified snapshot is verified again |
 | `proxmox_backup_server_verify_new` | `true` | Verify each new snapshot when its backup ends |

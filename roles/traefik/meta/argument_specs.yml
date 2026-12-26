@@ -17,7 +17,7 @@ argument_specs:
     options:
       traefik_version:
         type: str
-        default: "3.8.2"
+        default: "3.8.3"
         description:
           - Version of the proxy binary the role installs; the download is
             skipped when the installed binary already reports this version.

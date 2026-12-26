@@ -1,0 +1,219 @@
+---
+# Molecule verification for ssh_ca_trust (VM/guest half).
+#
+# 1. Confirms neither no-op converge case wrote any CA trust artifact.
+# 2. Re-imports the role (no side effects — gate stays closed with defaults)
+#    to expose ssh_ca_trust_principals and assert the deny-by-default
+#    principals map: `debian: [ansible, semaphore]` only — the two automation
+#    principals — with `ai-agent` absent unless a group opts in via an
+#    override.
+# 3. Asserts the role's OWN ssh_ca_trust_enabled (loaded from defaults/main.yml
+#    via vars_files below, then re-templated under overridden inputs) for all
+#    three gate combinations — not a hand-copied formula — so drift in the
+#    real boolean logic breaks this test. The pin+rollout-both-true path is
+#    exercised only through this derived var: this scenario does not stand up
+#    a live/mocked OpenBao endpoint to exercise the real fetch/write path. See
+#    PR description for what is/isn't covered.
+# 4. Pins the KEX preference default order (order IS the sshd preference) and
+#    asserts from the role's task file that the sshd drop-in still carries the
+#    CA directives — the drop-in is never WRITTEN under this scenario (the
+#    live tasks skip under docker and the gate stays closed), so that part is
+#    a controller-side contract read, not a file check.
+# 5. Exercises the KEX pipeline itself despite the closed gate: a fixture
+#    stands in for the host's `ssh -Q kex` answer (OpenSSH 9.2: no mlkem),
+#    the role's own filter computes the supported subset, the role's own
+#    drop-in template is rendered with that subset, and the rendered file is
+#    read back and asserted — a standalone KexAlgorithms line equal to the
+#    filtered subset, and a subset that keeps a classical curve25519
+#    fallback.
+
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - ../../roles/ssh_ca_trust/defaults/main.yml
+
+  tasks:
+    - name: Stat the CA trust artifacts (should not exist — gate stayed closed both times)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/ssh/trusted-user-ca-keys.pem
+        - /etc/ssh/principals
+        - /etc/ssh/sshd_config.d/99-openbao-ca.conf
+      register: ssh_ca_trust_artifacts
+
+    - name: Assert no CA trust file was ever written
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists
+        fail_msg: "{{ item.item }} exists — the activation gate did not stay closed"
+      loop: "{{ ssh_ca_trust_artifacts.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Re-import the role to expose its default principals map
+      ansible.builtin.import_role:
+        name: jacobpevans.platform.ssh_ca_trust
+
+    - name: Assert the deny-by-default principals map
+      ansible.builtin.assert:
+        that:
+          - "ssh_ca_trust_principals == {'debian': ['ansible', 'semaphore']}"
+          - "'ai-agent' not in (ssh_ca_trust_principals.debian | default([]))"
+        fail_msg: "ssh_ca_trust_principals default drifted from the deny-by-default map"
+
+    - name: Assert the role's own gate opens when both conditions hold
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_enabled | bool
+        fail_msg: "ssh_ca_trust_enabled did not open with pin+rollout both set"
+      vars:
+        ssh_ca_trust_ca_fingerprint: "SHA256:test"
+        ssh_ca_trust_rollout_enabled: true
+
+    - name: Assert the role's own gate stays closed when rollout is off
+      ansible.builtin.assert:
+        that:
+          - not (ssh_ca_trust_enabled | bool)
+        fail_msg: "ssh_ca_trust_enabled opened with rollout OFF"
+      vars:
+        ssh_ca_trust_ca_fingerprint: "SHA256:test"
+        ssh_ca_trust_rollout_enabled: false
+
+    - name: Assert the role's own gate stays closed with no pin
+      ansible.builtin.assert:
+        that:
+          - not (ssh_ca_trust_enabled | bool)
+        fail_msg: "ssh_ca_trust_enabled opened with no pin"
+      vars:
+        ssh_ca_trust_ca_fingerprint: ""
+        ssh_ca_trust_rollout_enabled: true
+
+    - name: Assert the KEX preference default order is unchanged
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_kex_preferred == ssh_ca_trust_kex_expected_order
+          - ssh_ca_trust_kex_enabled | bool
+        fail_msg: >-
+          ssh_ca_trust_kex_preferred drifted from the PQ-hybrid-first order
+          (or ssh_ca_trust_kex_enabled was disabled). Order IS the preference
+          sshd offers to clients, so any reordering changes negotiation.
+      vars:
+        ssh_ca_trust_kex_expected_order:
+          - mlkem768x25519-sha256
+          - sntrup761x25519-sha512
+          - sntrup761x25519-sha512@openssh.com
+          - curve25519-sha256
+          - curve25519-sha256@libssh.org
+
+    # The drop-in is never WRITTEN under this scenario (the gate stays
+    # closed), so its CA directives are asserted from the role's task file
+    # instead -- a controller-side read, the same pattern the nautobot
+    # scenario's contract checks use.
+    - name: Read the sshd drop-in task from the role's tasks file
+      ansible.builtin.set_fact:
+        ssh_ca_trust_dropin_content: >-
+          {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../roles/ssh_ca_trust/tasks/main.yml')
+              | from_yaml
+              | selectattr('name', 'equalto', 'Install the sshd CA drop-in')
+              | list | first)['ansible.builtin.copy']['content'] }}
+
+    - name: Assert the drop-in still carries the CA trust directives
+      ansible.builtin.assert:
+        that:
+          - "'TrustedUserCAKeys' in ssh_ca_trust_dropin_content"
+          - "'AuthorizedPrincipalsFile' in ssh_ca_trust_dropin_content"
+        fail_msg: "the sshd drop-in no longer carries the CA trust directives"
+
+    # The KEX pipeline, exercised end to end despite the closed gate: the
+    # fixture below stands in for the host's live `ssh -Q kex` answer (which
+    # skips under docker), the role's own filter expression recomputes the
+    # supported subset, and the role's own drop-in template is rendered with
+    # that subset and read back. The template module renders its src on the
+    # CONTROLLER, so the template is staged there (the postgres_patroni
+    # scenario's scratch-dir pattern). The rendered file itself lands on the
+    # instance under /tmp -- never at the real drop-in path, whose absence
+    # the assertions above pin.
+
+    - name: "Simulate the host's ssh -Q kex answer (OpenSSH 9.2: SNTRU hybrid, no mlkem)"
+      ansible.builtin.set_fact:
+        # Debian 12 (OpenSSH 9.2) offers the SNTRU hybrid under its shipped
+        # name and the classical names, but NOT mlkem768x25519-sha256 (that
+        # needs OpenSSH 10.0) -- so the role's filter must drop it.
+        ssh_ca_trust_sim_supported_kex:
+          - sntrup761x25519-sha512
+          - curve25519-sha256
+          - curve25519-sha256@libssh.org
+          - ecdh-sha2-nistp256
+          - ecdh-sha2-nistp384
+          - ecdh-sha2-nistp521
+          - diffie-hellman-group-exchange-sha256
+          - diffie-hellman-group16-sha512
+          - diffie-hellman-group18-sha512
+          - diffie-hellman-group14-sha256
+
+    - name: Compute the supported KEX subset with the role's own filter
+      ansible.builtin.set_fact:
+        # Same expression the role's "Compute the supported KEX subset in
+        # preferred order" task uses.
+        ssh_ca_trust_sim_subset: >-
+          {{ ssh_ca_trust_kex_preferred
+             | select('in', ssh_ca_trust_sim_supported_kex)
+             | list }}
+
+    - name: Create a scratch directory on the controller for the KEX render
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: molecule-ssh-ca-trust-kex-
+      register: ssh_ca_trust_kex_scratch
+      delegate_to: localhost
+      become: false
+      run_once: true
+
+    - name: Stage the role's drop-in template verbatim on the controller
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_kex_scratch.path }}/dropin.j2"
+        content: "{{ ssh_ca_trust_dropin_content }}"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+
+    - name: Render the drop-in with the simulated subset
+      ansible.builtin.template:
+        src: "{{ ssh_ca_trust_kex_scratch.path }}/dropin.j2"
+        dest: /tmp/ssh_ca_trust_dropin_rendered.conf
+        mode: "0644"
+      vars:
+        ssh_ca_trust_kex_enabled: true
+        ssh_ca_trust_kex_subset: "{{ ssh_ca_trust_sim_subset }}"
+        # Stand in for the live facts the template guards on, so the render
+        # shows what a real (non-docker) host gets.
+        ansible_facts:
+          virtualization_type: kvm
+
+    - name: Read the rendered drop-in back
+      ansible.builtin.slurp:
+        src: /tmp/ssh_ca_trust_dropin_rendered.conf
+      register: ssh_ca_trust_rendered_dropin
+
+    - name: Assert the rendered KexAlgorithms line equals the filtered subset
+      ansible.builtin.assert:
+        that:
+          - >-
+            ('KexAlgorithms ' ~ (ssh_ca_trust_sim_subset | join(',')))
+            in (ssh_ca_trust_rendered_dropin.content | b64decode).splitlines()
+          - >-
+            ('curve25519-sha256' in ssh_ca_trust_sim_subset)
+            or ('curve25519-sha256@libssh.org' in ssh_ca_trust_sim_subset)
+          - >-
+            'mlkem768x25519-sha256' not in ssh_ca_trust_sim_subset
+        fail_msg: >-
+          The rendered drop-in does not carry a standalone KexAlgorithms line
+          equal to the filtered subset
+          ({{ ssh_ca_trust_sim_subset | join(', ') }}), the subset lost its
+          classical curve25519 fallback, or an algorithm the simulated host
+          does not offer survived the filter. Rendered drop-in:
+          {{ ssh_ca_trust_rendered_dropin.content | b64decode }}

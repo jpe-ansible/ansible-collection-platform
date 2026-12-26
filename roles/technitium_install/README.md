@@ -16,7 +16,7 @@ See [defaults/main.yml](defaults/main.yml) for the complete variable set and def
 | `technitium_install_admin_user` | `admin` | Admin account name. |
 | `technitium_install_port` | `5380` | Server API port. |
 | `technitium_install_api_timeout` | `30` | API request timeout in seconds. |
-| `technitium_install_app_version` | `15.6.2` | Pinned Technitium application version. |
+| `technitium_install_app_version` | `15.4.0` | Pinned Technitium application version. |
 | `technitium_install_mirror_endpoint` | role default | Internal mirror used to fetch the pinned archive. |
 | `technitium_install_app_dir` | `/opt/technitium` | Application installation directory. |
 | `technitium_install_data_dir` | `/etc/dns` | Server data directory. |

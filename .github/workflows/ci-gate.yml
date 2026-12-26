@@ -5,8 +5,9 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
-  push:
-    branches: [main]
+  # The nightly run is the full suite and saves the caches that pull requests read.
+  schedule:
+    - cron: '51 6 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -24,14 +25,29 @@ jobs:
     uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
     with:
       molecule: true
-      molecule_scenarios: '["keepalived", "proxmox_backup_server", "technitium_dns"]'
+      molecule_scenarios: >-
+        ["keepalived", "object_storage", "postgres", "postgres_patroni", "proxmox_backup_server", "ssh_ca_trust",
+        "technitium_dns"]
       molecule_scenario_filters: |
         keepalived:
           - 'roles/keepalived/**'
           - 'molecule/keepalived/**'
+        object_storage:
+          - 'roles/object_storage/**'
+          - 'molecule/object_storage/**'
+        postgres:
+          - 'roles/postgres/**'
+          - 'molecule/postgres/**'
+        postgres_patroni:
+          - 'roles/apt_pinned_package/**'
+          - 'roles/postgres/**'
+          - 'molecule/postgres_patroni/**'
         proxmox_backup_server:
           - 'roles/proxmox_backup_server/**'
           - 'molecule/proxmox_backup_server/**'
+        ssh_ca_trust:
+          - 'roles/ssh_ca_trust/**'
+          - 'molecule/ssh_ca_trust/**'
         technitium_dns:
           - 'roles/technitium_dns/**'
           - 'molecule/technitium_dns/**'
@@ -43,9 +59,10 @@ jobs:
     uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
     with:
       collection_path: "."
+      ansible_core_versions: '["stable-2.21", "stable-2.22"]'
       molecule_enabled: false
       repository_test_command: >-
-        python -m pip install --disable-pip-version-check 'ansible-core>=2.20,<2.21' pytest &&
+        python -m pip install --disable-pip-version-check 'ansible-core==2.22.1' pytest &&
         python -m pytest -vv
 
   gate:

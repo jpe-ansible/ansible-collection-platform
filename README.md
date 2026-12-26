@@ -42,6 +42,18 @@ collections:
     version: v0
 ```
 
+Or build and install from a checkout:
+
+```sh
+ansible-galaxy collection build
+ansible-galaxy collection install ./jacobpevans-platform-*.tar.gz
+```
+
+## Tested with
+
+- ansible-core 2.21
+- ansible-core 2.22
+
 ## Usage
 
 ```yaml
@@ -69,6 +81,13 @@ part has its own tag. The importer also installs
 `jacobpevans.observability`, which holds three of the roles, and
 `dryvist.homelab`, which holds the apt cache client. A host that is itself an
 apt cache sets `baseline_apt_cache: false`.
+
+## Support and contributing
+
+Report issues on [GitHub Issues](https://github.com/jpe-ansible/ansible-collection-platform/issues).
+This collection follows the [Ansible Code of Conduct](https://docs.ansible.com/ansible/latest/community/code_of_conduct.html).
+Releases follow semantic versioning; changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+See the [collection contributor guide](https://docs.ansible.com/projects/ansible/latest/community/collection_contributors/collection_requirements.html).
 
 ## License
 
