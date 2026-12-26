@@ -21,6 +21,11 @@
     quiet: true
   when: traefik_manage_services | bool
 
+- name: Require non-empty client ranges for restricted listeners
+  ansible.builtin.assert:
+    that: item.client_ranges | length > 0
+  loop: "{{ traefik_restricted_listeners }}"
+
 # --- Service account + filesystem layout -------------------------------------
 - name: Create traefik group
   ansible.builtin.group:

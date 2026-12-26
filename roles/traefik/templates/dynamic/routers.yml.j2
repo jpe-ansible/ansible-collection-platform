@@ -118,6 +118,15 @@
 {% endif %}
 {% endif %}
 {% endfor %}
+{% for listener in traefik_restricted_listeners %}
+    restricted-{{ listener.name }}:
+      rule: "Method(`{{ listener.method }}`) && Path(`{{ listener.path }}`) && ({{ listener.client_ranges | map('regex_replace', '^', 'ClientIP(`') | map('regex_replace', '$', '`)') | join(' || ') }})"
+      service: restricted-{{ listener.name }}
+      entryPoints:
+        - restricted-{{ listener.name }}
+      middlewares:
+        - strip-remote-headers
+{% endfor -%}
 {% if traefik_dashboard_enabled %}
     dashboard:
       rule: "Host(`traefik.{{ traefik_base_domain }}`)"

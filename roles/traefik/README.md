@@ -56,6 +56,23 @@ so hostnames are e.g. `plex.pve.<apex>`, and the cert covers `*.pve.<apex>`.
   that sends no server name — for example health probes or scripts connecting by
   IP address. Leave it off until every client of the ingress is confirmed to send one.
 
+## Restricted listeners
+
+Each entry of `traefik_restricted_listeners` opens a port of its own that
+forwards one method and one exact path to one backend, for the listed client
+ranges only. Any other request on that port gets a 404, and no other route
+answers there.
+
+```yaml
+traefik_restricted_listeners:
+  - name: example-hook
+    port: 8445
+    method: POST
+    path: /hooks/example
+    client_ranges: [192.0.2.0/24]
+    backend_url: http://192.0.2.20:8080
+```
+
 ## Prerequisites (Workstream 0 — one-time AWS + Doppler setup)
 
 ### 1. Least-privilege IAM policy for the `acme` user

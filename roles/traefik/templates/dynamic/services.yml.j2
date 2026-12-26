@@ -134,4 +134,10 @@
         serversTransport: h2c-backend
 {% endif %}
 {% endif %}
+{% endfor %}{% for listener in traefik_restricted_listeners %}
+    restricted-{{ listener.name }}:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: "{{ listener.backend_url }}"
 {% endfor %}
