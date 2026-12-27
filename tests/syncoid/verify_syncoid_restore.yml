@@ -1,0 +1,3 @@
+---
+- name: Verify the syncoid restore-check contract
+  ansible.builtin.import_playbook: ../../molecule/syncoid/verify_restore_check.yml

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+export PATH="/usr/sbin:/sbin:/usr/bin:/bin${PATH:+:$PATH}"
+
+DATASET="{{ syncoid_restore_check_dataset }}"
+BUCKET="{{ syncoid_restore_check_bucket }}"
+SEARCH_DEPTH="{{ syncoid_restore_check_search_depth }}"
+CLONE="$DATASET-restore-check"
+
+SNAP=""
+AGE_S=""
+MNT=""
+CLONE_ATTEMPTED=false
+CLONE_CREATED=false
+FAIL_REASON=""
+
+slog() { local prio="$1"; shift; timeout 5 {{ syncoid_restore_check_logger }} -t syncoid-restore-check -p "$prio" -- "$*" >/dev/null 2>&1 || true; }
+
+record_failure() {
+  if [ -n "$FAIL_REASON" ]; then
+    FAIL_REASON="$FAIL_REASON,$1"
+  else
+    FAIL_REASON="$1"
+  fi
+}
+
+fail() { record_failure "$1"; exit 1; }
+
+cleanup() {
+  local exit_status=$?
+  trap - EXIT
+
+  if [ "$CLONE_ATTEMPTED" = true ]; then
+    if [ "$CLONE_CREATED" = true ] && ! zfs unmount "$CLONE" >/dev/null 2>&1; then
+      record_failure cleanup_unmount_failed
+    fi
+    if ! zfs destroy "$CLONE" >/dev/null 2>&1; then
+      record_failure cleanup_destroy_failed
+    fi
+  fi
+
+  if [ -n "$MNT" ] && ! rmdir "$MNT" >/dev/null 2>&1; then
+    record_failure cleanup_mountpoint_failed
+  fi
+
+  if [ -n "$FAIL_REASON" ] || [ "$exit_status" -ne 0 ]; then
+    [ -n "$FAIL_REASON" ] || FAIL_REASON=unexpected_exit
+    slog daemon.err "run dataset=$DATASET result=failed reason=$FAIL_REASON snapshot=${SNAP:-none} age_s=${AGE_S:-na}"
+    exit 1
+  fi
+
+  slog daemon.info "run dataset=$DATASET result=ok snapshot=$SNAP age_s=$AGE_S"
+  exit 0
+}
+
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+SNAP="$(zfs list -H -t snapshot -o name -s creation "$DATASET" 2>/dev/null | tail -n 1)"
+[ -n "$SNAP" ] || fail "no_snapshots"
+
+CREATION="$(zfs list -H -p -o creation -t snapshot "$SNAP" 2>/dev/null)"
+case "$CREATION" in
+  *[!0-9]*|"") CREATION="$(LC_ALL=C date -d "$CREATION" +%s 2>/dev/null || echo 0)" ;;
+esac
+AGE_S=$(( $(date +%s) - CREATION ))
+
+if zfs list -H -o name "$CLONE" >/dev/null 2>&1; then
+  zfs destroy -f "$CLONE" >/dev/null 2>&1 || fail "stale_clone_destroy_failed"
+fi
+
+MNT="$(mktemp -d {{ syncoid_restore_check_tmp_dir }}/syncoid-restore-check.XXXXXX)" || fail "mktemp_failed"
+
+CLONE_ATTEMPTED=true
+if zfs clone -o readonly=on -o canmount=noauto -o mountpoint="$MNT" "$SNAP" "$CLONE"; then
+  CLONE_CREATED=true
+else
+  fail "clone_failed"
+fi
+zfs mount "$CLONE" || fail "mount_failed"
+
+BUCKET_DIR="$(find "$MNT" -maxdepth "$SEARCH_DEPTH" -type d -name "$BUCKET" -print -quit 2>/dev/null)"
+[ -n "$BUCKET_DIR" ] || fail "bucket_dir_missing"
+if [ -z "$(find "$BUCKET_DIR" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
+  fail "bucket_dir_empty"
+fi

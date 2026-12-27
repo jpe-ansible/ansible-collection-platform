@@ -1,0 +1,13 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=Weekly restore check of the replica (clone newest snapshot, read it back, destroy)
+
+[Timer]
+OnCalendar={{ syncoid_restore_check_on_calendar }}
+RandomizedDelaySec={{ syncoid_restore_check_randomized_delay_sec }}
+FixedRandomDelay=true
+Persistent=true
+Unit=syncoid-restore-check.service
+
+[Install]
+WantedBy=timers.target

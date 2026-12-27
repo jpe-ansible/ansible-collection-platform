@@ -1,0 +1,18 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=Pull ZFS replication on boot (offline-DR window)
+Documentation=ansible role syncoid
+Wants=network-online.target
+After=network-online.target zfs.target zfs-mount.service
+{% if syncoid_boot_poweroff_on_complete | bool %}
+OnSuccess={{ syncoid_boot_oncomplete_unit }}
+OnFailure={{ syncoid_boot_oncomplete_unit }}
+{% endif %}
+
+[Service]
+Type=oneshot
+TimeoutStartSec={{ syncoid_boot_timeout }}
+ExecStart=/usr/local/bin/syncoid-replicate.sh
+
+[Install]
+WantedBy=multi-user.target

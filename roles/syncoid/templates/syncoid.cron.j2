@@ -1,0 +1,12 @@
+{{ ansible_managed | comment }}
+PATH=/usr/sbin:/sbin:/usr/bin:/bin
+{% set groups = {'default': {'hour': syncoid_cron_hour, 'minute': syncoid_cron_minute}} | combine(syncoid_extra_schedules) %}
+{% for gname, g in groups | dictsort %}
+{%- set members = syncoid_jobs | selectattr('schedule', 'defined') | selectattr('schedule', 'equalto', gname) | list %}
+{%- if gname == 'default' %}
+{%- set members = members + (syncoid_jobs | rejectattr('schedule', 'defined') | list) %}
+{%- endif %}
+{%- if members | length > 0 %}
+{{ g.minute }} {{ g.hour }} * * * {{ syncoid_user }} /usr/local/bin/syncoid-replicate.sh {{ gname }}
+{% endif %}
+{%- endfor %}

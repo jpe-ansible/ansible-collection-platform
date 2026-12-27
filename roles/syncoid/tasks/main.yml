@@ -1,0 +1,278 @@
+---
+
+- name: Read guests with an active pvesr replication job
+  ansible.builtin.import_tasks: pvesr_guests.yml
+  tags:
+    - syncoid
+
+- name: Require explicit replication sources and target datasets
+  ansible.builtin.assert:
+    that:
+      - item.name | default('') | trim | length > 0
+      - item.source | default('') | trim | length > 0
+      - item.target | default('') is match('^[A-Za-z][A-Za-z0-9_.:-]*/[A-Za-z0-9_./:-]+\\Z')
+      - "'..' not in item.target and '//' not in item.target and not item.target.endswith('/')"
+      - item.target != item.source
+  loop: "{{ syncoid_jobs }}"
+  when: syncoid_enabled
+  tags: [syncoid]
+
+- name: Require a literal restore dataset and bucket before scheduling a clone
+  ansible.builtin.assert:
+    that:
+      - syncoid_restore_check_dataset is match('^[A-Za-z][A-Za-z0-9_.:-]*/[A-Za-z0-9_./:-]+\\Z')
+      - "'..' not in syncoid_restore_check_dataset and '//' not in syncoid_restore_check_dataset"
+      - not syncoid_restore_check_dataset.endswith('/')
+      - syncoid_restore_check_bucket is match('^[A-Za-z0-9_][A-Za-z0-9_.-]*\\Z')
+      - syncoid_restore_check_search_depth | int > 0
+  when: syncoid_enabled and syncoid_restore_check_enabled or syncoid_restore_check_wants | bool
+  tags: [syncoid]
+
+- name: Install sanoid (provides syncoid)
+  ansible.builtin.apt:
+    name: "{{ syncoid_package }}"
+    state: present
+    update_cache: true
+  when:
+    - syncoid_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - syncoid
+
+- name: Ensure syncoid log directory exists
+  ansible.builtin.file:
+    path: "{{ syncoid_log_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: syncoid_enabled
+  tags:
+    - syncoid
+
+- name: Ensure the parent dataset of each replication target exists
+  ansible.builtin.shell:
+    cmd: >-
+      zfs list -H -o name {{ item | quote }} >/dev/null 2>&1
+      || { zfs create -p {{ item | quote }} && echo CREATED; }
+  loop: "{{ syncoid_jobs | map(attribute='target') | map('dirname') | unique | sort }}"
+  changed_when: "'CREATED' in syncoid_parent.stdout"
+  register: syncoid_parent
+  when:
+    - syncoid_enabled
+    - syncoid_jobs | length > 0
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - syncoid
+
+- name: Deploy syncoid replication wrapper
+  ansible.builtin.template:
+    src: syncoid-replicate.sh.j2
+    dest: /usr/local/bin/syncoid-replicate.sh
+    owner: root
+    group: root
+    mode: "{{ '0700' if syncoid_user == 'root' and (syncoid_healthcheck_url or syncoid_healthcheck_urls) else '0755' }}"
+  no_log: true
+  when: syncoid_enabled
+  tags:
+    - syncoid
+
+- name: Destroy retired replica datasets
+  ansible.builtin.import_tasks: retired_datasets.yml
+  tags:
+    - syncoid
+
+- name: Abort declared interrupted replica receives
+  ansible.builtin.import_tasks: aborted_receives.yml
+  tags:
+    - syncoid
+    - syncoid_aborted_receives
+
+- name: Destroy retired replica snapshots
+  ansible.builtin.import_tasks: retired_snapshots.yml
+  tags:
+    - syncoid
+    - syncoid_retired_snapshots
+
+- name: Schedule syncoid replication (cron trigger)
+  ansible.builtin.template:
+    src: syncoid.cron.j2
+    dest: /etc/cron.d/syncoid
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - syncoid_enabled
+    - syncoid_trigger == 'cron'
+    - syncoid_jobs | length > 0
+  tags:
+    - syncoid
+
+- name: Remove the legacy syncoid user-crontab entry
+  ansible.builtin.cron:
+    name: "syncoid-replicate"
+    user: "{{ syncoid_user }}"
+    state: absent
+  when:
+    - syncoid_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - syncoid
+
+- name: Remove the syncoid cron file when cron is not the trigger
+  ansible.builtin.file:
+    path: /etc/cron.d/syncoid
+    state: absent
+  when:
+    - syncoid_enabled
+    - syncoid_trigger != 'cron' or syncoid_jobs | length == 0
+  tags:
+    - syncoid
+
+- name: Deploy the on-boot syncoid replication service (boot trigger)
+  ansible.builtin.template:
+    src: syncoid-replicate-on-boot.service.j2
+    dest: /etc/systemd/system/syncoid-replicate-on-boot.service
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - syncoid_enabled
+    - syncoid_trigger == 'boot'
+    - syncoid_jobs | length > 0
+  notify: Reload systemd daemon
+  tags:
+    - syncoid
+
+- name: Reload systemd before enabling the on-boot service
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the on-boot syncoid replication service (boot trigger)
+  ansible.builtin.systemd_service:
+    name: syncoid-replicate-on-boot.service
+    enabled: true
+  when:
+    - syncoid_enabled
+    - syncoid_trigger == 'boot'
+    - syncoid_jobs | length > 0
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - syncoid
+
+- name: Check whether the on-boot syncoid service is present
+  ansible.builtin.stat:
+    path: /etc/systemd/system/syncoid-replicate-on-boot.service
+  register: syncoid_boot_unit
+  when:
+    - syncoid_enabled
+    - syncoid_trigger != 'boot' or syncoid_jobs | length == 0
+  tags:
+    - syncoid
+
+- name: Remove the on-boot syncoid service when boot is not the trigger
+  ansible.builtin.systemd_service:
+    name: syncoid-replicate-on-boot.service
+    enabled: false
+    state: stopped
+  when:
+    - syncoid_enabled
+    - syncoid_trigger != 'boot' or syncoid_jobs | length == 0
+    - syncoid_boot_unit.stat.exists | default(false)
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - syncoid
+
+- name: Run syncoid replication now (opt-in seed/refresh for a maintenance window)
+  ansible.builtin.command:
+    cmd: /usr/local/bin/syncoid-replicate.sh {{ item }}
+  loop: "{{ syncoid_jobs | map(attribute='schedule', default='default') | unique | sort }}"
+  when:
+    - syncoid_enabled
+    - syncoid_jobs | length > 0
+    - syncoid_run_now | bool
+    - ansible_facts.virtualization_type != 'docker'
+  changed_when: true
+  tags:
+    - syncoid
+
+- name: Deploy the restore-check script
+  ansible.builtin.template:
+    src: syncoid-restore-check.sh.j2
+    dest: /usr/local/bin/syncoid-restore-check.sh
+    owner: root
+    group: root
+    mode: "0755"
+  when: syncoid_restore_check_wants | bool
+  tags:
+    - syncoid
+
+- name: Deploy the restore-check service unit
+  ansible.builtin.template:
+    src: syncoid-restore-check.service.j2
+    dest: /etc/systemd/system/syncoid-restore-check.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: syncoid_restore_check_wants | bool
+  notify: Reload systemd daemon
+  tags:
+    - syncoid
+
+- name: Deploy the restore-check timer unit
+  ansible.builtin.template:
+    src: syncoid-restore-check.timer.j2
+    dest: /etc/systemd/system/syncoid-restore-check.timer
+    owner: root
+    group: root
+    mode: "0644"
+  when: syncoid_restore_check_wants | bool
+  notify: Reload systemd daemon
+  tags:
+    - syncoid
+
+- name: Reload systemd before enabling the restore-check timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the restore-check timer
+  ansible.builtin.systemd_service:
+    name: syncoid-restore-check.timer
+    enabled: true
+    state: started
+  when:
+    - syncoid_restore_check_wants | bool
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - syncoid
+
+- name: Check whether the restore-check timer is present
+  ansible.builtin.stat:
+    path: /etc/systemd/system/syncoid-restore-check.timer
+  register: syncoid_restore_check_installed
+  when: not (syncoid_restore_check_wants | bool)
+  tags:
+    - syncoid
+
+- name: Stop and disable the restore-check timer when not wanted
+  ansible.builtin.systemd_service:
+    name: syncoid-restore-check.timer
+    enabled: false
+    state: stopped
+  when:
+    - not (syncoid_restore_check_wants | bool)
+    - syncoid_restore_check_installed.stat.exists | default(false)
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - syncoid
+
+- name: Remove the restore-check script and units when not wanted
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/syncoid-restore-check.sh
+    - /etc/systemd/system/syncoid-restore-check.service
+    - /etc/systemd/system/syncoid-restore-check.timer
+  when: not (syncoid_restore_check_wants | bool)
+  notify: Reload systemd daemon
+  tags:
+    - syncoid

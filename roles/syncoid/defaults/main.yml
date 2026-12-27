@@ -1,0 +1,44 @@
+---
+
+syncoid_enabled: true
+syncoid_package: sanoid # provides both sanoid and syncoid
+syncoid_user: root
+syncoid_log_dir: /var/log/syncoid
+syncoid_cron_hour: 2
+syncoid_cron_minute: 17
+
+syncoid_extra_schedules: {}
+
+syncoid_healthcheck_url: ""
+syncoid_healthcheck_urls: {}
+syncoid_run_now: false
+
+syncoid_trigger: cron
+syncoid_boot_timeout: "2h"
+syncoid_boot_poweroff_on_complete: false
+syncoid_boot_oncomplete_unit: node-auto-poweroff.service
+
+syncoid_default_options: "--recursive --no-sync-snap --quiet"
+
+syncoid_jobs: []
+
+syncoid_restore_check_enabled: false
+syncoid_restore_check_dataset: ""
+syncoid_restore_check_bucket: ""
+syncoid_restore_check_search_depth: 5
+syncoid_restore_check_on_calendar: "Sat *-*-* 05:52:00"
+syncoid_restore_check_randomized_delay_sec: "1h"
+syncoid_restore_check_timeout: "30min"
+syncoid_restore_check_tmp_dir: /run
+syncoid_restore_check_logger: logger
+syncoid_restore_check_wants: "{{ syncoid_enabled | bool
+  and syncoid_restore_check_enabled | bool
+  and (syncoid_restore_check_dataset | default('') | length > 0) }}"
+
+syncoid_retired_replica_datasets: []
+
+syncoid_retired_replica_snapshots: []
+
+syncoid_aborted_replica_receives: []
+
+syncoid_replica_pool: ""

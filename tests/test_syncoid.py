@@ -1,0 +1,86 @@
+from pathlib import Path
+
+import pytest
+import yaml
+from ansible.parsing.dataloader import DataLoader
+from ansible.template import Templar, trust_as_template
+
+from role_task_support import evaluate
+
+
+ROLE = Path(__file__).resolve().parents[1] / "roles/syncoid"
+TASKS = yaml.safe_load((ROLE / "tasks/main.yml").read_text(encoding="utf-8"))
+
+
+REPLICA = "tank/replica/source/volume"
+FILES = ("retired_datasets", "aborted_receives", "retired_snapshots")
+
+
+def tasks(name):
+    return yaml.safe_load((ROLE / f"tasks/{name}.yml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("action", FILES)
+@pytest.mark.parametrize("path", [
+    REPLICA, "tank/backups/x", "tank/databases", "tank/replica/source/*", "tank/replica/../backups",
+    "tank/replica/source/a b", "tank/replica/source", REPLICA + "@unexpected", "other/replica/source/volume",
+    REPLICA + "/", REPLICA + "\n", REPLICA + "/%recv",
+])
+def test_only_named_objects_in_the_selected_pool(action, path):
+    value = path + "@manual" if action == "retired_snapshots" else path
+    rules = tasks(action)[0]["ansible.builtin.assert"]["that"]
+    assert evaluate(rules, item=value, syncoid_replica_pool="tank") == (path in (REPLICA, "tank/replica/source"))
+    assert not evaluate(rules, item=value, syncoid_replica_pool="")
+
+
+@pytest.mark.parametrize("suffix", ["", "@autosnap_2026-11-01_00:00:01_daily", "@__base__", "@a*b", "@a b", "@a@b",
+                                    "@a%b", "@a,b", "@manual\n"])
+def test_refuses_missing_or_automatic_or_ambiguous_snapshots(suffix):
+    rules = tasks("retired_snapshots")[0]["ansible.builtin.assert"]["that"]
+    assert not evaluate(rules, item=REPLICA + suffix, syncoid_replica_pool="tank")
+
+
+@pytest.mark.parametrize("action, command", [
+    ("aborted_receives", ["zfs", "receive", "-A"]), ("retired_snapshots", ["zfs", "destroy"]),
+])
+def test_only_present_objects_can_be_changed_after_a_check_mode_probe(action, command):
+    steps = tasks(action)
+    probe, mutation = steps[1], steps[-1]
+    assert probe["check_mode"] is False and "check_mode" not in mutation
+    assert mutation["ansible.builtin.command"]["argv"] == command + ["{{ item.item }}"]
+    results = [dict(rc=0, stdout="present"), dict(rc=1, stdout=""), dict(skipped=True)]
+    if action == "aborted_receives":
+        assert probe["ansible.builtin.command"]["argv"][:6] == ["zfs", "get", "-H", "-o", "value", "receive_resume_token"]
+        results.extend([dict(rc=0, stdout="-"), dict(rc=0, stdout="")])
+    templar = Templar(loader=DataLoader(), variables={probe["register"]: {"results": results}})
+    assert templar.template(trust_as_template(mutation["loop"])) == results[:1]
+
+
+def test_retirement_is_opt_in_and_receives_are_processed_before_snapshots():
+    defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text(encoding="utf-8"))
+    for key in ("retired_replica_datasets", "retired_replica_snapshots", "aborted_replica_receives"):
+        assert defaults["syncoid_" + key] == []
+    imports = {step["ansible.builtin.import_tasks"]: step["tags"] for step in TASKS if "ansible.builtin.import_tasks" in step}
+    assert list(imports)[-3:] == [key + ".yml" for key in FILES]
+    for action in FILES[1:]:
+        tag = "syncoid_" + action
+        assert imports[action + ".yml"] == ["syncoid", tag]
+        assert len([task for file in (ROLE / "tasks").glob("*.yml") for task in tasks(file.stem) if tag in task.get("tags", [])]) == 1
+
+
+def test_discovery_does_not_assume_an_empty_replication_list_on_error():
+    assert not evaluate(tasks("pvesr_guests")[1]["ansible.builtin.assert"]["that"], syncoid_pvesr_jobs_raw={"rc": 1})
+
+
+@pytest.mark.parametrize("change", [{"name": ""}, {"source": ""}, {"target": ""}, {"target": "tank/../volume"}, {"source": REPLICA}])
+def test_incomplete_or_self_targeting_job_is_refused(change):
+    job = dict(name="fixture", source="remote:tank/source", target=REPLICA)
+    assert not evaluate(TASKS[1]["ansible.builtin.assert"]["that"], item=job | change)
+
+
+@pytest.mark.parametrize("dataset, bucket, depth", [
+    (REPLICA, "test", 5), ("", "test", 5), ("tank//volume", "test", 5), (REPLICA, "", 5), (REPLICA, "*", 5), (REPLICA, "test", 0),
+])
+def test_restore_requires_a_literal_target(dataset, bucket, depth):
+    assert evaluate(TASKS[2]["ansible.builtin.assert"]["that"], syncoid_restore_check_dataset=dataset,
+                    syncoid_restore_check_bucket=bucket, syncoid_restore_check_search_depth=depth) == (dataset == REPLICA and bucket == "test" and depth == 5)
