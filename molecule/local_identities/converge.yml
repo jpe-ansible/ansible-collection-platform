@@ -5,11 +5,11 @@
   gather_facts: true
 
   vars:
-    local_identities_jevans_user: fixtureadmin
+    local_identities_operator_user: fixtureadmin
     local_identities_admin_user: admin
     host_admin_user: host-admin
     local_identities_host_admin_enabled: true
-    local_identities_jevans_ssh_public_key: >-
+    local_identities_operator_ssh_public_key: >-
       ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGmoleculetestfixturekeyonly test@molecule
     local_identities_extra_accounts:
       - user: diagnostics

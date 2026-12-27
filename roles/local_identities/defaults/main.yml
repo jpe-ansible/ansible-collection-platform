@@ -2,10 +2,10 @@
 
 local_identities_enabled: true
 
-local_identities_jevans_enabled: true
-local_identities_jevans_user: ""
-local_identities_jevans_shell: /bin/bash
-local_identities_jevans_ssh_public_key: "{{ lookup('env', 'VM_SSH_PUBLIC_KEY') | default('', true) }}"
+local_identities_operator_enabled: true
+local_identities_operator_user: ""
+local_identities_operator_shell: /bin/bash
+local_identities_operator_ssh_public_key: ""
 
 local_identities_admin_enabled: true
 local_identities_admin_user: ""
@@ -18,9 +18,9 @@ local_identities_host_admin_shell: /bin/bash
 local_identities_sudoers_dir: /etc/sudoers.d
 
 local_identities_builtin_accounts:
-  - user: "{{ local_identities_jevans_user }}"
-    shell: "{{ local_identities_jevans_shell }}"
-    enabled: "{{ local_identities_jevans_enabled }}"
+  - user: "{{ local_identities_operator_user }}"
+    shell: "{{ local_identities_operator_shell }}"
+    enabled: "{{ local_identities_operator_enabled }}"
     sudo: [ALL]
   - user: "{{ local_identities_admin_user }}"
     shell: "{{ local_identities_admin_shell }}"

@@ -14,10 +14,10 @@ The optional SQLite key must force sqlite3_rsync to a database exactly one direc
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `local_identities_enabled` | `true` | Manage accounts. |
-| `local_identities_jevans_enabled` | `true` | Manage the primary account. |
-| `local_identities_jevans_user` | `""` | Primary login. Required when enabled. |
-| `local_identities_jevans_shell` | `/bin/bash` | Primary shell. |
-| `local_identities_jevans_ssh_public_key` | `derived` | Optional primary key from VM_SSH_PUBLIC_KEY. |
+| `local_identities_operator_enabled` | `true` | Manage the primary account. |
+| `local_identities_operator_user` | `""` | Primary login. Required when enabled. |
+| `local_identities_operator_shell` | `/bin/bash` | Primary shell. |
+| `local_identities_operator_ssh_public_key` | `""` | Optional primary key. |
 | `local_identities_admin_enabled` | `true` | Manage the certificate-only admin account. |
 | `local_identities_admin_user` | `""` | Admin login. Required when enabled. |
 | `local_identities_admin_shell` | `/bin/bash` | Admin shell. |
@@ -44,6 +44,6 @@ The optional SQLite key must force sqlite3_rsync to a database exactly one direc
   become: true
   roles:
     - role: jacobpevans.platform.local_identities
-      local_identities_jevans_user: "{{ primary_login }}"
+      local_identities_operator_user: "{{ primary_login }}"
       local_identities_admin_user: "{{ admin_login }}"
 ```

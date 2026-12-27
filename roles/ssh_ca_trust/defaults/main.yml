@@ -3,11 +3,10 @@
 ssh_ca_trust_rollout_enabled: false
 ssh_ca_trust_enabled: "{{ (ssh_ca_trust_ca_fingerprint | length > 0) and (ssh_ca_trust_rollout_enabled | bool) }}"
 
-ssh_ca_trust_bao_addr: >-
-  {{ lookup('env', 'BAO_ADDR')
-     | default(lookup('env', 'VAULT_ADDR') | default('', true), true) }}
+ssh_ca_trust_bao_addr: ""
+ssh_ca_trust_node_ssh_private_key_file: ""
 ssh_ca_trust_mount: ""
-ssh_ca_trust_ca_fingerprint: "{{ lookup('env', 'SSH_CA_FINGERPRINT') | default('', true) }}"
+ssh_ca_trust_ca_fingerprint: ""
 
 ssh_ca_trust_extra_ca_keys: []
 
@@ -61,4 +60,4 @@ ssh_ca_trust_host_cert_now: >-
 ssh_ca_trust_host_cert_path: /etc/ssh/ssh_host_ed25519_key-cert.pub
 ssh_ca_trust_host_cert_domain: ""
 ssh_ca_trust_host_cert_fqdn: "{{ (inventory_hostname ~ '.' ~ ssh_ca_trust_host_cert_domain) | lower }}"
-ssh_ca_trust_host_cert_bao_token: "{{ lookup('env', 'BAO_TOKEN') | default('', true) }}"
+ssh_ca_trust_host_cert_bao_token: ""

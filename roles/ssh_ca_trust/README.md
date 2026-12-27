@@ -11,9 +11,10 @@ validate container SSH settings and update eligible Debian VMs through the guest
 | --- | --- | --- |
 | `ssh_ca_trust_rollout_enabled` | `false` | Permit rollout when a CA fingerprint is pinned. |
 | `ssh_ca_trust_enabled` | `derived` | Activation gate derived from the pin and rollout switch. |
-| `ssh_ca_trust_bao_addr` | `derived` | OpenBao endpoint from BAO_ADDR or VAULT_ADDR. |
+| `ssh_ca_trust_bao_addr` | `""` | OpenBao endpoint. |
+| `ssh_ca_trust_node_ssh_private_key_file` | `""` | Optional private key for the connection to guests through their node. |
 | `ssh_ca_trust_mount` | `""` | Caller-supplied SSH CA mount. |
-| `ssh_ca_trust_ca_fingerprint` | `derived` | Expected SSH public key fingerprint from SSH_CA_FINGERPRINT. |
+| `ssh_ca_trust_ca_fingerprint` | `""` | Expected SSH public key fingerprint. |
 | `ssh_ca_trust_extra_ca_keys` | `[]` | Additional CA public keys for rotation. |
 | `ssh_ca_trust_principals` | `{}` | Map each local login to the list of principals authorized to use it. |
 | `ssh_ca_trust_manage_lxc` | `true` | Push trust into running local containers. |
@@ -42,7 +43,7 @@ validate container SSH settings and update eligible Debian VMs through the guest
 | `ssh_ca_trust_host_cert_path` | `/etc/ssh/ssh_host_ed25519_key-cert.pub` | Installed host certificate file. |
 | `ssh_ca_trust_host_cert_domain` | `""` | Caller-provided domain for host certificate principals. |
 | `ssh_ca_trust_host_cert_fqdn` | `derived` | Host certificate principal derived from inventory name and domain. |
-| `ssh_ca_trust_host_cert_bao_token` | `derived` | Controller token for signing from BAO_TOKEN. |
+| `ssh_ca_trust_host_cert_bao_token` | `""` | Controller token for signing. |
 | `host_admin_user` | `caller` | Default dedicated administrative login. |
 | `containers_from_tofu` | `caller` | Guest records with node, ansible_pct_vmid, fqdn and tags. |
 | `vms_from_tofu` | `caller` | VM records with node, vmid and ansible_connection. |
@@ -57,7 +58,7 @@ managing the key exchange list.
 
 Container management removes the dedicated administrative principals file from unselected guests.
 Set the dedicated login explicitly and keep it separate from the container login map. Tagged containers use
-the optional `PROXMOX_SSH_KEY_PATH` environment variable. VM files are staged and rolled back on validation
+the optional `ssh_ca_trust_node_ssh_private_key_file`. VM files are staged and rolled back on validation
 failure. Host signing also needs an explicit role, domain and controller token.
 
 ## Example

@@ -99,42 +99,41 @@
 
 - name: Authorize the declared SSH key
   ansible.posix.authorized_key:
-    user: "{{ local_identities_jevans_user }}"
-    key: "{{ local_identities_jevans_ssh_public_key }}"
+    user: "{{ local_identities_operator_user }}"
+    key: "{{ local_identities_operator_ssh_public_key }}"
     state: present
   when:
     - local_identities_enabled | bool
-    - local_identities_jevans_enabled | bool
-    - local_identities_jevans_ssh_public_key | length > 0
+    - local_identities_operator_enabled | bool
+    - local_identities_operator_ssh_public_key | length > 0
   tags:
     - local_identities
 
 - name: Check whether the CA grants this account a principal on this host
   ansible.builtin.stat:
-    path: "/etc/ssh/principals/{{ local_identities_jevans_user }}"
-  register: local_identities_jevans_principal
+    path: "/etc/ssh/principals/{{ local_identities_operator_user }}"
+  register: local_identities_operator_principal
   when:
     - local_identities_enabled | bool
-    - local_identities_jevans_enabled | bool
-    - local_identities_jevans_ssh_public_key | length == 0
+    - local_identities_operator_enabled | bool
+    - local_identities_operator_ssh_public_key | length == 0
   tags:
     - local_identities
 
 - name: Warn that the account has no way to authenticate
   ansible.builtin.debug:
     msg: >-
-      {{ local_identities_jevans_user }} was created with sudo but has NEITHER
+      {{ local_identities_operator_user }} was created with sudo but has NEITHER
       a static SSH key NOR a CA principal on this host, so nobody can log into
       it. The key task was skipped because
-      local_identities_jevans_ssh_public_key is empty -- it reads the
-      VM_SSH_PUBLIC_KEY environment variable, which this converge did not
-      export. Either export it, or run ssh_ca_trust so
-      /etc/ssh/principals/{{ local_identities_jevans_user }} exists.
+      local_identities_operator_ssh_public_key is empty. Either supply it, or
+      run ssh_ca_trust so
+      /etc/ssh/principals/{{ local_identities_operator_user }} exists.
   when:
     - local_identities_enabled | bool
-    - local_identities_jevans_enabled | bool
-    - local_identities_jevans_ssh_public_key | length == 0
-    - not (local_identities_jevans_principal.stat.exists | default(false))
+    - local_identities_operator_enabled | bool
+    - local_identities_operator_ssh_public_key | length == 0
+    - not (local_identities_operator_principal.stat.exists | default(false))
   tags:
     - local_identities
 

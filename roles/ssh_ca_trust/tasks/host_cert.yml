@@ -5,8 +5,8 @@
     that:
       - ssh_ca_trust_host_cert_bao_token | length > 0
     fail_msg: >-
-      ssh_ca_trust_host_cert_enabled is true but BAO_TOKEN did not resolve on
-      the controller — the sign call needs it (the guest never holds one).
+      ssh_ca_trust_host_cert_enabled is true but ssh_ca_trust_host_cert_bao_token
+      is empty on the controller — the sign call needs it (the guest never holds one).
   tags: [ssh_ca_trust]
 
 - name: Slurp this guest's ed25519 host public key

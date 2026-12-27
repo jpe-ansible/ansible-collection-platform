@@ -12,14 +12,20 @@ argument_specs:
         description: "Activation gate derived from the pin and rollout switch."
       ssh_ca_trust_bao_addr:
         type: str
-        description: "OpenBao endpoint from BAO_ADDR or VAULT_ADDR."
+        description: "OpenBao endpoint."
+        default: ""
+      ssh_ca_trust_node_ssh_private_key_file:
+        type: str
+        default: ""
+        description: "Optional private key for the connection to guests through their node."
       ssh_ca_trust_mount:
         type: str
         default: ""
         description: "Caller-supplied SSH CA mount."
       ssh_ca_trust_ca_fingerprint:
         type: str
-        description: "Expected SSH public key fingerprint from SSH_CA_FINGERPRINT."
+        default: ""
+        description: "Expected SSH public key fingerprint."
       ssh_ca_trust_extra_ca_keys:
         type: list
         elements: str
@@ -135,7 +141,8 @@ argument_specs:
       ssh_ca_trust_host_cert_bao_token:
         no_log: true
         type: str
-        description: "Controller token for signing from BAO_TOKEN."
+        description: "Controller token for signing."
+        default: ""
       host_admin_user:
         type: str
         description: "Default dedicated administrative login."

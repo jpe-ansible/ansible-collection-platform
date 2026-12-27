@@ -27,8 +27,8 @@ Only password changes trigger rotation. Set a share's `browsable` flag to false 
 | `nas_storage_smb_validate_cmd` | `'sh -c "testparm -s \"%s\" 2>/dev/null"'` | Validate candidate files with testparm. |
 | `nas_storage_managed_users` | `derived` | Samba service accounts. |
 | `nas_storage_shares` | `derived` | Complete share list. |
-| `nas_storage_bao_addr` | `derived` | Optional OpenBao base URL. |
-| `nas_storage_bao_token` | `derived` | Token for the optional read. |
+| `nas_storage_bao_addr` | `""` | Optional OpenBao base URL. |
+| `nas_storage_bao_token` | `""` | Token for the optional read. |
 | `nas_storage_bao_path` | `""` | Caller-selected KV v2 API path under v1. |
 | `nas_storage_username_field_suffix` | `_username` | Username field suffix. |
 | `nas_storage_password_field_suffix` | `_password` | Password field suffix. |

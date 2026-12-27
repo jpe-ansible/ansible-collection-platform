@@ -65,11 +65,11 @@
     ansible_host: "{{ ansible_host }}"
     ansible_connection: community.proxmox.proxmox_pct_remote
     ansible_user: root
-    ansible_ssh_private_key_file: "{{ lookup('env', 'PROXMOX_SSH_KEY_PATH') | default(omit, true) }}"
+    ansible_ssh_private_key_file: "{{ ssh_ca_trust_node_ssh_private_key_file | default(omit, true) }}"
     proxmox_vmid: "{{ item.value.ansible_pct_vmid }}"
     access_verification_host: "{{ item.value.fqdn }}"
     host_admin_user: "{{ ssh_ca_trust_host_admin_user }}"
-    local_identities_jevans_enabled: false
+    local_identities_operator_enabled: false
     local_identities_admin_enabled: false
     local_identities_host_admin_enabled: true
   loop: "{{ containers_from_tofu | default({}, true) | dict2items }}"

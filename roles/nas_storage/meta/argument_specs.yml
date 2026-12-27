@@ -46,10 +46,12 @@ argument_specs:
       nas_storage_bao_addr:
         type: str
         description: "Optional OpenBao base URL."
+        default: ""
       nas_storage_bao_token:
         type: str
         no_log: true
         description: "Token for the optional read."
+        default: ""
       nas_storage_bao_path:
         type: str
         default: ""
