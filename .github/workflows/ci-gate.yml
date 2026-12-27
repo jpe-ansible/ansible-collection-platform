@@ -5,7 +5,8 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
-  # The nightly run is the full suite and saves the caches that pull requests read.
+  # The nightly run is the full suite and saves the caches that pull requests read. A manual run is the same.
+  workflow_dispatch:
   schedule:
     - cron: '51 6 * * *'
 
