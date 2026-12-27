@@ -60,6 +60,7 @@ technitium_dns_query_log_app_mirror_endpoint: >-
 # from this network, a NEW app version can only be pinned once its official zip
 # has been obtained out-of-band and re-seeded into artifacts/technitium/. Until
 # then this pin stays where it is. Renovate cannot track or re-host it.
+# renovate: ignore - the vendor zip is mirrored by hand
 technitium_dns_query_log_app_version: "2.1"
 technitium_dns_query_log_app_filename: "LogExporterApp-{{ technitium_dns_query_log_app_version }}.zip"
 technitium_dns_query_log_app_url: >-
@@ -74,6 +75,7 @@ technitium_dns_query_log_app_sha256: "53e84d2c3b8715e5fd59b415b57920bd4845ef8cb3
 # SplitHorizonApp-v11.zip), which requires Technitium server 15.0 or later.
 # Mirror the official zip in the same artifacts prefix as Log Exporter.
 technitium_dns_split_horizon_app_name: "Split Horizon"
+# renovate: ignore - the vendor zip is mirrored by hand
 technitium_dns_split_horizon_app_version: "11.0"
 technitium_dns_split_horizon_app_filename: "SplitHorizonApp-{{ technitium_dns_split_horizon_app_version }}.zip"
 technitium_dns_split_horizon_app_url: >-

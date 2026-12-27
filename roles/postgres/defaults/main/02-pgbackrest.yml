@@ -168,6 +168,7 @@ postgres_pgbackrest_restore_target_type: "time"
 # release API digest metadata for the DEB assets. Upstream publishes its
 # checksum list at:
 # https://github.com/woblerr/pgbackrest_exporter/releases/download/v0.25.0/pgbackrest_exporter_checksums.txt
+# renovate: datasource=github-releases depName=woblerr/pgbackrest_exporter
 postgres_pgbackrest_exporter_version: "0.25.0"
 postgres_pgbackrest_exporter_sha256sums:
   x86_64: "6a6c6450c55ca8461783fbc618f77f3f60a8a7c36d1e75906f8ad4a9585adfde"
