@@ -206,6 +206,20 @@ object_storage_default_buckets:
   - name: terrakube
     iam_legacy_path: true
     iam_roles: [ro]
+  # The inventory bucket already exists; declare only its credential tiers.
+  # Omitting policy, versioning and lifecycle keys leaves the bucket as found.
+  # The OpenTofu AWS provider also reads the tags of every object it manages.
+  - name: iac-inventory
+    iam_roles: [ro, rw]
+    iam_policy_actions:
+      ro: ['s3:GetObject', 's3:GetObjectTagging', 's3:ListBucket', 's3:GetBucketLocation']
+      rw:
+        - s3:GetObject
+        - s3:GetObjectTagging
+        - s3:PutObject
+        - s3:DeleteObject
+        - s3:ListBucket
+        - s3:GetBucketLocation
   # Langfuse event and media blobs. All traces are kept for auditing, so no
   # lifecycle rule applies. PRIVATE, with no policy key. No versioning key
   # leaves it as found.
