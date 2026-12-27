@@ -1,0 +1,16 @@
+---
+- name: Prepare
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Install Python and system utilities
+      ansible.builtin.raw: |
+        apt-get update && apt-get install -y python3 procps
+      changed_when: true
+
+    - name: Plant a share file for a share nothing declares
+      ansible.builtin.raw: |
+        mkdir -p /srv/documents /srv/shared /srv/timemachine /etc/samba/smb.conf.d &&
+        printf '[fixture-stale]\n   path = /tmp\n' > /etc/samba/smb.conf.d/fixture-stale.conf
+      changed_when: true

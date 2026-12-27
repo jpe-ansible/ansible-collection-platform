@@ -1,0 +1,17 @@
+---
+- name: Converge
+  hosts: all
+  become: false
+  gather_facts: true
+
+  vars:
+    postgres_standby_healthcheck_url: "https://hc-ping.example/postgres-standby"
+    postgres_standby_ssh_key: /root/.ssh/id_postgres_standby
+    postgres_standby_jobs:
+      - name: "apps"
+        source_host: "root@db.example.com"
+        source_dir: "/"
+        archive_dir: "/srv/archives/apps"
+
+  roles:
+    - role: postgres_standby

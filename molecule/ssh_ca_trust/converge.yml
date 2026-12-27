@@ -1,31 +1,80 @@
 ---
-# Molecule converge for ssh_ca_trust (VM/guest half).
-#
-# Exercises the two-condition activation gate's NO-OP paths only: no pin, and
-# pin-without-rollout (the stray-env defense, #1013 / P0). Both must produce
-# zero changes with no OpenBao reachable — every task in tasks/main.yml is
-# gated behind `when: ssh_ca_trust_enabled | bool`, so a closed gate touches
-# nothing (no fetch attempted, no files written).
-#
-# The pin+rollout-both-true "activates" path needs a live/mocked OpenBao CA
-# endpoint this scenario does not stand up; verify.yml instead asserts the
-# gate FORMULA directly for that case (see verify.yml header).
 
 - name: Converge
   hosts: all
-  become: true
+  become: false
   gather_facts: true
+
+  vars:
+    ssh_ca_trust_lxc_test_ca_pub: >-
+      ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMc4shG4OO1GtC46CMVsOK8Tz7kuEGWX0xutfFYBjLth
+      molecule-test-ca-throwaway-key-not-a-real-ca
 
   tasks:
     - name: Converge — no pin, rollout default (expect no-op)
       ansible.builtin.include_role:
-        name: jacobpevans.platform.ssh_ca_trust
+        name: ssh_ca_trust
       vars:
         ssh_ca_trust_ca_fingerprint: ""
 
     - name: Converge — pin present, rollout OFF (expect no-op)
       ansible.builtin.include_role:
-        name: jacobpevans.platform.ssh_ca_trust
+        name: ssh_ca_trust
       vars:
         ssh_ca_trust_ca_fingerprint: "SHA256:fakeFAKEfakeFAKEfakeFAKEfakeFAKEfakeFAKEfak"
         ssh_ca_trust_rollout_enabled: false
+
+    - name: Converge — LXC hardening drop-in against a REAL sshd (no pct — this container IS the target)
+      vars:
+        ssh_ca_trust_ca_file: /etc/ssh/molecule-test-ca-keys.pem
+        ssh_ca_trust_principals_dir: /etc/ssh/molecule-test-principals
+        ssh_ca_trust_dropin: /etc/ssh/sshd_config.d/50-molecule-test-hardening.conf
+        ssh_ca_trust_lxc_principals:
+          root: [ansible, semaphore]
+        ssh_ca_trust_lxc_allow_users_extra: []
+        ssh_ca_trust_host_admin_guest_vmids: []
+        item: fixture
+      block:
+        - name: Install openssh-server for the hardening-drop-in test
+          ansible.builtin.apt:
+            name: openssh-server
+            state: present
+            update_cache: true
+
+        - name: Create the runtime directory for sshd validation
+          ansible.builtin.file:
+            path: /run/sshd
+            state: directory
+            mode: "0755"
+
+        - name: Write a throwaway test CA public key (not a real CA — CI plumbing only)
+          ansible.builtin.copy:
+            dest: "{{ ssh_ca_trust_ca_file }}"
+            content: "{{ ssh_ca_trust_lxc_test_ca_pub }}\n"
+            mode: "0644"
+
+        - name: Create the principals directory
+          ansible.builtin.file:
+            path: "{{ ssh_ca_trust_principals_dir }}"
+            state: directory
+            mode: "0755"
+
+        - name: Write the root principals file
+          ansible.builtin.copy:
+            dest: "{{ ssh_ca_trust_principals_dir }}/root"
+            content: |
+              ansible
+              semaphore
+            mode: "0644"
+
+        - name: Write the hardened sshd drop-in from templates/lxc_sshd_hardening.conf.j2
+          ansible.builtin.template:
+            src: ../../roles/ssh_ca_trust/templates/lxc_sshd_hardening.conf.j2
+            dest: "{{ ssh_ca_trust_dropin }}"
+            mode: "0644"
+            validate: "sshd -t -f %s"
+
+        - name: Syntax-check the MERGED sshd config after the drop-in lands (same check tasks/lxc.yml runs post-move)
+          ansible.builtin.command:
+            cmd: sshd -t
+          changed_when: false

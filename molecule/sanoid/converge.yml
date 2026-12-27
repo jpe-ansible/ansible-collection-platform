@@ -1,0 +1,60 @@
+---
+- name: Converge
+  hosts: all
+  become: false
+  gather_facts: true
+
+  vars_files:
+    - vars/guest.yml
+  vars:
+    sanoid_replica_pools: [tank]
+    sanoid_replica_default_class: fast
+    sanoid_fixture_replica: &replica
+      autosnap: "no"
+      autoprune: "yes"
+      frequently: 0
+      hourly: 1
+      weekly: 0
+      yearly: 0
+    sanoid_replica_templates:
+      replica_fast:
+        <<: *replica
+        daily: 7
+        monthly: 1
+      replica_slow:
+        <<: *replica
+        daily: 14
+        monthly: 3
+      replica_lean:
+        <<: *replica
+        daily: 2
+        monthly: 0
+    sanoid_datasets:
+      "rpool/data/files":
+        use_template: critical
+        recursive: "yes"
+      "rpool/data/subvol-100-disk-0":
+        use_template: critical
+      "rpool/data/vm-101-disk-1":
+        use_template: critical
+      "rpool/data/vm-102-disk-0":
+        use_template: scratch
+      "tank/appdata":
+        use_template: critical
+      "tank/tmp":
+        use_template: scratch
+    sanoid_replica_retention_enabled: true
+    syncoid_default_options: "--recursive --no-sync-snap --quiet"
+    syncoid_jobs:
+      - name: replica-recursive
+        sanoid_replica_class: slow
+        target: tank/replica/source/recursive
+      - name: replica-nonrecursive
+        options: "--no-sync-snap --quiet"
+        target: tank/replica/source/nonrecursive
+      - name: replica-lean
+        sanoid_replica_class: lean
+        target: tank/replica/source/lean
+
+  roles:
+    - role: sanoid

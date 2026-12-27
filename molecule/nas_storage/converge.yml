@@ -1,0 +1,58 @@
+---
+- name: Converge
+  hosts: all
+  become: false
+  gather_facts: true
+
+  vars:
+    nas_storage_secrets:
+      smb_user_username: "molecule-resolved-user"
+      smb_user_password: "fixture-pass"
+    nas_storage_from_tofu:
+      group_name: "nas"
+      workgroup: "WORKGROUP"
+      macos_optimized: true
+      managed_users:
+        - secret_prefix: "smb_user"
+          unix_groups:
+            - "nas"
+          shell: "/usr/sbin/nologin"
+          create_home: false
+      shares:
+        - name: "documents"
+          share_name: "documents"
+          path: "/srv/documents"
+          valid_users: "@nas"
+          comment: "General file share"
+        - name: "shared"
+          share_name: "shared"
+          path: "/srv/shared"
+          valid_users: null
+          comment: null
+          browsable: null
+          read_only: null
+          force_group: null
+          create_mask: null
+          directory_mask: null
+          time_machine: null
+          time_machine_max_size: null
+        - name: "timemachine"
+          share_name: "timemachine"
+          path: "/srv/timemachine"
+          valid_users: "@nas"
+          force_group: "nas"
+          time_machine: true
+          time_machine_max_size: "600G"
+          comment: "Mac Time Machine target"
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Include nas_storage role
+      ansible.builtin.include_role:
+        name: nas_storage
+      tags:
+        - nas_storage

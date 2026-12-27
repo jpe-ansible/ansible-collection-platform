@@ -1,0 +1,13 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=Daily insert-only SQLite warm-standby sync
+Documentation=https://github.com/jpe-ansible/ansible-collection-platform/tree/main/roles/sqlite_standby
+
+[Timer]
+OnCalendar={{ sqlite_standby_on_calendar }}
+RandomizedDelaySec={{ sqlite_standby_randomized_delay_sec }}
+FixedRandomDelay=true
+Persistent={{ sqlite_standby_persistent | ternary('true', 'false') }}
+
+[Install]
+WantedBy=timers.target

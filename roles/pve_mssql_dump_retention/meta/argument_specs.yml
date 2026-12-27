@@ -1,0 +1,41 @@
+---
+argument_specs:
+  main:
+    short_description: Verify SQL Server dump archives before bounded pruning.
+    options:
+      pve_mssql_dump_retention_enabled:
+        type: bool
+        default: false
+        description: "Enable selection and reporting."
+      pve_mssql_dump_retention_dry_run:
+        type: bool
+        default: true
+        description: "Report candidates without archiving or pruning."
+      pve_mssql_dump_retention_age_days:
+        type: int
+        default: 30
+        description: "Minimum age in days."
+      pve_mssql_dump_retention_keep_newest:
+        type: int
+        default: 5
+        description: "Number of newest dumps to protect regardless of age."
+      pve_mssql_dump_retention_max_dirs_per_run:
+        type: int
+        default: 40
+        description: "Maximum directories per run."
+      pve_mssql_dump_retention_source_dir:
+        type: path
+        default: ""
+        description: "Source directory."
+      pve_mssql_dump_retention_archive_dir:
+        type: path
+        default: ""
+        description: "Destination under the mounted dataset."
+      pve_mssql_dump_retention_archive_pool:
+        type: str
+        default: ""
+        description: "Expected pool name. Required when enabled."
+      pve_mssql_dump_retention_mount_table:
+        type: list
+        elements: str
+        description: "Optional trusted findmnt rows for isolated tests. Omit for live mount detection."

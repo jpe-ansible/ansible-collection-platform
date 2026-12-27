@@ -1,0 +1,12 @@
+---
+# Reload systemd after writing or removing scrub unit files. Docker has no
+# systemd manager to reload.
+- name: Reload systemd daemon
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: ansible_facts['virtualization_type'] | default('') != 'docker'
+
+- name: Apply ZFS scrub throttle
+  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/zfs-scrub-window.conf
+  changed_when: true
+  when: ansible_facts['virtualization_type'] | default('') != 'docker'

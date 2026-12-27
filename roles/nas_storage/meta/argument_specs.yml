@@ -1,0 +1,71 @@
+---
+argument_specs:
+  main:
+    short_description: Reconcile authenticated Samba shares and managed accounts.
+    options:
+      nas_storage_config:
+        type: dict
+        description: "Share configuration derived from the caller."
+      nas_storage_from_tofu:
+        type: dict
+        description: "Optional group_name, workgroup, min_protocol, macos_optimized, shares and managed_users."
+      nas_storage_group_name:
+        type: str
+        description: "Default Unix group."
+      nas_storage_smb_workgroup:
+        type: str
+        description: "Samba workgroup."
+      nas_storage_smb_min_protocol:
+        type: str
+        description: "Minimum protocol."
+      nas_storage_macos_optimized:
+        type: bool
+        description: "Enable macOS extensions."
+      nas_storage_packages:
+        type: list
+        elements: str
+        description: "Packages to install."
+      nas_storage_password_fingerprint_dir:
+        type: path
+        default: "/etc/samba/password-fingerprints"
+        description: "Root-only password fingerprint directory."
+      nas_storage_smb_validate_cmd:
+        type: str
+        default: 'sh -c "testparm -s \"%s\" 2>/dev/null"'
+        description: "Validate candidate files with testparm."
+      nas_storage_managed_users:
+        type: list
+        elements: dict
+        description: "Each account needs secret_prefix and may set unix_groups, shell and create_home."
+      nas_storage_shares:
+        type: list
+        elements: dict
+        description: >-
+          Supply name and path per share. Optional fields include comment, valid_users, read_only,
+          browsable, create_mask, directory_mask, force_group, time_machine and time_machine_max_size.
+      nas_storage_bao_addr:
+        type: str
+        description: "Optional OpenBao base URL."
+        default: ""
+      nas_storage_bao_token:
+        type: str
+        no_log: true
+        description: "Token for the optional read."
+        default: ""
+      nas_storage_bao_path:
+        type: str
+        default: ""
+        description: "Caller-selected KV v2 API path under v1."
+      nas_storage_username_field_suffix:
+        type: str
+        default: _username
+        description: "Username field suffix."
+      nas_storage_password_field_suffix:
+        type: str
+        default: _password
+        description: "Password field suffix."
+      nas_storage_secrets:
+        type: dict
+        no_log: true
+        default: {}
+        description: "Resolved usernames and passwords."

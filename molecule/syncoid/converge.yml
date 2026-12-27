@@ -1,0 +1,19 @@
+---
+- name: Converge
+  hosts: all
+  become: false
+  gather_facts: true
+
+  vars:
+    syncoid_trigger: boot
+    syncoid_boot_poweroff_on_complete: true
+    syncoid_jobs:
+      - name: source-files
+        source: "root@source:tank/data/files"
+        target: "tank/replica/source/files"
+      - name: source-logs
+        source: "root@source:tank/data/logs"
+        target: "tank/replica/source/logs"
+
+  roles:
+    - role: syncoid

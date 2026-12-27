@@ -1,0 +1,121 @@
+---
+- name: Require a named source and a dedicated archive for each job
+  ansible.builtin.assert:
+    that:
+      - item.name | default('') is match('^[A-Za-z0-9_][A-Za-z0-9_.-]*\\Z')
+      - item.source_host | default('') is match('^[A-Za-z0-9_][A-Za-z0-9_.@:-]*\\Z')
+      - item.source_path | default('') is match('^/[A-Za-z0-9_./ -]+\\Z')
+      - item.archive_path | default('') is match('^/[A-Za-z0-9_][A-Za-z0-9_./ -]*\\Z')
+      - "'..' not in item.archive_path.split('/')"
+      - "'..' not in item.source_path.split('/')"
+      - item.tables | default([]) | length > 0
+      - item.tables | rejectattr('name', 'match', '^[A-Za-z_][A-Za-z0-9_]*\\Z') | list | length == 0
+      - item.tables | rejectattr('key', 'match', '^[A-Za-z_][A-Za-z0-9_]*\\Z') | list | length == 0
+  loop: "{{ sqlite_standby_jobs }}"
+  when: sqlite_standby_enabled
+  tags: [sqlite_standby]
+
+- name: Install sqlite_standby packages (sqlite3 + rsync)
+  ansible.builtin.apt:
+    name: "{{ sqlite_standby_packages }}"
+    state: present
+    update_cache: true
+  when:
+    - sqlite_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sqlite_standby
+
+- name: Ensure staging and log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - "{{ sqlite_standby_staging_dir }}"
+    - "{{ sqlite_standby_log_dir }}"
+  when:
+    - sqlite_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sqlite_standby
+
+- name: Ensure archive parent directories exist
+  ansible.builtin.file:
+    path: "{{ item.archive_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop: "{{ sqlite_standby_jobs }}"
+  loop_control:
+    label: "{{ item.archive_path | dirname }}"
+  when:
+    - sqlite_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sqlite_standby
+
+- name: Deploy the warm-standby sync script
+  ansible.builtin.template:
+    src: sqlite-standby-sync.sh.j2
+    dest: /usr/local/bin/sqlite-standby-sync.sh
+    owner: root
+    group: root
+    mode: "0700"
+  no_log: true
+  when: sqlite_standby_enabled
+  tags:
+    - sqlite_standby
+
+- name: Render the warm-standby service unit
+  ansible.builtin.template:
+    src: sqlite-standby.service.j2
+    dest: /etc/systemd/system/sqlite-standby.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: sqlite_standby_enabled
+  notify: Reload systemd daemon
+  tags:
+    - sqlite_standby
+
+- name: Render the warm-standby timer unit
+  ansible.builtin.template:
+    src: sqlite-standby.timer.j2
+    dest: /etc/systemd/system/sqlite-standby.timer
+    owner: root
+    group: root
+    mode: "0644"
+  when: sqlite_standby_enabled
+  notify: Reload systemd daemon
+  tags:
+    - sqlite_standby
+
+- name: Reload systemd before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the warm-standby timer
+  ansible.builtin.systemd_service:
+    name: sqlite-standby.timer
+    enabled: true
+    state: started
+  when:
+    - sqlite_standby_enabled
+    - sqlite_standby_jobs | length > 0
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sqlite_standby
+
+- name: Run the warm-standby sync now (opt-in seed/refresh)
+  ansible.builtin.command: /usr/local/bin/sqlite-standby-sync.sh
+  when:
+    - sqlite_standby_enabled
+    - sqlite_standby_jobs | length > 0
+    - sqlite_standby_run_now | bool
+    - ansible_facts.virtualization_type != 'docker'
+  changed_when: true
+  tags:
+    - sqlite_standby

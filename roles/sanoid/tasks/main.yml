@@ -1,0 +1,213 @@
+---
+
+- name: Read guests with an active pvesr replication job (syncoid_jobs needs them)
+  ansible.builtin.include_role:
+    name: syncoid
+    tasks_from: pvesr_guests.yml
+    apply:
+      tags:
+        - sanoid
+  when: sanoid_replica_retention_enabled
+  tags:
+    - sanoid
+
+- name: Validate app dataset snapshot templates
+  ansible.builtin.assert:
+    that:
+      - item.snapshot_template in sanoid_templates
+    fail_msg: "An app storage declaration selects an unknown Sanoid snapshot template."
+    quiet: true
+  loop: "{{ apps_storage_datasets_from_apps | default([]) }}"
+  loop_control:
+    index_var: sanoid_apps_dataset_index
+    label: "app storage declaration {{ sanoid_apps_dataset_index + 1 }}"
+  when: apps_storage_datasets_from_apps | default([]) | length > 0
+  no_log: true
+
+- name: Add app dataset snapshot policies to the existing Sanoid policy map
+  ansible.builtin.set_fact:
+    sanoid_effective_datasets: >-
+      {{ sanoid_datasets
+         | combine(apps_storage_sanoid_datasets_from_apps | default({}), recursive=True) }}
+  when: apps_storage_sanoid_datasets_from_apps | default({}) | length > 0
+  changed_when: false
+  no_log: true
+
+- name: Validate replica retention targets
+  ansible.builtin.assert:
+    that:
+      - sanoid_replica_job_targets | length > 0
+      - sanoid_replica_pools | length > 0
+      - sanoid_replica_pools | reject('match', '^[A-Za-z][A-Za-z0-9_.:-]*\\Z') | list | length == 0
+      - >-
+        sanoid_replica_job_targets
+        | reject('match', '^(' ~ (sanoid_replica_pools | map('regex_escape') | join('|')) ~ ')/replica/[^@*\\s]+\\Z')
+        | list | length == 0
+      - sanoid_replica_job_targets | select('search', '[.][.]|//') | list | length == 0
+    fail_msg: Replica retention requires literal targets under the replica subtree of a declared pool.
+  vars:
+    sanoid_replica_job_targets: "{{ syncoid_jobs | default([]) | map(attribute='target') | list }}"
+  when: sanoid_replica_retention_enabled
+  tags:
+    - sanoid
+
+- name: Validate default replica retention class
+  ansible.builtin.assert:
+    that:
+      - sanoid_replica_default_class | length > 0
+      - "('replica_' ~ sanoid_replica_default_class) in sanoid_replica_templates"
+    fail_msg: "Replica retention requires a configured default class template."
+    quiet: true
+  when: sanoid_replica_retention_enabled
+  tags:
+    - sanoid
+
+- name: Validate replica retention classes
+  ansible.builtin.assert:
+    that:
+      - "('replica_' ~ sanoid_replica_job_class) in sanoid_replica_templates"
+    fail_msg: >-
+      Syncoid job {{ item.name | default(item.target) }} selects unknown replica
+      retention class {{ sanoid_replica_job_class }}.
+    quiet: true
+  vars:
+    sanoid_replica_job_class: "{{ item.sanoid_replica_class | default(sanoid_replica_default_class, true) }}"
+  loop: "{{ syncoid_jobs | default([]) }}"
+  loop_control:
+    label: "{{ item.name | default(item.target) }}"
+  when: sanoid_replica_retention_enabled
+  tags:
+    - sanoid
+
+- name: Add live replica datasets to the retention policy
+  ansible.builtin.set_fact:
+    sanoid_replica_datasets: >-
+      {{
+        sanoid_replica_datasets | combine({
+          item.target: {'use_template': sanoid_replica_job_template} |
+          combine(
+            {'recursive': 'yes'}
+            if '--recursive' in sanoid_replica_job_options.split() else {}
+          )
+        })
+      }}
+  vars:
+    sanoid_replica_job_options: "{{ item.options | default(syncoid_default_options | default('')) }}"
+    sanoid_replica_job_template: >-
+      {{ 'replica_' ~ (item.sanoid_replica_class | default(sanoid_replica_default_class, true)) }}
+  loop: "{{ syncoid_jobs | default([]) }}"
+  when: sanoid_replica_retention_enabled
+  tags:
+    - sanoid
+
+- name: Apply shorter retention to guest disk datasets on rpool
+  ansible.builtin.set_fact:
+    sanoid_effective_datasets: >-
+      {{
+        sanoid_effective_datasets | default(sanoid_datasets) | combine({
+          item.key: item.value | combine({
+            'use_template': sanoid_rpool_guest_template_name
+          })
+        })
+      }}
+  loop: >-
+    {{
+      sanoid_datasets | dict2items
+      | selectattr('key', 'match', sanoid_rpool_guest_dataset_pattern)
+      | rejectattr('value.use_template', 'equalto', 'scratch')
+      | list
+    }}
+  loop_control:
+    label: "{{ item.key }}"
+  changed_when: false
+  tags:
+    - sanoid
+
+- name: Install sanoid
+  ansible.builtin.apt:
+    name: "{{ sanoid_package }}"
+    state: present
+    update_cache: true
+  when:
+    - sanoid_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sanoid
+
+- name: Ensure sanoid config directory exists
+  ansible.builtin.file:
+    path: "{{ sanoid_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: sanoid_enabled
+  tags:
+    - sanoid
+
+- name: Render sanoid.conf
+  ansible.builtin.template:
+    src: sanoid.conf.j2
+    dest: "{{ sanoid_config_dir }}/sanoid.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: sanoid_enabled
+  tags:
+    - sanoid
+
+- name: Ensure sanoid timer drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/sanoid.timer.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - sanoid_enabled
+    - sanoid_timer_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sanoid
+
+- name: Configure sanoid timer random delay
+  ansible.builtin.template:
+    src: sanoid-timer.conf.j2
+    dest: /etc/systemd/system/sanoid.timer.d/10-randomized-delay.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - sanoid_enabled
+    - sanoid_timer_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  notify: Reload systemd daemon
+  tags:
+    - sanoid
+
+- name: Reload systemd before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the sanoid timer
+  ansible.builtin.systemd_service:
+    name: sanoid.timer
+    enabled: true
+    state: started
+  when:
+    - sanoid_enabled
+    - sanoid_timer_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sanoid
+
+- name: Disable the sanoid timer when snapshots are not wanted
+  ansible.builtin.systemd_service:
+    name: sanoid.timer
+    enabled: false
+    state: stopped
+  when:
+    - sanoid_enabled
+    - not sanoid_timer_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - sanoid

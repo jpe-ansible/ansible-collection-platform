@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+group="${1:-default}"
+
+export PATH="/usr/sbin:/sbin:/usr/bin:/bin${PATH:+:$PATH}"
+
+LOG_DIR="{{ syncoid_log_dir }}"
+case "$group" in
+{% for g, url in (syncoid_healthcheck_urls | default({})).items() %}
+  {{ g }}) HC="{{ url }}" ;;
+{% endfor %}
+  *) HC="{{ syncoid_healthcheck_url }}" ;;
+esac
+mkdir -p "$LOG_DIR"
+log="$LOG_DIR/$(date +%Y-%m-%d).log"
+
+slog() { local prio="$1"; shift; logger -t syncoid-replicate -p "$prio" -- "$*" >/dev/null 2>&1 || true; }
+job_prio=()
+job_msg=()
+
+exec 9>"$LOG_DIR/.${group}.lock"
+if ! flock -n 9; then
+  echo "=== $(date +%H:%M:%S) skipped: $group already running ===" >>"$log"
+  slog daemon.warning "run group=$group result=skipped reason=lock_held"
+  exit 0
+fi
+
+ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$1" >/dev/null 2>&1 || true; }
+
+replicate() {
+  local name="$1"; shift
+  echo "=== $(date +%H:%M:%S) syncoid $* ===" >>"$log"
+  local rc=0 start=$SECONDS
+  local tmp="" err="unavailable"
+  if tmp="$(mktemp "${LOG_DIR}/.syncoid-${name}.XXXXXX" 2>/dev/null)"; then
+    syncoid "$@" >>"$tmp" 2>&1 || rc=$?
+    cat "$tmp" >>"$log"
+    if [ "$rc" -ne 0 ]; then
+      err="$(tr -d '\000-\010\013\015\016-\037\177' <"$tmp" \
+        | grep -a -v -e '^[[:space:]]*$' | tail -n 1 | tr '\t' ' ' | tr -s ' ' \
+        | tr '"' "'" | cut -c1-300)"
+      read -r err <<<"$err"
+      [ -n "$err" ] || err="none"
+    fi
+    rm -f "$tmp"
+  else
+    syncoid "$@" >>"$log" 2>&1 || rc=$?
+  fi
+  if [ "$rc" -ne 0 ]; then
+    echo "  FAILED (rc=$rc)" >>"$log"
+    failed="$failed $name"
+    job_prio+=(daemon.err)
+    job_msg+=("job=$name group=$group result=failed rc=$rc duration_s=$((SECONDS - start)) err=\"$err\"")
+  else
+    job_prio+=(daemon.info)
+    job_msg+=("job=$name group=$group result=ok rc=0 duration_s=$((SECONDS - start))")
+  fi
+}
+
+failed=""
+ran=0
+{% for job in syncoid_jobs %}
+if [ "$group" = "{{ job.schedule | default('default') }}" ]; then
+  ran=$((ran + 1))
+  replicate "{{ job.name }}" {{ job.options | default(syncoid_default_options) }} {{ job.source }} {{ job.target }}
+fi
+{% endfor %}
+
+if [ "$ran" -eq 0 ]; then
+  echo "=== $(date +%H:%M:%S) no jobs in group '$group' ===" >>"$log"
+  slog daemon.err "run group=$group result=no_jobs jobs=0"
+  exit 1
+fi
+
+drain_job_logs() { local i; for i in "${!job_msg[@]}"; do slog "${job_prio[$i]}" "${job_msg[$i]}"; done; }
+if [ -n "$failed" ]; then
+  echo "=== $(date +%H:%M:%S) FAILED jobs:$failed ===" >>"$log"
+  ping_hc "${HC}/fail"
+  drain_job_logs
+  slog daemon.err "run group=$group result=failed jobs=$ran failed_jobs=${failed# }"
+  exit 1
+fi
+ping_hc "${HC}"
+drain_job_logs
+slog daemon.info "run group=$group result=ok jobs=$ran"

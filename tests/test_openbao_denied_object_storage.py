@@ -8,11 +8,24 @@ expressions out of the role's task files.
 import unittest
 from pathlib import Path
 
+import pytest
 import yaml
 from ansible.parsing.dataloader import DataLoader
 from ansible.template import Templar, trust_as_template
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# head-bucket returns 403 and 404 with no rc-level distinction.
+BUCKETS_TASKS = ROOT / "roles/object_storage/tasks/buckets.yml"
+LIFECYCLE_TASKS = ROOT / "roles/object_storage/tasks/lifecycle.yml"
+PROBES = [
+    ("Read current versioning status", "object_storage_versioning_current", BUCKETS_TASKS),
+    (
+        "Read current lifecycle configuration on managed buckets",
+        "object_storage_lifecycle_current",
+        LIFECYCLE_TASKS,
+    ),
+]
 
 
 def _find(rel, name):
@@ -53,49 +66,26 @@ def _cli(rc, stderr, stdout="{}"):
     return {"rc": rc, "stderr": stderr, "stdout": stdout}
 
 
+@pytest.mark.parametrize(("task_name", "var", "rel"), PROBES, ids=["versioning", "lifecycle"])
+@pytest.mark.parametrize(
+    ("rc", "stderr", "fails"),
+    [
+        (255, "An error occurred (403)", True),
+        (255, "An error occurred (404) Not Found", False),
+        (0, "", False),
+    ],
+    ids=["denied", "absent", "success"],
+)
+def test_a_probe_fails_only_on_a_denied_answer(task_name, var, rel, rc, stderr, fails):
+    assert _all(_find(rel, task_name)["failed_when"], {var: _cli(rc, stderr)}) is fails
+
+
 class ObjectStorageProbes(unittest.TestCase):
-    """head-bucket returns 403 and 404 with no rc-level distinction."""
-
-    REL = ROOT / "roles/object_storage/tasks/buckets.yml"
-    LIFECYCLE_REL = ROOT / "roles/object_storage/tasks/lifecycle.yml"
-    CASES = [
-        ("Read current versioning status", "object_storage_versioning_current", REL),
-        (
-            "Read current lifecycle configuration on managed buckets",
-            "object_storage_lifecycle_current",
-            LIFECYCLE_REL,
-        ),
-    ]
-
-    def _fails(self, task_name, var, result, rel):
-        return _all(_find(rel, task_name)["failed_when"], {var: result})
-
-    def test_a_DENIED_probe_fails_every_site(self):
-        for task_name, var, rel in self.CASES:
-            with self.subTest(task=task_name):
-                self.assertTrue(
-                    self._fails(task_name, var, _cli(255, "An error occurred (403)"), rel)
-                )
-
-    def test_a_genuinely_absent_object_does_NOT_fail(self):
-        for task_name, var, rel in self.CASES:
-            with self.subTest(task=task_name):
-                self.assertFalse(
-                    self._fails(
-                        task_name, var, _cli(255, "An error occurred (404) Not Found"), rel
-                    )
-                )
-
-    def test_success_does_NOT_fail(self):
-        for task_name, var, rel in self.CASES:
-            with self.subTest(task=task_name):
-                self.assertFalse(self._fails(task_name, var, _cli(0, ""), rel))
-
     def test_bucket_check_reports_only_error_codes(self):
-        check = _find(self.REL, "Check which default buckets already exist")
+        check = _find(BUCKETS_TASKS, "Check which default buckets already exist")
         self.assertIs(check["failed_when"], False)
 
-        report = _find(self.REL, "Report failed default bucket checks")
+        report = _find(BUCKETS_TASKS, "Report failed default bucket checks")
         errors = _render(
             report["vars"]["object_storage_bucket_check_errors"],
             {
@@ -145,7 +135,7 @@ class ObjectStorageProbes(unittest.TestCase):
         self.assertNotIn("example.invalid", errors)
 
     def test_bucket_create_reports_only_error_codes(self):
-        report = _find(self.REL, "Report failed default bucket creation")
+        report = _find(BUCKETS_TASKS, "Report failed default bucket creation")
         errors = _render(
             report["vars"]["object_storage_bucket_create_errors"],
             {

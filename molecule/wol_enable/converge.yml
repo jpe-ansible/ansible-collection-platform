@@ -1,0 +1,12 @@
+---
+- name: Converge
+  hosts: all
+  become: false
+  gather_facts: true
+
+  vars:
+    wol_enable_enabled: true
+    wol_enable_interface: eth0
+
+  roles:
+    - role: wol_enable

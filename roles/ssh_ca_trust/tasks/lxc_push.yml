@@ -1,0 +1,152 @@
+---
+
+- name: Push CA trust into running containers
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      timeout --kill-after=5s {{ ssh_ca_trust_lxc_exec_timeout | int }}s /bin/bash /dev/fd/3 3<<'LXC_EXEC'
+      set -euo pipefail
+      {% set nixos = ssh_ca_trust_lxc_nixos[item | string] | default(false) %}
+      {% set fp_files = ssh_ca_trust_lxc_fingerprint_files_nixos if nixos else ssh_ca_trust_fingerprint_files %}
+      {% if nixos %}
+      gx=(pct exec {{ item }} -- /run/current-system/sw/bin/env PATH=/run/current-system/sw/bin)
+      {% else %}
+      gx=(pct exec {{ item }} --)
+      {% endif %}
+      fingerprint() {
+        "${gx[@]}" sh -c \
+          'cat {{ fp_files }} 2>/dev/null | md5sum' \
+          2>/dev/null || echo absent
+      }
+      before={{ (ssh_ca_trust_lxc_host_cert_pre_fp | default({}))[item] | default('') | quote }}
+      if [ -z "$before" ]; then before=$(fingerprint); fi
+      {% if nixos %}
+      "${gx[@]}" mkdir -p {{ ssh_ca_trust_principals_dir }}
+      {% else %}
+      "${gx[@]}" mkdir -p {{ ssh_ca_trust_principals_dir }} /etc/ssh/sshd_config.d
+      {% endif %}
+      printf '%s\n' {{ ([ssh_ca_trust_fetched.content | trim] + ssh_ca_trust_extra_ca_keys)
+                        | map('quote') | join(' ') }} \
+        | "${gx[@]}" tee {{ ssh_ca_trust_ca_file }} > /dev/null
+      {% for user, principals in ssh_ca_trust_lxc_principals.items() %}
+      printf '%s\n' {% for principal in principals %}{{ principal | quote }} {% endfor %}\
+        | "${gx[@]}" tee {{ ssh_ca_trust_principals_dir }}/{{ user }} > /dev/null
+      {% endfor %}
+      {% if item | string in ssh_ca_trust_host_admin_guest_vmids %}
+      printf '%s\n' {% for principal in ssh_ca_trust_host_admin_principals %}{{ principal | quote }} {% endfor %}\
+        | "${gx[@]}" tee {{ ssh_ca_trust_principals_dir }}/{{ ssh_ca_trust_host_admin_user }} > /dev/null
+      {% else %}
+      "${gx[@]}" rm -f {{ ssh_ca_trust_principals_dir }}/{{ ssh_ca_trust_host_admin_user }}
+      {% endif %}
+      {% if not nixos %}
+      if ! "${gx[@]}" sh -c 'command -v sshd' > /dev/null 2>&1; then
+        if "${gx[@]}" sh -c 'command -v apt-get' > /dev/null 2>&1; then
+          "${gx[@]}" sh -c \
+            'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y openssh-server' \
+            > /dev/null 2>&1 || true
+          "${gx[@]}" sh -c \
+            'systemctl enable --now ssh 2>/dev/null || systemctl enable --now sshd 2>/dev/null || true' \
+            > /dev/null 2>&1 || true
+        fi
+      fi
+      printf '%s\n' {{ lookup('template', 'lxc_sshd_hardening.conf.j2').splitlines()
+                        | map('quote') | join(' ') }} \
+        | "${gx[@]}" tee {{ ssh_ca_trust_dropin }}.new > /dev/null
+      "${gx[@]}" chmod 0644 {{ ssh_ca_trust_ca_file }} {{ ssh_ca_trust_dropin }}.new
+      {% else %}
+      "${gx[@]}" chmod 0644 {{ ssh_ca_trust_ca_file }}
+      {% endif %}
+      ready=0
+      if "${gx[@]}" sh -c 'command -v sshd' > /dev/null 2>&1; then
+        "${gx[@]}" mkdir -p /run/sshd
+        {% if not nixos %}
+        "${gx[@]}" sshd -t -f {{ ssh_ca_trust_dropin }}.new
+        "${gx[@]}" mv {{ ssh_ca_trust_dropin }}.new {{ ssh_ca_trust_dropin }}
+        {% endif %}
+        after=$(fingerprint)
+        "${gx[@]}" sshd -t
+        if [ "$before" != "$after" ]; then
+          {% if nixos %}
+          "${gx[@]}" sh -c 'systemctl try-restart sshd 2>/dev/null || true'
+          {% else %}
+          "${gx[@]}" sh -c 'systemctl try-restart ssh 2>/dev/null || systemctl try-restart sshd 2>/dev/null || true'
+          {% endif %}
+        fi
+        effective=$("${gx[@]}" sshd -T)
+        {% if not nixos %}
+        fail=0
+        echo "$effective" | grep -qx 'passwordauthentication no' || fail=1
+        echo "$effective" | grep -qx 'kbdinteractiveauthentication no' || fail=1
+        echo "$effective" | grep -qF 'trustedusercakeys {{ ssh_ca_trust_ca_file }}' || fail=1
+        expected_users=$(printf '%s\n' {{ ((ssh_ca_trust_lxc_principals.keys() | list)
+          + ssh_ca_trust_lxc_allow_users_extra + ([ssh_ca_trust_host_admin_user]
+          if item | string in ssh_ca_trust_host_admin_guest_vmids else [])) | unique
+          | map('quote') | join(' ') }} | sort -u)
+        effective_users=$(echo "$effective" | awk '$1 == "allowusers" { for (i = 2; i <= NF; i++) print $i }' | sort -u)
+        [ "$effective_users" = "$expected_users" ] || fail=1
+        {% if ssh_ca_trust_host_cert_enabled | bool %}
+        echo "$effective" | grep -qF 'hostcertificate {{ ssh_ca_trust_host_cert_path }}' || fail=1
+        {% endif %}
+        fc_line=$(echo "$effective" | grep -i '^forcecommand ' | head -n1 || true)
+        if [ -n "$fc_line" ] && [ "$fc_line" != "forcecommand none" ]; then
+          fail=1
+        fi
+        if [ "$fail" -eq 1 ]; then
+          echo "HARDEN_FAIL {{ item }}: effective sshd configuration overrides the hardening" >&2
+          echo "$effective" >&2
+          exit 1
+        fi
+        ready=1
+        {% else %}
+        if echo "$effective" | grep -qF 'trustedusercakeys {{ ssh_ca_trust_ca_file }}' &&
+          echo "$effective" | grep -qxF 'authorizedprincipalsfile {{ ssh_ca_trust_principals_dir }}/%u' &&
+          echo "$effective" | grep -qx 'passwordauthentication no' &&
+          echo "$effective" | grep -qx 'kbdinteractiveauthentication no'; then
+          ready=1
+        else
+          echo "NOT_READY {{ item }}: sshd -T does not show trustedusercakeys {{ ssh_ca_trust_ca_file }}" \
+            "with password and keyboard-interactive logins off — the Nix-side sshd declaration" \
+            "is not deployed yet; CA trust files are in place" >&2
+        fi
+        {% endif %}
+      else
+        {% if not nixos %}
+        "${gx[@]}" mv {{ ssh_ca_trust_dropin }}.new {{ ssh_ca_trust_dropin }}
+        {% endif %}
+        after=$(fingerprint)
+      fi
+      if [ "$before" != "$after" ]; then echo "RESULT=changed"; else echo "RESULT=unchanged"; fi
+      echo "READY=$ready"
+      LXC_EXEC
+  loop: "{{ ssh_ca_trust_lxc_running }}"
+  vars:
+    ssh_ca_trust_lxc_install_timeout_ctids: >-
+      {{ ssh_ca_trust_lxc_host_cert_install.results | default([])
+         | selectattr('rc', 'defined') | selectattr('rc', 'in', [124, 137])
+         | map(attribute='item.item.ctid') | list }}
+  when: >-
+    not (ssh_ca_trust_host_cert_enabled | bool)
+    or (item in ssh_ca_trust_lxc_host_cert_pre_fp and item not in ssh_ca_trust_lxc_install_timeout_ctids)
+  register: ssh_ca_trust_lxc_push
+  failed_when: >-
+    ssh_ca_trust_lxc_push.rc | default(0) not in [0, 124, 137]
+    and not (ssh_ca_trust_lxc_nixos[item | string] | default(false))
+  changed_when: "'RESULT=changed' in ssh_ca_trust_lxc_push.stdout"
+
+- name: Warn about containers whose CA trust push timed out
+  ansible.builtin.debug:
+    msg: "WARNING: LXC {{ item.item }} CA trust push timed out."
+  loop: "{{ ssh_ca_trust_lxc_push.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc | default(0) in [124, 137]
+
+- name: Record per-container hardened-sshd readiness
+  ansible.builtin.set_fact:
+    ssh_ca_trust_lxc_ready: >-
+      {{ ssh_ca_trust_lxc_ready | default({}) | combine({
+           item.item: (item.rc | default(1) == 0 and 'READY=1' in (item.stdout | default('')))
+         }) }}
+  loop: "{{ ssh_ca_trust_lxc_push.results }}"
+  loop_control:
+    label: "{{ item.item }}"

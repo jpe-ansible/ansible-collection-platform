@@ -1,0 +1,29 @@
+---
+argument_specs:
+  main:
+    short_description: Schedule ZFS scrub pause and resume windows.
+    options:
+      zfs_scrub_window_enabled:
+        type: bool
+        default: false
+        description: "Manage the window and throttle."
+      zfs_scrub_window_pools:
+        type: list
+        elements: str
+        default: []
+        description: "Pool names for both timers."
+      zfs_scrub_window_resume_oncalendar:
+        type: str
+        default: "*-*-* 04:00:00 UTC"
+        description: "Resume schedule."
+      zfs_scrub_window_pause_oncalendar:
+        type: str
+        default: "*-*-* 10:00:00 UTC"
+        description: "Pause schedule."
+      zfs_scrub_window_randomized_delay_sec:
+        type: int
+        default: 1800
+        description: "Fixed timer jitter in seconds."
+      zfs_scrub_window_module_params:
+        type: dict
+        description: "Module parameters and values for systemd-tmpfiles."

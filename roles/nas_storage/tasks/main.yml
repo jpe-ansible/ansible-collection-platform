@@ -1,0 +1,427 @@
+---
+- name: Require an explicit share list before reconciling Samba
+  ansible.builtin.assert:
+    that:
+      - nas_storage_shares is sequence
+      - nas_storage_shares is not string
+      - nas_storage_shares is not mapping
+    fail_msg: Supply shares or explicitly pass an empty list to remove managed configurations.
+  tags: [nas_storage, nas_storage_samba]
+
+- name: Remove share configurations from a node that declares no share
+  ansible.builtin.include_tasks: no_shares.yml
+  when: nas_storage_shares | length == 0
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: End the role on a node that declares no share
+  ansible.builtin.meta: end_role
+  when: nas_storage_shares | length == 0
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Validate Samba share definitions
+  ansible.builtin.assert:
+    that:
+      - (nas_storage_shares | map(attribute='name') | list | unique | length) == (nas_storage_shares | length)
+      - (nas_storage_shares | map(attribute='path') | list | unique | length) == (nas_storage_shares | length)
+      - item.name is defined and item.name | length > 0
+      - item.path is defined
+      - item.path is string and item.path.startswith('/')
+      - item.path.strip('/.') | length > 0
+      - item.name is match('^[A-Za-z0-9_][A-Za-z0-9_. -]*\\Z')
+      - "'..' not in item.path"
+    fail_msg: "Invalid Samba share definition: {{ item | to_nice_json }}"
+  loop: "{{ nas_storage_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Validate managed Samba users
+  ansible.builtin.assert:
+    that:
+      - item.secret_prefix is defined
+      - item.secret_prefix | length > 0
+      - item.secret_prefix is match('^[A-Za-z0-9_][A-Za-z0-9_.-]*\\Z')
+      - >-
+        (nas_storage_managed_users | map(attribute='secret_prefix') | list | unique | length)
+        == (nas_storage_managed_users | length)
+      - >-
+        [nas_storage_bao_addr, nas_storage_bao_token, nas_storage_bao_path]
+        | map('trim') | select | length in [0, 3]
+    fail_msg: >-
+      Invalid managed Samba user definition. Each entry needs a non-empty
+      `secret_prefix`, unique within the node; it selects the OpenBao fields
+      <secret_prefix>{{ nas_storage_username_field_suffix }} and
+      <secret_prefix>{{ nas_storage_password_field_suffix }}.
+  loop: "{{ nas_storage_managed_users }}"
+  loop_control:
+    label: "{{ item.secret_prefix | default('<no secret_prefix>') }}"
+  when: nas_storage_managed_users | length > 0
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Read the managed-user Samba passwords from OpenBao
+  ansible.builtin.uri:
+    url: "{{ nas_storage_bao_addr }}/v1/{{ nas_storage_bao_path }}"
+    headers:
+      X-Vault-Token: "{{ nas_storage_bao_token }}"
+    follow_redirects: none
+    use_proxy: false
+  register: nas_storage_bao_read
+  delegate_to: localhost
+  become: false
+  no_log: true
+  check_mode: false
+  when:
+    - nas_storage_managed_users | length > 0
+    - nas_storage_bao_path | trim | length > 0
+    - nas_storage_bao_addr | length > 0
+    - nas_storage_bao_token | length > 0
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Set the managed-user identity map
+  ansible.builtin.set_fact:
+    nas_storage_secrets: >-
+      {{ ((nas_storage_bao_read.json | default({}, true)).data | default({}, true)).data
+         | default(nas_storage_secrets | default({}, true), true) }}
+  no_log: true
+  when:
+    - nas_storage_managed_users | length > 0
+    - nas_storage_bao_read is defined
+    - not nas_storage_bao_read.skipped | default(false)
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Verify Samba identity secrets are available
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - >-
+        nas_storage_secrets[item.secret_prefix ~ nas_storage_username_field_suffix]
+        | default('', true) is match('^[a-zA-Z_][a-zA-Z0-9_.-]*[$]?\\Z')
+      - nas_storage_secrets[item.secret_prefix ~ nas_storage_username_field_suffix] != 'root'
+      - nas_storage_secrets[item.secret_prefix ~ nas_storage_password_field_suffix] | default('', true) | length > 0
+    fail_msg: >-
+      Managed Samba account "{{ item.secret_prefix }}" requires a non-root service
+      username and a password. Required fields are
+      {{ item.secret_prefix }}{{ nas_storage_username_field_suffix }} and
+      {{ item.secret_prefix }}{{ nas_storage_password_field_suffix }}.
+  loop: "{{ nas_storage_managed_users }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+  when: nas_storage_managed_users | length > 0
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Inspect the storage backing each declared share
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+    follow: false
+  loop: "{{ nas_storage_shares }}"
+  register: nas_storage_backing
+  tags: [nas_storage, nas_storage_samba]
+
+- name: Require existing share directories before assigning access
+  ansible.builtin.assert:
+    that:
+      - item.stat.isdir | default(false)
+      - not (item.stat.islnk | default(false))
+  loop: "{{ nas_storage_backing.results }}"
+  loop_control:
+    label: "{{ item.item.path }}"
+  tags: [nas_storage, nas_storage_samba]
+
+- name: Create NAS group
+  ansible.builtin.group:
+    name: "{{ nas_storage_group_name }}"
+    state: present
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Set share directory permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.force_group | default(nas_storage_group_name, true) }}"
+    mode: "{{ item.directory_mask | default('0775', true) }}"
+  loop: "{{ nas_storage_shares }}"
+  loop_control:
+    label: "{{ item.path }}"
+  tags:
+    - nas_storage
+
+- name: Install Samba packages
+  ansible.builtin.apt:
+    name: "{{ nas_storage_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Ensure Samba password fingerprint directory exists
+  ansible.builtin.file:
+    path: "{{ nas_storage_password_fingerprint_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Resolve managed Samba identities
+  ansible.builtin.set_fact:
+    nas_storage_resolved_users: >-
+      {{ (nas_storage_resolved_users | default([])) + [
+           item | combine({
+             'username': nas_storage_secrets[item.secret_prefix ~ nas_storage_username_field_suffix]
+           })
+         ] }}
+  loop: "{{ nas_storage_managed_users }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+  when: nas_storage_managed_users | length > 0
+  no_log: true
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Create managed NAS users
+  ansible.builtin.user:
+    name: "{{ item.username }}"
+    state: present
+    group: "{{ nas_storage_group_name }}"
+    groups: "{{ item.unix_groups | default([nas_storage_group_name]) }}"
+    append: true
+    shell: "{{ item.shell | default('/usr/sbin/nologin') }}"
+    create_home: "{{ item.create_home | default(false, true) }}"
+    password_lock: true
+    system: true
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+  when: nas_storage_resolved_users | default([]) | length > 0
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Build desired Samba password hash map
+  ansible.builtin.set_fact:
+    nas_storage_password_hashes: >-
+      {{
+        (nas_storage_password_hashes | default({}))
+        | combine({item.secret_prefix:
+            (nas_storage_secrets[item.secret_prefix ~ nas_storage_password_field_suffix] | hash('sha256'))})
+      }}
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+  when: nas_storage_resolved_users | default([]) | length > 0
+  no_log: true
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Check existing Samba users
+  ansible.builtin.command:
+    cmd: "pdbedit -L -u {{ item.username }}"
+  register: nas_storage_samba_user_checks
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  no_log: true
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+  when: nas_storage_resolved_users | default([]) | length > 0
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Check stored password fingerprints
+  ansible.builtin.stat:
+    path: "{{ nas_storage_password_fingerprint_dir }}/{{ item.secret_prefix }}.sha256"
+  register: nas_storage_password_fingerprint_stats
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+  when: nas_storage_resolved_users | default([]) | length > 0
+  no_log: true
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Load stored password fingerprints
+  ansible.builtin.slurp:
+    src: "{{ nas_storage_password_fingerprint_dir }}/{{ item.secret_prefix }}.sha256"
+  register: nas_storage_password_fingerprint_contents
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+    index_var: nas_storage_user_index
+  when:
+    - nas_storage_resolved_users | default([]) | length > 0
+    - nas_storage_password_fingerprint_stats.results[nas_storage_user_index].stat.exists
+  no_log: true
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Add Samba users to passdb
+  ansible.builtin.command:
+    cmd: "smbpasswd -s -a {{ item.username }}"
+    stdin: |-
+      {{ nas_storage_secrets[item.secret_prefix ~ nas_storage_password_field_suffix] }}
+      {{ nas_storage_secrets[item.secret_prefix ~ nas_storage_password_field_suffix] }}
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+    index_var: nas_storage_user_index
+  when:
+    - nas_storage_resolved_users | default([]) | length > 0
+    - nas_storage_samba_user_checks.results[nas_storage_user_index].rc != 0
+  changed_when: true
+  no_log: true
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Rotate Samba passwords when fingerprints drift
+  ansible.builtin.command:
+    cmd: "smbpasswd -s {{ item.username }}"
+    stdin: |-
+      {{ nas_storage_secrets[item.secret_prefix ~ nas_storage_password_field_suffix] }}
+      {{ nas_storage_secrets[item.secret_prefix ~ nas_storage_password_field_suffix] }}
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+    index_var: nas_storage_user_index
+  when:
+    - nas_storage_resolved_users | default([]) | length > 0
+    - nas_storage_samba_user_checks.results[nas_storage_user_index].rc == 0
+    - >-
+      not nas_storage_password_fingerprint_stats.results[nas_storage_user_index].stat.exists
+      or (
+        (nas_storage_password_fingerprint_contents.results[nas_storage_user_index].content
+          | default('') | b64decode | trim)
+        != nas_storage_password_hashes[item.secret_prefix]
+      )
+  changed_when: true
+  no_log: true
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Persist Samba password fingerprints
+  ansible.builtin.copy:
+    dest: "{{ nas_storage_password_fingerprint_dir }}/{{ item.secret_prefix }}.sha256"
+    content: "{{ nas_storage_password_hashes[item.secret_prefix] }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ nas_storage_resolved_users | default([]) }}"
+  loop_control:
+    label: "{{ item.secret_prefix }}"
+    index_var: nas_storage_user_index
+  when:
+    - nas_storage_resolved_users | default([]) | length > 0
+    - >-
+      nas_storage_samba_user_checks.results[nas_storage_user_index].rc != 0
+      or not nas_storage_password_fingerprint_stats.results[nas_storage_user_index].stat.exists
+      or (
+        (nas_storage_password_fingerprint_contents.results[nas_storage_user_index].content
+          | default('') | b64decode | trim)
+        != nas_storage_password_hashes[item.secret_prefix]
+      )
+  no_log: true
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Create Samba include directory
+  ansible.builtin.file:
+    path: /etc/samba/smb.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Template Samba share configurations
+  ansible.builtin.template:
+    src: share.conf.j2
+    dest: "/etc/samba/smb.conf.d/{{ item.name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "{{ nas_storage_smb_validate_cmd }}"
+  loop: "{{ nas_storage_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Restart smbd
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Find Samba share configurations
+  ansible.builtin.find:
+    paths: /etc/samba/smb.conf.d
+    patterns: "*.conf"
+  register: nas_storage_share_files
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Remove share configurations for undeclared shares
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ nas_storage_share_files.files
+       | rejectattr('path', 'in', nas_storage_shares | map(attribute='name')
+                    | map('regex_replace', '^(.*)$', '/etc/samba/smb.conf.d/\1.conf') | list) }}
+  loop_control:
+    label: "{{ item.path }}"
+  notify: Restart smbd
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Template smb.conf
+  ansible.builtin.template:
+    src: smb.conf.j2
+    dest: /etc/samba/smb.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "{{ nas_storage_smb_validate_cmd }}"
+  notify: Restart smbd
+  tags:
+    - nas_storage
+    - nas_storage_samba
+
+- name: Enable and start smbd
+  ansible.builtin.systemd_service:
+    name: smbd
+    enabled: true
+    state: started
+  when: ansible_facts.virtualization_type != 'docker'
+  tags:
+    - nas_storage
+    - nas_storage_samba

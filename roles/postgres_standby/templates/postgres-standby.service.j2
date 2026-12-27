@@ -1,0 +1,9 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=Postgres dump archive pull + Tier-2 upload
+Documentation=https://github.com/jpe-ansible/ansible-collection-platform/tree/main/roles/postgres_standby
+
+[Service]
+Type=oneshot
+EnvironmentFile=-{{ postgres_standby_s3_env_file }}
+ExecStart=/usr/local/bin/postgres-standby-sync.sh

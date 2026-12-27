@@ -1,0 +1,106 @@
+---
+
+- name: List this node's running LXC containers
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: "set -o pipefail; pct list | awk 'NR>1 && $2==\"running\" {print $1}'"
+  register: ssh_ca_trust_lxc_running_raw
+  changed_when: false
+  check_mode: false
+
+- name: List this node's non-running LXC containers
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: "set -o pipefail; pct list | awk 'NR>1 && $2!=\"running\" {print $1}'"
+  register: ssh_ca_trust_lxc_stopped_raw
+  changed_when: false
+  check_mode: false
+
+- name: Build running / stopped container lists
+  ansible.builtin.set_fact:
+    ssh_ca_trust_lxc_running: "{{ ssh_ca_trust_lxc_running_raw.stdout_lines }}"
+    ssh_ca_trust_lxc_stopped: "{{ ssh_ca_trust_lxc_stopped_raw.stdout_lines }}"
+
+- name: Read each running container's ostype from its pct config
+  ansible.builtin.command:
+    argv:
+      - awk
+      - "-F: "
+      - '/^\[/{exit} $1=="ostype"{print tolower($2); exit}'
+      - "/etc/pve/lxc/{{ item }}.conf"
+  register: ssh_ca_trust_lxc_ostype_raw
+  changed_when: false
+  check_mode: false
+  loop: "{{ ssh_ca_trust_lxc_running }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Build the per-container NixOS map
+  ansible.builtin.set_fact:
+    ssh_ca_trust_lxc_nixos: >-
+      {{ ssh_ca_trust_lxc_nixos | default({}) | combine({item.item: (item.stdout | trim == 'nixos')}) }}
+  loop: "{{ ssh_ca_trust_lxc_ostype_raw.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Select tagged administrative guests from the published inventory
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_admin_guest_vmids: >-
+      {%- set ns = namespace(vmids=[]) -%}
+      {%- for guest in (containers_from_tofu | default({}, true) | dict2items) -%}
+        {%- if guest.value.node | default('') == (proxmox_node_name | default(inventory_hostname))
+              and guest.value.ansible_pct_vmid is defined
+              and ((guest.value.tags | default([]))
+                   | intersect(ssh_ca_trust_host_admin_guest_tags | default([]))
+                   | length > 0) -%}
+          {%- set ns.vmids = ns.vmids + [guest.value.ansible_pct_vmid | string] -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ns.vmids | to_json | from_json }}
+
+- name: Add running tagged administrative guests to account convergence
+  ansible.builtin.add_host:
+    name: "{{ item.key }}"
+    groups: host_admin_gpu_guests
+    ansible_host: "{{ ansible_host }}"
+    ansible_connection: community.proxmox.proxmox_pct_remote
+    ansible_user: root
+    ansible_ssh_private_key_file: "{{ ssh_ca_trust_node_ssh_private_key_file | default(omit, true) }}"
+    proxmox_vmid: "{{ item.value.ansible_pct_vmid }}"
+    access_verification_host: "{{ item.value.fqdn }}"
+    host_admin_user: "{{ ssh_ca_trust_host_admin_user }}"
+    local_identities_operator_enabled: false
+    local_identities_admin_enabled: false
+    local_identities_host_admin_enabled: true
+  loop: "{{ containers_from_tofu | default({}, true) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - item.value.ansible_pct_vmid is defined
+    - item.value.fqdn is defined
+    - item.value.node | default('') == (proxmox_node_name | default(inventory_hostname))
+    - item.value.ansible_pct_vmid | string in ssh_ca_trust_lxc_running
+    - >-
+      (item.value.tags | default([])
+       | intersect(ssh_ca_trust_host_admin_guest_tags | default([]))
+       | length) > 0
+  changed_when: false
+
+- name: Report stopped containers as CA-trust blockers
+  ansible.builtin.debug:
+    msg: >-
+      LXC(s) {{ ssh_ca_trust_lxc_stopped | join(', ') }} are not running and
+      did NOT receive CA trust — static-key retirement stays blocked for them.
+  when: ssh_ca_trust_lxc_stopped | length > 0
+
+- name: Require a positive LXC exec timeout
+  ansible.builtin.assert:
+    that: ssh_ca_trust_lxc_exec_timeout | int > 0
+    quiet: true
+
+- name: Issue and install SSH host certificates for running containers
+  ansible.builtin.include_tasks: lxc_host_cert.yml
+  when: ssh_ca_trust_host_cert_enabled | bool
+
+- name: Push CA trust into running containers and record readiness
+  ansible.builtin.include_tasks: lxc_push.yml

@@ -1,0 +1,199 @@
+---
+
+- name: Assert an interface is configured when WoL is enabled
+  ansible.builtin.assert:
+    that:
+      - wol_enable_interface | trim | length > 0
+      - wol_enable_mac | trim | length == 0 or wol_enable_mac is match('^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$')
+    fail_msg: >-
+      WoL is enabled but the stable interface name is empty or the MAC address
+      is invalid. Set the physical interface alias and, when matching by MAC,
+      its six-octet hardware address in host_vars.
+  when:
+    - wol_enable_enabled | bool
+  tags:
+    - wol_enable
+
+- name: Read current link names when WoL is bound to a MAC
+  ansible.builtin.command:
+    cmd: ip -o link
+  register: wol_enable_link_listing
+  changed_when: false
+  check_mode: false
+  when:
+    - wol_enable_enabled | bool
+    - wol_enable_mac | trim | length > 0
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Resolve the current interface name from its MAC
+  ansible.builtin.set_fact:
+    wol_enable_interface_resolved: >-
+      {{ (wol_enable_link_listing.stdout | default('', true)
+          | regex_findall('(?m)^[0-9]+: +([^:@]+)(?:@[^:]+)?:.*link/ether +'
+                          ~ (wol_enable_mac | lower) ~ '(?: |$)')
+          | first | default('', true))
+         if wol_enable_mac | trim | length > 0 else wol_enable_interface }}
+  when:
+    - wol_enable_enabled | bool
+  tags:
+    - wol_enable
+
+- name: Require the configured WoL MAC to identify a live interface
+  ansible.builtin.assert:
+    that:
+      - wol_enable_interface_resolved | trim | length > 0
+      - wol_enable_interface_resolved in ansible_facts.interfaces
+    fail_msg: >-
+      The configured WoL MAC did not identify a live interface. Check the
+      inventory MAC and the host's current Ethernet interfaces.
+  when:
+    - wol_enable_enabled | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Ensure ethtool is installed
+  ansible.builtin.apt:
+    name: ethtool
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - wol_enable_enabled | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Read the interface's current Wake-on-LAN support and state
+  ansible.builtin.command:
+    cmd: "ethtool {{ wol_enable_interface_resolved }}"
+  register: wol_enable_ethtool
+  changed_when: false
+  check_mode: false
+  when:
+    - wol_enable_enabled | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Extract the NIC's supported Wake-on-LAN modes
+  ansible.builtin.set_fact:
+    wol_enable_supported_modes: >-
+      {{ wol_enable_ethtool.stdout
+         | regex_findall('Supports Wake-on:\s*(\S+)')
+         | first | default('') }}
+  when:
+    - wol_enable_enabled | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Fail loud when the NIC does not support magic-packet Wake-on-LAN
+  ansible.builtin.assert:
+    that:
+      - "'g' in wol_enable_supported_modes"
+    fail_msg: >-
+      {{ wol_enable_interface_resolved }} does not advertise magic-packet (g)
+      Wake-on-LAN support (supports: '{{ wol_enable_supported_modes }}').
+  when:
+    - wol_enable_enabled | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Set Wake-on-LAN to magic packet now
+  ansible.builtin.command:
+    cmd: "ethtool -s {{ wol_enable_interface_resolved }} wol g"
+  changed_when: "'Wake-on: g' not in wol_enable_ethtool.stdout"
+  when:
+    - wol_enable_enabled | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Persist Wake-on-LAN across reboots via a udev rule
+  ansible.builtin.template:
+    src: 99-wol-enable.rules.j2
+    dest: /etc/udev/rules.d/99-wol-enable.rules
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - wol_enable_enabled | bool
+  tags:
+    - wol_enable
+
+- name: Read the interface's permanent hardware address
+  ansible.builtin.command:
+    cmd: "ethtool -P {{ wol_enable_interface_resolved }}"
+  register: wol_enable_permaddr
+  changed_when: false
+  check_mode: false
+  when:
+    - wol_enable_enabled | bool
+    - wol_enable_node_config | bool
+    - wol_enable_mac | trim | length == 0
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Resolve the Wake-on-LAN MAC address
+  ansible.builtin.set_fact:
+    wol_enable_mac_resolved: >-
+      {{ wol_enable_mac | trim
+         | default(wol_enable_permaddr_found, true)
+         | default(ansible_facts[wol_enable_interface_resolved].macaddress | default('', true), true) }}
+  vars:
+    wol_enable_permaddr_found: >-
+      {{ [wol_enable_permaddr.stdout | default('', true)
+          | regex_search('(?i)[0-9a-f]{2}(?::[0-9a-f]{2}){5}') | default('', true)]
+         | reject('match', '^[0:]+$') | first | default('', true) }}
+  when:
+    - wol_enable_enabled | bool
+    - wol_enable_node_config | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Assert a Wake-on-LAN MAC address was resolved
+  ansible.builtin.assert:
+    that:
+      - wol_enable_mac_resolved | trim | length > 0
+    fail_msg: >-
+      Could not determine a MAC address for {{ wol_enable_interface_resolved }} --
+      `ethtool -P` reported none and the interface has no runtime address.
+      Set wol_enable_mac in this host's host_vars, or wol_enable_node_config
+      to false to skip publishing the node's wakeonlan key.
+  when:
+    - wol_enable_enabled | bool
+    - wol_enable_node_config | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Read this node's currently configured wakeonlan address
+  ansible.builtin.command:
+    cmd: "pvenode config get"
+  register: wol_enable_node_cfg
+  changed_when: false
+  check_mode: false
+  when:
+    - wol_enable_enabled | bool
+    - wol_enable_node_config | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+  tags:
+    - wol_enable
+
+- name: Publish the wakeonlan address into this node's Proxmox config
+  ansible.builtin.command:
+    cmd: "pvenode config set --wakeonlan {{ wol_enable_mac_resolved }}"
+  changed_when: true
+  when:
+    - wol_enable_enabled | bool
+    - wol_enable_node_config | bool
+    - ansible_facts['virtualization_type'] | default('') != 'docker'
+    - wol_enable_mac_resolved | lower not in (wol_enable_node_cfg.stdout | default('') | lower)
+  tags:
+    - wol_enable

@@ -1,0 +1,173 @@
+---
+- name: Verify
+  hosts: all
+  become: false
+  gather_facts: true
+
+  tasks:
+    - name: Verify share directories exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /srv/documents
+        - /srv/shared
+        - /srv/timemachine
+      register: nas_dirs
+
+    - name: Assert share directories exist with the NAS group
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.gr_name == "nas"
+        fail_msg: "Missing or mis-grouped share directory {{ item.item }}"
+      loop: "{{ nas_dirs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Assert the role did NOT create a dataset mountpoint of its own
+      ansible.builtin.stat:
+        path: /mnt/nas
+      register: nas_legacy_root
+
+    - name: The old global NAS root must be gone
+      ansible.builtin.assert:
+        that:
+          - not nas_legacy_root.stat.exists
+        fail_msg: >-
+          /mnt/nas still exists, so the role is still building the old global
+          per-node NAS. Shares must live on their declared dataset instead.
+
+    - name: Verify Samba config files exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/samba/smb.conf
+        - /etc/samba/smb.conf.d/documents.conf
+        - /etc/samba/smb.conf.d/shared.conf
+        - /etc/samba/smb.conf.d/timemachine.conf
+      register: samba_config_files
+
+    - name: Assert Samba config files exist
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+        fail_msg: "Missing Samba config file {{ item.item }}"
+      loop: "{{ samba_config_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Validate effective Samba configuration
+      ansible.builtin.command:
+        cmd: testparm -s
+      changed_when: false
+      register: testparm_output
+
+    - name: Assert the protocol floor is SMB3
+      ansible.builtin.assert:
+        that:
+          - "'SMB3' in testparm_output.stdout"
+        fail_msg: >-
+          Effective smb.conf does not report a minimum protocol of SMB3 --
+          the global 'server min protocol' setting did not render or apply.
+
+    - name: Assert every declared share is in the effective configuration
+      ansible.builtin.assert:
+        that:
+          - "'[documents]' in testparm_output.stdout"
+          - "'[shared]' in testparm_output.stdout"
+          - "'[timemachine]' in testparm_output.stdout"
+        fail_msg: >-
+          testparm does not list every share file under smb.conf.d; smb.conf
+          is not including them.
+
+    - name: Verify the undeclared share file was removed
+      ansible.builtin.stat:
+        path: /etc/samba/smb.conf.d/fixture-stale.conf
+      register: nas_stale_share
+
+    - name: Assert no undeclared share file remains
+      ansible.builtin.assert:
+        that:
+          - not nas_stale_share.stat.exists
+          - "'[fixture-stale]' not in testparm_output.stdout"
+        fail_msg: A share file for an undeclared share survived the converge.
+
+    - name: Verify the managed Samba account exists under its RESOLVED name
+      ansible.builtin.command:
+        cmd: "pdbedit -L -u molecule-resolved-user"
+      changed_when: false
+
+    - name: Verify the resolved account exists as a unix user
+      ansible.builtin.command:
+        cmd: "getent passwd molecule-resolved-user"
+      changed_when: false
+
+    - name: Verify Samba password fingerprint is keyed by prefix
+      ansible.builtin.stat:
+        path: /etc/samba/password-fingerprints/smb_user.sha256
+      register: samba_fingerprint
+      failed_when: not samba_fingerprint.stat.exists
+
+    - name: Assert no fingerprint is keyed by the login name
+      ansible.builtin.stat:
+        path: /etc/samba/password-fingerprints/molecule-resolved-user.sha256
+      register: samba_fingerprint_by_name
+      failed_when: samba_fingerprint_by_name.stat.exists
+
+    - name: Read the all-nulls share config
+      ansible.builtin.slurp:
+        src: /etc/samba/smb.conf.d/shared.conf
+      register: nas_shared_share
+
+    - name: Assert null attributes fell back instead of rendering "None"
+      ansible.builtin.assert:
+        that:
+          - "'[shared]' in (nas_shared_share.content | b64decode)"
+          - "'None' not in (nas_shared_share.content | b64decode)"
+          - "'comment' not in (nas_shared_share.content | b64decode)"
+          - "'valid users = @nas' in (nas_shared_share.content | b64decode)"
+          - "'create mask = 0664' in (nas_shared_share.content | b64decode)"
+          - "'force group = nas' in (nas_shared_share.content | b64decode)"
+          - "'fruit:time machine' not in (nas_shared_share.content | b64decode)"
+        fail_msg: >-
+          A null share attribute leaked into smb.conf.d/shared.conf:
+          {{ nas_shared_share.content | b64decode }}
+
+    - name: Read the explicitly-configured share config
+      ansible.builtin.slurp:
+        src: /etc/samba/smb.conf.d/documents.conf
+      register: nas_documents_share
+
+    - name: Assert declared attributes are honoured
+      ansible.builtin.assert:
+        that:
+          - "'[documents]' in (nas_documents_share.content | b64decode)"
+          - "'path = \"/srv/documents\"' in (nas_documents_share.content | b64decode)"
+          - "'comment = General file share' in (nas_documents_share.content | b64decode)"
+
+    - name: Read global smb.conf
+      ansible.builtin.slurp:
+        src: /etc/samba/smb.conf
+      register: nas_smb_conf
+
+    - name: Assert macOS (vfs_fruit) tuning is present globally
+      ansible.builtin.assert:
+        that:
+          - "'vfs objects = catia fruit streams_xattr' in (nas_smb_conf.content | b64decode)"
+          - "'fruit:metadata = stream' in (nas_smb_conf.content | b64decode)"
+        fail_msg: "Global vfs_fruit macOS tuning missing from smb.conf"
+
+    - name: Read Time Machine share config
+      ansible.builtin.slurp:
+        src: /etc/samba/smb.conf.d/timemachine.conf
+      register: nas_tm_share
+
+    - name: Assert the Time Machine share is enabled AND capped
+      ansible.builtin.assert:
+        that:
+          - "'[timemachine]' in (nas_tm_share.content | b64decode)"
+          - "'fruit:time machine = yes' in (nas_tm_share.content | b64decode)"
+          - "'fruit:time machine max size = 600G' in (nas_tm_share.content | b64decode)"
+        fail_msg: >-
+          The Time Machine share must render both the flag and its size cap.
+          An uncapped Time Machine target grows until the pool is full.

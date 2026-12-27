@@ -1,0 +1,65 @@
+---
+
+- name: Refuse a retired replica dataset path that is not a literal replica leaf
+  ansible.builtin.assert:
+    that:
+      - syncoid_replica_pool is match('^[A-Za-z][A-Za-z0-9_.:-]*\\Z')
+      - item is string
+      - >-
+        item is match('^' ~ (syncoid_replica_pool | regex_escape) ~ '/replica/[A-Za-z0-9_./:-]+\\Z')
+      - "'*' not in item"
+      - "'@' not in item"
+      - "'..' not in item"
+      - "'//' not in item and not item.endswith('/')"
+      - item is not search('\\s')
+    fail_msg: >-
+      syncoid_retired_replica_datasets entries must be literal dataset paths
+      under <pool>/replica/ with no wildcard, no snapshot marker, no '..' and no
+      whitespace; refused: {{ item | quote }}
+    quiet: true
+  loop: "{{ syncoid_retired_replica_datasets }}"
+  when: syncoid_enabled
+  tags:
+    - syncoid
+
+- name: Destroy each present retired replica dataset
+  ansible.builtin.shell:
+    cmd: |
+      zfs_list_err=$(zfs list -H -o name {{ item | quote }} 2>&1 >/dev/null) \
+        && zfs_list_rc=0 || zfs_list_rc=$?
+      case "$zfs_list_rc" in
+        0)
+          zfs_children=$(zfs list -H -o name -r -d 1 -t filesystem,volume {{ item | quote }}) \
+            || { echo "CHILD LIST FAILED: $zfs_children" >&2; exit 1; }
+          zfs_children_count=0
+          for zfs_child in $zfs_children; do
+            zfs_children_count=$((zfs_children_count + 1))
+          done
+          if [ "$zfs_children_count" -gt 1 ]; then
+            echo "REFUSED: {{ item | quote }} has child datasets; declare its leaves instead" >&2
+            exit 1
+          fi
+          zfs destroy -r {{ item | quote }} && echo DESTROYED
+          ;;
+        *)
+          case "$zfs_list_err" in
+            *"dataset does not exist"*)
+              echo ABSENT
+              ;;
+            *)
+              echo "ZFS LIST FAILED: $zfs_list_err" >&2
+              exit 1
+              ;;
+          esac
+          ;;
+      esac
+  loop: "{{ syncoid_retired_replica_datasets }}"
+  loop_control:
+    label: "{{ item }}"
+  register: syncoid_retired_destroy
+  changed_when: "'DESTROYED' in syncoid_retired_destroy.stdout"
+  when:
+    - syncoid_enabled
+    - ansible_virtualization_type | default(ansible_facts.virtualization_type) != 'docker'
+  tags:
+    - syncoid

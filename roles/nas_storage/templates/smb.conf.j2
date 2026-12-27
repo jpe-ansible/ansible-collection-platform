@@ -1,0 +1,26 @@
+[global]
+   workgroup = {{ nas_storage_smb_workgroup }}
+   server string = Proxmox NAS
+   netbios name = {{ ansible_facts.hostname | upper }}
+   bind interfaces only = yes
+   interfaces = 127.0.0.1/8{% if ansible_facts.default_ipv4 is defined and ansible_facts.default_ipv4.address is defined %} {{ ansible_facts.default_ipv4.address }}/{{ ansible_facts.default_ipv4.prefix | default('24') }}{% endif +%}
+   security = user
+   server min protocol = {{ nas_storage_smb_min_protocol }}
+   map to guest = Never
+   log file = /var/log/samba/log.%m
+   max log size = 1000
+   logging = file
+   panic action = /usr/share/samba/panic-action %d
+{% if nas_storage_macos_optimized | default(true) | bool %}
+   vfs objects = catia fruit streams_xattr
+   fruit:metadata = stream
+   fruit:model = TimeCapsule
+   fruit:posix_rename = yes
+   fruit:veto_appledouble = no
+   fruit:nfs_aces = no
+   fruit:wipe_intentionally_left_blank_rfork = yes
+   fruit:delete_empty_adfiles = yes
+{% endif %}
+{% for share in nas_storage_shares %}
+   include = /etc/samba/smb.conf.d/{{ share.name }}.conf
+{% endfor %}

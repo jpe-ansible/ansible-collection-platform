@@ -1,0 +1,132 @@
+---
+argument_specs:
+  main:
+    short_description: Schedule Syncoid replication and verify read-only restores.
+    options:
+      syncoid_enabled:
+        type: bool
+        default: true
+        description: "Manage replication."
+      syncoid_package:
+        type: str
+        default: sanoid
+        description: "Package providing Syncoid."
+      syncoid_user:
+        type: str
+        default: root
+        description: "Replication cron account."
+      syncoid_log_dir:
+        type: path
+        default: /var/log/syncoid
+        description: "Daily log and lock directory."
+      syncoid_cron_hour:
+        type: raw
+        default: 2
+        description: "Default group hour."
+      syncoid_cron_minute:
+        type: raw
+        default: 17
+        description: "Default group minute."
+      syncoid_extra_schedules:
+        type: dict
+        default: {}
+        description: "Additional groups with hour and minute."
+      syncoid_healthcheck_url:
+        type: str
+        no_log: true
+        default: ""
+        description: "Optional fallback ping URL."
+      syncoid_healthcheck_urls:
+        type: dict
+        no_log: true
+        default: {}
+        description: "Per-group ping URLs."
+      syncoid_run_now:
+        type: bool
+        default: false
+        description: "Start each configured group now."
+      syncoid_trigger:
+        type: str
+        default: cron
+        description: "Use cron or boot."
+      syncoid_boot_timeout:
+        type: str
+        default: "2h"
+        description: "Boot service runtime cap."
+      syncoid_boot_poweroff_on_complete:
+        type: bool
+        default: false
+        description: "Trigger the completion unit after success or failure."
+      syncoid_boot_oncomplete_unit:
+        type: str
+        default: node-auto-poweroff.service
+        description: "Completion service."
+      syncoid_default_options:
+        type: str
+        default: "--recursive --no-sync-snap --quiet"
+        description: "Options for jobs without overrides."
+      syncoid_jobs:
+        type: list
+        elements: dict
+        default: []
+        description: >-
+          Each job supplies name, source and target.
+          Optional fields are options, schedule and sanoid_replica_class.
+      syncoid_restore_check_enabled:
+        type: bool
+        default: false
+        description: "Schedule the read-only restore exercise."
+      syncoid_restore_check_dataset:
+        type: str
+        default: ""
+        description: "Source dataset for the disposable clone."
+      syncoid_restore_check_bucket:
+        type: str
+        default: ""
+        description: "Required bucket directory name."
+      syncoid_restore_check_search_depth:
+        type: int
+        default: 5
+        description: "Maximum directory search depth."
+      syncoid_restore_check_on_calendar:
+        type: str
+        default: "Sat *-*-* 05:52:00"
+        description: "Restore timer schedule."
+      syncoid_restore_check_randomized_delay_sec:
+        type: str
+        default: "1h"
+        description: "Fixed restore timer jitter."
+      syncoid_restore_check_timeout:
+        type: str
+        default: "30min"
+        description: "Restore service runtime cap."
+      syncoid_restore_check_tmp_dir:
+        type: path
+        default: /run
+        description: "Base for temporary clone mounts."
+      syncoid_restore_check_logger:
+        type: str
+        default: logger
+        description: "Syslog command."
+      syncoid_restore_check_wants:
+        type: bool
+        description: "Effective restore scheduling condition."
+      syncoid_replica_pool:
+        type: str
+        default: ""
+        description: "Required pool for retirement and receive cleanup."
+      syncoid_retired_replica_datasets:
+        type: list
+        elements: str
+        default: []
+        description: "Exact replica leaves to destroy with snapshots."
+      syncoid_retired_replica_snapshots:
+        type: list
+        elements: str
+        default: []
+        description: "Exact non-autosnap snapshots to destroy."
+      syncoid_aborted_replica_receives:
+        type: list
+        elements: str
+        default: []
+        description: "Exact datasets whose saved receives should be aborted."

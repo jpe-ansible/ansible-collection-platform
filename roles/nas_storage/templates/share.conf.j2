@@ -1,0 +1,17 @@
+[{{ item.name }}]
+{% if item.comment | default(false) %}
+   comment = {{ item.comment }}
+{% endif %}
+   path = "{{ item.path }}"
+   valid users = {{ item.valid_users | default('@' ~ nas_storage_group_name, true) }}
+   read only = {{ (item.read_only | default(false, true)) | ternary('yes', 'no') }}
+   browsable = {{ 'no' if item.browsable is false else 'yes' }}
+   create mask = {{ item.create_mask | default('0664', true) }}
+   directory mask = {{ item.directory_mask | default('0775', true) }}
+   force group = {{ item.force_group | default(nas_storage_group_name, true) }}
+{% if item.time_machine | default(false, true) | bool %}
+   fruit:time machine = yes
+{% if item.time_machine_max_size | default(false) %}
+   fruit:time machine max size = {{ item.time_machine_max_size }}
+{% endif %}
+{% endif %}
