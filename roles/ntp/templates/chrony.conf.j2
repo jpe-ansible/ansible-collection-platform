@@ -1,8 +1,11 @@
 # {{ ansible_managed }}
+{% if ntp_prefer_gateway | bool and ansible_facts.default_ipv4.gateway | default('') %}
+server {{ ansible_facts.default_ipv4.gateway }} iburst prefer
+{% endif %}
 {% for server in ntp_servers %}
 server {{ server }}
 {% endfor %}
-{% if ntp_servers | length == 0 %}
+{% if ntp_servers | length == 0 or ntp_fallback_pools | bool %}
 {% for pool in ntp_pools %}
 pool {{ pool }}
 {% endfor %}

@@ -1,0 +1,137 @@
+---
+crash_diagnostics_packages:
+  - kdump-tools # Kernel crash dump capture
+  - crash # Kernel crash analysis
+
+  - strace # System call tracer
+
+  - tcpdump # Network packet analyzer
+  - nmap # Network scanner
+  - traceroute # Network path tracing
+  - socat # Multipurpose relay
+
+  - lsof # List open files
+  - psmisc # fuser, killall, pstree
+
+  - smartmontools # Disk SMART monitoring (provides smartd)
+  - ipmitool # IPMI/BMC query + ipmievd (SEL to syslog) on hosts with a BMC
+  - nvme-cli # NVMe health/SMART CLI (nvme smart-log)
+
+  - rasdaemon # RAS daemon for hardware error logging (replaces mcelog)
+  - edac-utils # EDAC (Error Detection and Correction) utilities
+
+  - i2c-tools # decode-dimms for DIMM SPD data
+  - memtest86+ # Boot-time memory testing
+
+crash_diagnostics_smartd_conf: /etc/smartd.conf
+
+crash_diagnostics_smartd_directives: >-
+  DEVICESCAN -a -o on -S on -s (S/../.././02|L/../../6/03)
+  -W 4,45,55 -R 5! -R 197! -R 198!
+
+crash_diagnostics_smartd_udev_rule: /etc/udev/rules.d/60-smartd-rescan.rules
+
+crash_diagnostics_hung_task_timeout_secs: 120
+crash_diagnostics_panic_on_oom: 0
+crash_diagnostics_sysctl_settings:
+  - name: kernel.panic
+    value: "10"
+    comment: "Reboot 10 seconds after panic"
+
+  - name: kernel.panic_on_oops
+    value: "1"
+    comment: "Panic on kernel oops"
+
+  - name: kernel.softlockup_panic
+    value: "1"
+    comment: "Panic on soft lockup (CPU stuck in kernel)"
+
+  - name: kernel.softlockup_all_cpu_backtrace
+    value: "1"
+    comment: "Dump all CPU backtraces on soft lockup"
+
+  - name: kernel.hardlockup_panic
+    value: "1"
+    comment: "Panic on hard lockup (CPU not responding to NMI)"
+
+  - name: kernel.hardlockup_all_cpu_backtrace
+    value: "1"
+    comment: "Dump all CPU backtraces on hard lockup"
+
+  - name: kernel.hung_task_panic
+    value: "1"
+    comment: "Panic on hung task (task stuck in D state)"
+
+  - name: kernel.hung_task_timeout_secs
+    value: "{{ crash_diagnostics_hung_task_timeout_secs }}"
+    comment: "Seconds a task may stay in D state before it counts as hung (kernel default 120)"
+
+  - name: kernel.nmi_watchdog
+    value: "1"
+    comment: "Enable NMI watchdog"
+
+  - name: kernel.panic_on_io_nmi
+    value: "1"
+    comment: "Panic on I/O channel NMI"
+
+  - name: kernel.panic_on_unrecovered_nmi
+    value: "1"
+    comment: "Panic on unrecovered NMI"
+
+  - name: kernel.unknown_nmi_panic
+    value: "1"
+    comment: "Panic on unknown NMI"
+
+  - name: vm.panic_on_oom
+    value: "{{ crash_diagnostics_panic_on_oom }}"
+    comment: "Panic on OOM instead of killing processes (default: disabled to allow selective process termination)"
+
+  - name: kernel.watchdog_thresh
+    value: "10"
+    comment: "Watchdog threshold in seconds"
+
+  - name: kernel.printk
+    value: "7 7 7 7"
+    comment: >-
+      Log everything (console_loglevel, default_message_loglevel, minimum_console_loglevel, default_console_loglevel)
+
+  - name: kernel.printk_delay
+    value: "0"
+    comment: "No delay between printk messages"
+
+  - name: kernel.printk_ratelimit
+    value: "0"
+    comment: "Disable printk rate limiting"
+
+  - name: kernel.printk_ratelimit_burst
+    value: "10000"
+    comment: "High burst limit for printk"
+
+crash_diagnostics_grub_dropin: /etc/default/grub.d/99-crash-diagnostics.cfg
+
+crash_diagnostics_grub_params:
+  - nmi_watchdog=1
+  - softlockup_panic=1
+  - hung_task_panic=1
+  - mce=3 # Maximum MCE verbosity (0=off, 1=default, 2=CMCI, 3=all)
+  - edac_report=1 # Enable EDAC reporting at boot
+  - nvme_core.default_ps_max_latency_us=0
+
+crash_diagnostics_sysctl_file: /etc/sysctl.d/60-crash-diagnostics.conf
+
+crash_diagnostics_sysctl_cleanup:
+  - /etc/sysctl.d/99-debug.conf
+  - /etc/sysctl.d/99-crash-diagnostics.conf
+  - /etc/sysctl.d/60-crash-reboot.conf
+
+crash_diagnostics_memory_log_dir: /var/log/memory-config
+
+crash_diagnostics_memory_log_retention: 30
+
+crash_diagnostics_memory_logger_script: /usr/local/bin/memory-config-logger.sh
+
+crash_diagnostics_mce_log_file: /var/log/mce-monitor.log
+
+crash_diagnostics_mce_monitor_script: /usr/local/bin/mce-monitor.sh
+
+crash_diagnostics_pstore_conf_dropin: /etc/pstore.conf.d/10-journal.conf

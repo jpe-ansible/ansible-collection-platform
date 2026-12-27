@@ -1,0 +1,23 @@
+---
+kernel_tuning_hwmon_modules:
+  - drivetemp
+kernel_tuning_swappiness: 10
+kernel_tuning_vfs_cache_pressure: 50
+kernel_tuning_dirty_ratio: 10
+kernel_tuning_dirty_background_ratio: 5
+kernel_tuning_overcommit_memory: 0
+kernel_tuning_bridge_filter: false
+kernel_tuning_sysctl_file: /etc/sysctl.d/60-proxmox-tuning.conf
+kernel_tuning_boot_params_enabled: false
+kernel_tuning_clocksource: ""
+kernel_tuning_tsc_mode: ""
+kernel_tuning_disable_smt: false
+kernel_tuning_disable_deep_cstates: false
+kernel_tuning_nmi_watchdog: 1
+kernel_tuning_softlockup_panic: 1
+kernel_tuning_hung_task_panic: 1
+kernel_tuning_mce_level: 3
+kernel_tuning_edac_report: 1
+kernel_tuning_disable_zen_c6: false
+kernel_tuning_cpu_governor: ""
+kernel_tuning_cpu_governor_file: /etc/tmpfiles.d/cpu-governor.conf

@@ -1,0 +1,31 @@
+---
+- name: Render diagnostic configuration without accessing hardware
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../../../roles/crash_diagnostics/defaults/main.yml
+  vars:
+    templates: "{{ playbook_dir }}/../../../roles/crash_diagnostics/templates"
+  tasks:
+    - name: Check syntax of the rendered monitoring scripts
+      ansible.builtin.command:
+        argv: [bash, -n]
+        stdin: "{{ lookup('ansible.builtin.template', templates ~ '/' ~ item ~ '.sh.j2') }}"
+      loop: [memory-config-logger, mce-monitor]
+      changed_when: false
+
+    - name: Verify the hardware and boot configuration uses the selected settings
+      vars:
+        crash_diagnostics_esp_uuid: fixture
+        menu: "{{ lookup('ansible.builtin.template', templates ~ '/memtest-custom.cfg.j2') }}"
+        smartd: "{{ lookup('ansible.builtin.template', templates ~ '/smartd.conf.j2') }}"
+        grub: "{{ lookup('ansible.builtin.template', templates ~ '/grub.cfg.j2') }}"
+        pstore: "{{ lookup('ansible.builtin.template', templates ~ '/pstore-journal.conf.j2') }}"
+      ansible.builtin.assert:
+        that:
+          - menu.count('search --no-floppy --fs-uuid --set=root fixture') == 2
+          - menu.count('linux16 /memtest86+x64.bin') == 2
+          - crash_diagnostics_smartd_directives in smartd.splitlines()
+          - "'nvme_core.default_ps_max_latency_us=0' in grub"
+          - "'Storage=journal' in pstore.splitlines()"

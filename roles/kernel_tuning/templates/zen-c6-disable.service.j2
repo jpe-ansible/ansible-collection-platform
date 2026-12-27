@@ -1,0 +1,19 @@
+{{ ansible_managed | comment }}
+# Clear package and core C6 enable bits on supported processors.
+#   0xC0010292 bit 32           — package C6 enable
+#   0xC0010296 bits 22, 14, 6   — core C6 enables (CCR2/CCR1/CCR0)
+[Unit]
+Description=Disable core and package C6 idle states
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=sysinit.target
+ConditionVirtualization=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'v=$(rdmsr -c 0xC0010292) && wrmsr -a 0xC0010292 $((v & ~(1<<32)))'
+ExecStart=/bin/sh -c 'v=$(rdmsr -c 0xC0010296) && wrmsr -a 0xC0010296 $((v & ~((1<<22)|(1<<14)|(1<<6))))'
+
+[Install]
+WantedBy=sysinit.target

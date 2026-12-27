@@ -1,0 +1,7 @@
+---
+# Ulimits role handlers
+
+- name: Reload systemd for default limits
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: not (ulimits_skip_systemd_reload | default(false))

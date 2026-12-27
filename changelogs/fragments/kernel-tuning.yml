@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Add the ``kernel_tuning`` role for sysctls, boot arguments, hardware monitoring and CPU policy.

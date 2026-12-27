@@ -1,0 +1,95 @@
+---
+- name: Verify the operating system baseline
+  hosts: all
+  become: false
+  gather_facts: true
+  vars_files:
+    - ../../roles/crash_diagnostics/defaults/main.yml
+
+  tasks:
+    - name: Verify sysctl and resource limit files and directory
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/sysctl.d/60-proxmox-tuning.conf
+        - /etc/security/limits.d/90-ansible.conf
+        - /etc/systemd/system.conf.d
+        - /etc/systemd/system.conf.d/limits.conf
+      register: baseline_file
+      failed_when: not baseline_file.stat.exists
+
+    - name: Verify /etc/kernel/cmdline exists (if boot params enabled)
+      ansible.builtin.stat:
+        path: /etc/kernel/cmdline
+      register: kernel_cmdline_file
+      # This is only expected to exist on actual Proxmox systems, not in molecule Docker containers
+      changed_when: false
+
+    - name: Display kernel cmdline content if it exists
+      ansible.builtin.debug:
+        msg: "Kernel cmdline found (requires Proxmox): {{ kernel_cmdline_file.stat.exists }}"
+      changed_when: false
+
+    # --- crash_diagnostics role assertions ---
+
+    - name: Verify memory-config log directory
+      ansible.builtin.stat:
+        path: "{{ crash_diagnostics_memory_log_dir }}"
+      register: crash_diag_memory_log_dir
+
+    - name: Assert memory-config log directory is valid
+      ansible.builtin.assert:
+        that:
+          - crash_diag_memory_log_dir.stat.exists
+          - crash_diag_memory_log_dir.stat.isdir
+        fail_msg: "{{ crash_diagnostics_memory_log_dir }} is missing or not a directory"
+
+    - name: Verify memory-config-logger script
+      ansible.builtin.stat:
+        path: "{{ crash_diagnostics_memory_logger_script }}"
+      register: crash_diag_memory_logger
+
+    - name: Assert memory-config-logger script is valid
+      ansible.builtin.assert:
+        that:
+          - crash_diag_memory_logger.stat.exists
+          - crash_diag_memory_logger.stat.executable
+        fail_msg: "{{ crash_diagnostics_memory_logger_script }} is missing or not executable"
+
+    - name: Verify memory-config-logger has no ordering cycle
+      ansible.builtin.command:
+        argv:
+          - systemd-analyze
+          - verify
+          - /etc/systemd/system/memory-config-logger.service
+      register: crash_diag_memory_logger_unit
+      changed_when: false
+      failed_when: >-
+        crash_diag_memory_logger_unit.rc != 0
+        or 'ordering cycle' in crash_diag_memory_logger_unit.stderr
+
+    - name: Verify mce-monitor script
+      ansible.builtin.stat:
+        path: "{{ crash_diagnostics_mce_monitor_script }}"
+      register: crash_diag_mce_monitor
+
+    - name: Assert mce-monitor script is valid
+      ansible.builtin.assert:
+        that:
+          - crash_diag_mce_monitor.stat.exists
+          - crash_diag_mce_monitor.stat.executable
+        fail_msg: "{{ crash_diagnostics_mce_monitor_script }} is missing or not executable"
+
+    - name: Verify strace is installed (crash_diagnostics package)
+      ansible.builtin.command: which strace
+      changed_when: false
+
+    - name: Assert smartd tracks raw sector-health counters
+      ansible.builtin.assert:
+        that:
+          - "'-R 5!' in crash_diagnostics_smartd_directives"
+          - "'-R 197!' in crash_diagnostics_smartd_directives"
+          - "'-R 198!' in crash_diagnostics_smartd_directives"
+          - "'-C 197+' not in crash_diagnostics_smartd_directives"
+          - "'-U 198+' not in crash_diagnostics_smartd_directives"
+        fail_msg: Keep raw sector counters and repeated reports of pending and uncorrectable sectors.

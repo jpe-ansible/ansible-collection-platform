@@ -1,0 +1,84 @@
+---
+argument_specs:
+  main:
+    short_description: Configure crash diagnostics, hardware monitoring and boot-time memory tests.
+    options:
+      crash_diagnostics_packages:
+        type: list
+        elements: str
+        description: Packages for crash capture, tracing, disk checks and memory testing.
+      crash_diagnostics_smartd_conf:
+        type: path
+        default: /etc/smartd.conf
+        description: Disk monitoring configuration.
+      crash_diagnostics_smartd_directives:
+        type: str
+        description: Device discovery, schedules, temperature and raw sector counters.
+      crash_diagnostics_smartd_udev_rule:
+        type: path
+        default: /etc/udev/rules.d/60-smartd-rescan.rules
+        description: Disk hotplug rescan rule.
+      crash_diagnostics_sysctl_settings:
+        type: list
+        elements: dict
+        description: Kernel settings with name, value and optional comment.
+        options:
+          name:
+            type: str
+            required: true
+            description: Kernel parameter name.
+          value:
+            type: raw
+            required: true
+            description: Value to apply and persist.
+          comment:
+            type: str
+            description: Explanation of the setting.
+      crash_diagnostics_hung_task_timeout_secs:
+        type: int
+        default: 120
+        description: Seconds before a blocked task counts as hung.
+      crash_diagnostics_panic_on_oom:
+        type: int
+        default: 0
+        description: Kernel panic policy on memory exhaustion.
+      crash_diagnostics_grub_dropin:
+        type: path
+        default: /etc/default/grub.d/99-crash-diagnostics.cfg
+        description: GRUB configuration fragment.
+      crash_diagnostics_grub_params:
+        type: list
+        elements: str
+        description: Arguments appended at boot.
+      crash_diagnostics_sysctl_file:
+        type: path
+        default: /etc/sysctl.d/60-crash-diagnostics.conf
+        description: File read by systemd at boot.
+      crash_diagnostics_sysctl_cleanup:
+        type: list
+        elements: str
+        description: Obsolete sysctl files to remove.
+      crash_diagnostics_memory_log_dir:
+        type: path
+        default: /var/log/memory-config
+        description: Directory for memory reports.
+      crash_diagnostics_memory_log_retention:
+        type: int
+        default: 30
+        description: Boot reports to retain.
+      crash_diagnostics_memory_logger_script:
+        type: path
+        default: /usr/local/bin/memory-config-logger.sh
+        description: Boot report executable.
+      crash_diagnostics_mce_log_file:
+        type: path
+        default: /var/log/mce-monitor.log
+        description: Machine check event log.
+      crash_diagnostics_mce_monitor_script:
+        type: path
+        default: /usr/local/bin/mce-monitor.sh
+        description: Machine check monitor executable.
+      crash_diagnostics_pstore_conf_dropin:
+        type: path
+        default: /etc/pstore.conf.d/10-journal.conf
+        description: Journal storage policy for panic dumps.

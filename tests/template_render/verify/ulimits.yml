@@ -1,0 +1,25 @@
+---
+- name: Verify PAM and systemd receive the same configured limits
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../../../roles/ulimits/defaults/main.yml
+  tasks:
+    - name: Compare the rendered limits for each PAM domain with the manager defaults
+      vars:
+        ulimits_nofile: 8192
+        ulimits_nproc: 4096
+        ulimits_users: ["*", root, fixture]
+        templates: "{{ playbook_dir }}/../../../roles/ulimits/templates"
+        pam: "{{ lookup('ansible.builtin.template', templates ~ '/limits.conf.j2').splitlines() }}"
+        manager: "{{ lookup('ansible.builtin.template', templates ~ '/systemd-limits.conf.j2').splitlines() }}"
+      ansible.builtin.assert:
+        that:
+          - item ~ ' soft nofile 8192' in pam
+          - item ~ ' hard nofile 8192' in pam
+          - item ~ ' soft nproc 4096' in pam
+          - item ~ ' hard nproc 4096' in pam
+          - "'DefaultLimitNOFILE=8192:8192' in manager"
+          - "'DefaultLimitNPROC=4096:4096' in manager"
+      loop: "{{ ulimits_users }}"

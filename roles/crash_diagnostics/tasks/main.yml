@@ -1,0 +1,285 @@
+---
+- name: Install debugging and crash diagnostic packages
+  ansible.builtin.apt:
+    name: "{{ crash_diagnostics_packages }}"
+    state: present
+    cache_valid_time: 3600
+  tags:
+    - crash_diagnostics
+    - packages
+
+- name: Check if rasdaemon is available
+  ansible.builtin.stat:
+    path: /usr/sbin/rasdaemon
+  register: crash_diagnostics_rasdaemon_binary
+  tags:
+    - crash_diagnostics
+    - rasdaemon
+
+- name: Enable rasdaemon service for hardware error logging
+  ansible.builtin.systemd:
+    name: rasdaemon
+    enabled: true
+    state: started
+  when:
+    - ansible_facts.service_mgr == 'systemd'
+    - crash_diagnostics_rasdaemon_binary.stat.exists
+    - ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  tags:
+    - crash_diagnostics
+    - rasdaemon
+
+- name: Deploy smartd configuration
+  ansible.builtin.template:
+    src: smartd.conf.j2
+    dest: "{{ crash_diagnostics_smartd_conf }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  notify: Restart smartd
+  when: ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  tags:
+    - crash_diagnostics
+    - smartd
+
+- name: Deploy smartd hotplug re-scan udev rule
+  ansible.builtin.template:
+    src: 60-smartd-rescan.rules.j2
+    dest: "{{ crash_diagnostics_smartd_udev_rule }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload udev rules
+  when: ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  tags:
+    - crash_diagnostics
+    - smartd
+
+- name: Enable and start smartd service
+  ansible.builtin.systemd:
+    name: smartd
+    enabled: true
+    state: started
+  when:
+    - ansible_facts.service_mgr == 'systemd'
+    - ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  tags:
+    - crash_diagnostics
+    - smartd
+
+- name: Check for a local IPMI device
+  ansible.builtin.stat:
+    path: /dev/ipmi0
+  register: crash_diagnostics_ipmi_device
+  tags:
+    - crash_diagnostics
+    - ipmi
+
+- name: Enable and start ipmievd (SEL to syslog) on hosts with a BMC
+  ansible.builtin.systemd:
+    name: ipmievd
+    enabled: true
+    state: started
+  when:
+    - ansible_facts.service_mgr == 'systemd'
+    - ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+    - crash_diagnostics_ipmi_device.stat.exists
+  tags:
+    - crash_diagnostics
+    - ipmi
+
+- name: Remove old manual sysctl debug configs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ crash_diagnostics_sysctl_cleanup }}"
+  tags:
+    - crash_diagnostics
+    - sysctl
+
+- name: Configure crash diagnostics sysctl settings
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: "{{ crash_diagnostics_sysctl_file }}"
+    state: present
+    sysctl_set: true
+    reload: false
+  loop: "{{ crash_diagnostics_sysctl_settings }}"
+  register: crash_diagnostics_sysctl_result
+  when: ansible_facts.virtualization_type != 'docker'
+  failed_when:
+    - crash_diagnostics_sysctl_result.failed
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - crash_diagnostics
+    - sysctl
+
+- name: Assert the sysctl settings are persisted where systemd reads them
+  ansible.builtin.assert:
+    that:
+      - crash_diagnostics_sysctl_file is match('^/etc/sysctl\\.d/.+\\.conf$')
+    fail_msg: >-
+      crash_diagnostics_sysctl_file must be a .conf under /etc/sysctl.d/.
+      systemd-sysctl reads that directory directly; /etc/sysctl.conf is honoured
+      only through a distro-shipped symlink, and when that symlink is absent the
+      file is ignored in full with no error.
+    quiet: true
+  tags:
+    - crash_diagnostics
+    - sysctl
+
+- name: Read back the persisted sysctl file
+  ansible.builtin.slurp:
+    src: "{{ crash_diagnostics_sysctl_file }}"
+  register: crash_diagnostics_sysctl_persisted
+  when:
+    - ansible_facts.virtualization_type != 'docker'
+    - not ansible_check_mode
+  tags:
+    - crash_diagnostics
+    - sysctl
+
+- name: Assert every crash setting survived to disk
+  ansible.builtin.assert:
+    that:
+      - >-
+        crash_diagnostics_sysctl_persisted.content | b64decode
+        is search('^\\s*' ~ (item.name | regex_escape) ~ '\\s*=', multiline=True)
+    fail_msg: >-
+      {{ item.name }} is not present in {{ crash_diagnostics_sysctl_file }}, so
+      it will be lost at the next reboot even though it is set right now.
+    quiet: true
+  loop: "{{ crash_diagnostics_sysctl_settings }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - ansible_facts.virtualization_type != 'docker'
+    - not ansible_check_mode
+  tags:
+    - crash_diagnostics
+    - sysctl
+
+- name: Deploy GRUB drop-in config for crash diagnostics
+  ansible.builtin.template:
+    src: grub.cfg.j2
+    dest: "{{ crash_diagnostics_grub_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  notify: Update GRUB
+  tags:
+    - crash_diagnostics
+    - grub
+
+- name: Create memory config log directory
+  ansible.builtin.file:
+    path: "{{ crash_diagnostics_memory_log_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - crash_diagnostics
+    - memory_logging
+
+- name: Deploy memory config logger script
+  ansible.builtin.template:
+    src: memory-config-logger.sh.j2
+    dest: "{{ crash_diagnostics_memory_logger_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - crash_diagnostics
+    - memory_logging
+
+- name: Deploy memory config logger systemd service
+  ansible.builtin.template:
+    src: memory-config-logger.service.j2
+    dest: /etc/systemd/system/memory-config-logger.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for diagnostic services
+  tags:
+    - crash_diagnostics
+    - memory_logging
+
+- name: Enable memory config logger service
+  ansible.builtin.systemd:
+    name: memory-config-logger
+    enabled: true
+    daemon_reload: true
+  when: ansible_facts.service_mgr == 'systemd'
+  tags:
+    - crash_diagnostics
+    - memory_logging
+
+- name: Deploy MCE monitor script
+  ansible.builtin.template:
+    src: mce-monitor.sh.j2
+    dest: "{{ crash_diagnostics_mce_monitor_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - crash_diagnostics
+    - mce_monitor
+
+- name: Deploy MCE monitor systemd service
+  ansible.builtin.template:
+    src: mce-monitor.service.j2
+    dest: /etc/systemd/system/mce-monitor.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for diagnostic services
+  tags:
+    - crash_diagnostics
+    - mce_monitor
+
+- name: Enable and start MCE monitor service
+  ansible.builtin.systemd:
+    name: mce-monitor
+    enabled: true
+    state: started
+    daemon_reload: true
+  when:
+    - ansible_facts.service_mgr == 'systemd'
+    - ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  tags:
+    - crash_diagnostics
+    - mce_monitor
+
+- name: Configure memtest86+ on Proxmox boot ESPs
+  ansible.builtin.include_tasks: memtest.yml
+  tags:
+    - crash_diagnostics
+    - memtest
+
+- name: Ensure pstore.conf.d drop-in directory exists
+  ansible.builtin.file:
+    path: "{{ crash_diagnostics_pstore_conf_dropin | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  tags:
+    - crash_diagnostics
+    - pstore
+
+- name: Deploy systemd-pstore journal-storage drop-in
+  ansible.builtin.template:
+    src: pstore-journal.conf.j2
+    dest: "{{ crash_diagnostics_pstore_conf_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  tags:
+    - crash_diagnostics
+    - pstore

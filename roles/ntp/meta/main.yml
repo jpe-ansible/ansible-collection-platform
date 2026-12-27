@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: JacobPEvans
+  description: Synchronize the system clock with chrony
+  license: Apache-2.0
+  min_ansible_version: "2.21"
+dependencies: []
