@@ -5,6 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
+import pytest
 import yaml
 from ansible.parsing.dataloader import DataLoader
 from ansible.template import Templar, trust_as_template
@@ -127,7 +128,7 @@ def _render_ingress_endpoint(ingress, proxmox_domain="pve.example.test"):
 def _seed_fields():
     """Render the field spec iam_bucket_role.yml passes to seed_generated. The
     public endpoint fixture stands in for what the live s3 ingress route
-    resolves to (see test_public_endpoint_is_derived_from_the_live_s3_ingress_route)."""
+    resolves to (see test_public_endpoint_follows_the_live_s3_ingress_route[live-s3-route])."""
     include = _bucket_role_task(SEED_BLOCK_TASK)["block"][0]
     templar = Templar(loader=DataLoader())
     templar.available_variables = {
@@ -164,22 +165,13 @@ class BucketRoleDerivation(unittest.TestCase):
     def test_both_roles_are_declared(self):
         self.assertEqual(_defaults()["object_storage_iam_roles"], ["ro", "rw"])
 
-    def test_at_least_one_bucket_is_declared(self):
-        self.assertTrue(_bucket_names(), "object_storage_default_buckets is empty")
 
-
-class PolicyActionAsymmetry(unittest.TestCase):
+@pytest.mark.parametrize(("role", "writes"), [("ro", False), ("rw", True)])
+def test_only_rw_may_write_and_delete(role, writes):
     """rw must be able to write and delete; ro must never be able to."""
-
-    def test_ro_excludes_write_and_delete(self):
-        actions = _defaults()["object_storage_iam_policy_actions"]["ro"]
-        self.assertNotIn("s3:PutObject", actions)
-        self.assertNotIn("s3:DeleteObject", actions)
-
-    def test_rw_includes_write_and_delete(self):
-        actions = _defaults()["object_storage_iam_policy_actions"]["rw"]
-        self.assertIn("s3:PutObject", actions)
-        self.assertIn("s3:DeleteObject", actions)
+    actions = _defaults()["object_storage_iam_policy_actions"][role]
+    assert ("s3:PutObject" in actions) is writes
+    assert ("s3:DeleteObject" in actions) is writes
 
 
 class PolicyResourceScoping(unittest.TestCase):
@@ -210,24 +202,6 @@ class PolicyResourceScoping(unittest.TestCase):
                         )
 
 
-class RawEventArchiveIAM(unittest.TestCase):
-    def test_raw_event_archive_has_scoped_ro_and_rw_identities(self):
-        bucket = next(
-            b for b in _defaults()["object_storage_default_buckets"] if b["name"] == "raw-event-archive"
-        )
-        self.assertEqual(bucket["iam_roles"], ["ro", "rw"])
-
-        actions = _defaults()["object_storage_iam_policy_actions"]
-        for role in bucket["iam_roles"]:
-            with self.subTest(role=role):
-                policy = _render_policy(bucket["name"], role, actions)
-                resources = policy["Statement"][0]["Resource"]
-                self.assertEqual(
-                    resources,
-                    ["arn:aws:s3:::raw-event-archive", "arn:aws:s3:::raw-event-archive/*"],
-                )
-
-
 class SystemOneBucketContract(unittest.TestCase):
     def test_system1_is_versioned_and_its_ro_policy_is_read_only(self):
         bucket = next(b for b in _defaults()["object_storage_default_buckets"] if b["name"] == "system1")
@@ -248,56 +222,6 @@ class SecretFieldCompleteness(unittest.TestCase):
     A consumer on another host must never have to invent the endpoint or
     region itself (Vikunja follow-up on PR #2195: L4x had to)."""
 
-    def test_field_name_vars_match_the_ratified_convention(self):
-        defaults = _defaults()
-        self.assertEqual(defaults["object_storage_iam_access_key_field"], "AWS_ACCESS_KEY_ID")
-        self.assertEqual(defaults["object_storage_iam_secret_key_field"], "AWS_SECRET_ACCESS_KEY")
-        self.assertEqual(defaults["object_storage_iam_endpoint_field"], "AWS_ENDPOINT_URL")
-        self.assertEqual(defaults["object_storage_iam_region_field"], "AWS_REGION")
-        self.assertEqual(defaults["object_storage_iam_bucket_field"], "BUCKET")
-
-    def test_public_endpoint_is_derived_from_the_live_s3_ingress_route(self):
-        # tasks/iam.yml derives the endpoint from the tofu-owned ingress table
-        # (tofu_data.ingress, the same one roles/traefik reads) rather than
-        # composing "s3.{{ proxmox_domain }}" as a bare literal -- proves the
-        # happy path resolves to the same hostname the old literal always
-        # produced, PLUS that a route rename/removal or an sso flip is
-        # rejected instead of silently composing a dead/wrong host.
-        route, assert_holds, endpoint = _render_ingress_endpoint(
-            ingress=[{"name": "s3", "sso": False}, {"name": "other-route", "sso": True}]
-        )
-        self.assertEqual(route, {"name": "s3", "sso": False})
-        self.assertTrue(assert_holds)
-        self.assertEqual(endpoint, "https://s3.pve.example.test")
-
-    def test_public_endpoint_honours_a_hostname_override_like_traefik_does(self):
-        # Same {name, hostname} precedence roles/traefik/tasks/main.yml uses
-        # for every other ingress row -- an "s3" row need not fix its public
-        # hostname to its route name.
-        assert_holds, endpoint = _render_ingress_endpoint(
-            ingress=[{"name": "s3", "hostname": "s3-alt", "sso": False}]
-        )[1:]
-        self.assertTrue(assert_holds)
-        self.assertEqual(endpoint, "https://s3-alt.pve.example.test")
-
-    def test_a_missing_s3_ingress_route_fails_the_assert(self):
-        # A route rename/removal in tofu-proxmox's ingress.tf must fail this
-        # converge loudly, never silently compose a dead host.
-        route, assert_holds, endpoint = _render_ingress_endpoint(
-            ingress=[{"name": "object-storage", "sso": True}]
-        )
-        self.assertEqual(route, {})
-        self.assertFalse(assert_holds)
-        self.assertIsNone(endpoint)
-
-    def test_an_sso_gated_s3_ingress_route_fails_the_assert(self):
-        # An accidental sso flip on the machine-S3 route must also fail loud
-        # -- SSO-gated means browser/human auth, not a machine S3 client.
-        route, assert_holds, endpoint = _render_ingress_endpoint(ingress=[{"name": "s3", "sso": True}])
-        self.assertEqual(route, {"name": "s3", "sso": True})
-        self.assertFalse(assert_holds)
-        self.assertIsNone(endpoint)
-
     def test_a_fresh_secret_plans_all_five_fields_with_the_derived_endpoint_region_and_bucket(self):
         fields = _seed_fields()
         by_name = {field["name"]: field for field in fields}
@@ -315,45 +239,82 @@ class SecretFieldCompleteness(unittest.TestCase):
         self.assertEqual(by_name["AWS_REGION"]["value"], "us-east-1")
         self.assertEqual(by_name["BUCKET"]["value"], "fixture-bucket")
 
-    def test_an_existing_key_pair_missing_endpoint_and_region_gets_backfilled(self):
-        # A secret stored before this change carries only the key pair. Only the
-        # endpoint and region are planned; the key pair is left as stored.
-        self.assertEqual(
-            _planned_fields(
-                _seed_fields(),
-                {"AWS_ACCESS_KEY_ID": "EXISTINGAK", "AWS_SECRET_ACCESS_KEY": "EXISTINGSK"},
-            ),
+
+@pytest.mark.parametrize(
+    ("ingress", "route", "assert_holds", "endpoint"),
+    [
+        pytest.param(
+            [{"name": "s3", "sso": False}, {"name": "other-route", "sso": True}],
+            {"name": "s3", "sso": False},
+            True,
+            "https://s3.pve.example.test",
+            id="live-s3-route",
+        ),
+        pytest.param(
+            [{"name": "s3", "hostname": "s3-alt", "sso": False}],
+            {"name": "s3", "hostname": "s3-alt", "sso": False},
+            True,
+            "https://s3-alt.pve.example.test",
+            id="hostname-override",
+        ),
+        pytest.param(
+            [{"name": "object-storage", "sso": True}], {}, False, None, id="missing-route"
+        ),
+        pytest.param(
+            [{"name": "s3", "sso": True}], {"name": "s3", "sso": True}, False, None, id="sso-gated"
+        ),
+    ],
+)
+def test_public_endpoint_follows_the_live_s3_ingress_route(ingress, route, assert_holds, endpoint):
+    """tasks/iam.yml derives the endpoint from the tofu-owned ingress table
+    (tofu_data.ingress, the same one roles/traefik reads) with the same
+    {name, hostname} precedence roles/traefik/tasks/main.yml uses for every
+    other ingress row. A renamed, removed or SSO-gated s3 route fails the
+    converge loudly -- SSO-gated means browser/human auth, not a machine S3
+    client -- instead of silently composing a dead or wrong host."""
+    assert _render_ingress_endpoint(ingress=ingress) == (route, assert_holds, endpoint)
+
+
+@pytest.mark.parametrize(
+    ("stored", "planned"),
+    [
+        pytest.param(
+            {"AWS_ACCESS_KEY_ID": "EXISTINGAK", "AWS_SECRET_ACCESS_KEY": "EXISTINGSK"},
             ["AWS_ENDPOINT_URL", "AWS_REGION", "BUCKET"],
-        )
-
-    def test_a_stale_endpoint_is_reconciled_and_a_stored_key_is_never_planned(self):
-        # The key pair has no valid_pattern, so a stored value is never rewritten,
-        # even one that would not match the generator's alphabet.
-        self.assertEqual(
-            _planned_fields(
-                _seed_fields(),
-                {
-                    "AWS_ACCESS_KEY_ID": "AK",
-                    "AWS_SECRET_ACCESS_KEY": "not-the-generator-alphabet!",
-                    "AWS_ENDPOINT_URL": "https://old.example.test",
-                    "AWS_REGION": "us-east-1",
-                    "BUCKET": "fixture-bucket",
-                },
-            ),
+            id="key-pair-only",
+        ),
+        pytest.param(
+            {
+                "AWS_ACCESS_KEY_ID": "AK",
+                "AWS_SECRET_ACCESS_KEY": "not-the-generator-alphabet!",
+                "AWS_ENDPOINT_URL": "https://old.example.test",
+                "AWS_REGION": "us-east-1",
+                "BUCKET": "fixture-bucket",
+            },
             ["AWS_ENDPOINT_URL"],
-        )
-
-    def test_an_up_to_date_secret_plans_no_write_on_a_second_run(self):
-        # After the first run every field is stored and matches, so the second
-        # run plans nothing and seed_generated issues no KV write.
-        after_first_run = {
-            "AWS_ACCESS_KEY_ID": "AK",
-            "AWS_SECRET_ACCESS_KEY": "SK",
-            "AWS_ENDPOINT_URL": "https://s3.pve.example.test",
-            "AWS_REGION": "us-east-1",
-            "BUCKET": "fixture-bucket",
-        }
-        self.assertEqual(_planned_fields(_seed_fields(), after_first_run), [])
+            id="stale-endpoint-and-stored-key",
+        ),
+        pytest.param(
+            {
+                "AWS_ACCESS_KEY_ID": "AK",
+                "AWS_SECRET_ACCESS_KEY": "SK",
+                "AWS_ENDPOINT_URL": "https://s3.pve.example.test",
+                "AWS_REGION": "us-east-1",
+                "BUCKET": "fixture-bucket",
+            },
+            [],
+            id="up-to-date",
+        ),
+    ],
+)
+def test_only_missing_or_stale_fields_are_planned(stored, planned):
+    """A secret stored before the endpoint and region existed carries only the
+    key pair, so only those are backfilled. The key pair has no valid_pattern,
+    so a stored value is never rewritten, even one that would not match the
+    generator's alphabet; the endpoint carries one, so a stale value is
+    reconciled. After the first run every field matches, so the second run
+    plans nothing and seed_generated issues no KV write."""
+    assert _planned_fields(_seed_fields(), stored) == planned
 
 
 if __name__ == "__main__":

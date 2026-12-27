@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 import yaml
 from jinja2 import Environment, StrictUndefined
 
@@ -47,55 +48,29 @@ def test_force_set_defaults_to_false():
     assert defaults["technitium_dns_query_log_force_set"] is False
 
 
-def test_equal_configs_skip_the_re_save_by_default():
-    task = _configure_task()
-    assert not _task_runs(
-        task["when"],
-        ansible_check_mode=False,
-        technitium_dns_apply=True,
-        technitium_dns_query_log_desired_config=EQUAL_CONFIGS,
-        technitium_dns_query_log_live_config=EQUAL_CONFIGS,
-        technitium_dns_query_log_force_set=False,
-    )
+FORCED = {"technitium_dns_query_log_force_set": True}
 
 
-def test_force_set_runs_the_re_save_even_when_configs_are_equal():
-    task = _configure_task()
-    assert _task_runs(
-        task["when"],
-        ansible_check_mode=False,
-        technitium_dns_apply=True,
-        technitium_dns_query_log_desired_config=EQUAL_CONFIGS,
-        technitium_dns_query_log_live_config=EQUAL_CONFIGS,
-        technitium_dns_query_log_force_set=True,
-    )
-
-
-def test_drift_still_runs_the_re_save_without_the_force_input():
-    task = _configure_task()
-    assert _task_runs(
-        task["when"],
-        ansible_check_mode=False,
-        technitium_dns_apply=True,
-        technitium_dns_query_log_desired_config={"syslog": {"port": 523}},
-        technitium_dns_query_log_live_config=EQUAL_CONFIGS,
-        technitium_dns_query_log_force_set=False,
-    )
-
-
-def test_force_set_cannot_bypass_the_apply_or_check_mode_gates():
-    task = _configure_task()
-    forced_equal = dict(
-        technitium_dns_query_log_desired_config=EQUAL_CONFIGS,
-        technitium_dns_query_log_live_config=EQUAL_CONFIGS,
-        technitium_dns_query_log_force_set=True,
-    )
-    assert not _task_runs(
-        task["when"], ansible_check_mode=False, technitium_dns_apply=False, **forced_equal
-    )
-    assert not _task_runs(
-        task["when"], ansible_check_mode=True, technitium_dns_apply=True, **forced_equal
-    )
+@pytest.mark.parametrize(
+    ("overrides", "runs"),
+    [
+        pytest.param({}, False, id="equal-configs"),
+        pytest.param(FORCED, True, id="forced"),
+        pytest.param({"technitium_dns_query_log_desired_config": {"syslog": {"port": 523}}}, True, id="drift"),
+        pytest.param({"technitium_dns_apply": False, **FORCED}, False, id="apply-off"),
+        pytest.param({"ansible_check_mode": True, **FORCED}, False, id="check-mode"),
+    ],
+)
+def test_the_re_save_runs_on_drift_or_force_and_never_past_the_apply_or_check_mode_gates(overrides, runs):
+    variables = {
+        "ansible_check_mode": False,
+        "technitium_dns_apply": True,
+        "technitium_dns_query_log_desired_config": EQUAL_CONFIGS,
+        "technitium_dns_query_log_live_config": EQUAL_CONFIGS,
+        "technitium_dns_query_log_force_set": False,
+        **overrides,
+    }
+    assert _task_runs(_configure_task()["when"], **variables) is runs
 
 
 def test_the_re_save_keeps_no_log():

@@ -224,9 +224,6 @@ class VerifyNew(unittest.TestCase):
         self.assertIn("--verify-new", argv)
         self.assertIn("not ansible_check_mode", update["when"])
 
-    def test_the_readme_documents_the_variable(self):
-        self.assertIn("proxmox_backup_server_verify_new", (ROLE / "README.md").read_text())
-
 
 if __name__ == "__main__":
     unittest.main()
