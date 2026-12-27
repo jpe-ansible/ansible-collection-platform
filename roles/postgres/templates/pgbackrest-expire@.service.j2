@@ -1,0 +1,15 @@
+[Unit]
+# {{ ansible_managed }}
+# Started by pgbackrest-backup@%i.service after a good backup, as a unit of its
+# own so a failed clean-up is never reported as a failed backup.
+# The repo2 backup holds the same stanza lock, so the clean-up waits for it.
+Description=pgBackRest clean-up after the %i backup for stanza {{ postgres_pgbackrest_stanza }}
+After=pgbackrest-backup-repo2@%i.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+ExecStart=/usr/bin/pgbackrest --stanza={{ postgres_pgbackrest_stanza }} --repo=1 expire
+# Deleting an expired set from remote S3 can take a long time.
+TimeoutStartSec=0

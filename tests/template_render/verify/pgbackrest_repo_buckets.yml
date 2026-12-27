@@ -113,6 +113,7 @@
       loop: &pgbr_units
         - pgbackrest-backup@.service
         - pgbackrest-backup-repo2@.service
+        - pgbackrest-expire@.service
       vars:
         postgres_cluster_version: "17"
         postgres_cluster_name: main
@@ -135,6 +136,18 @@
       vars:
         _repo1: "{{ _pgbr_units_raw.results[0].content | b64decode }}"
         _repo2: "{{ _pgbr_units_raw.results[1].content | b64decode }}"
+
+    - name: Assert the repo1 clean-up is a unit of its own that follows a good backup
+      ansible.builtin.assert:
+        that:
+          - "'OnSuccess=pgbackrest-expire@%i.service' in _repo1"
+          - _repo1 is search('ExecStart=.* --no-expire-auto backup')
+          - _expire is search('ExecStart=.* --repo=1 expire')
+          - "'After=pgbackrest-backup-repo2@%i.service' in _expire"
+        fail_msg: A failed clean-up must not fail the backup unit, and must still run after each good backup.
+      vars:
+        _repo1: "{{ _pgbr_units_raw.results[0].content | b64decode }}"
+        _expire: "{{ _pgbr_units_raw.results[2].content | b64decode }}"
 
     - name: Return repo2 to its default so later plays are unaffected
       ansible.builtin.set_fact:

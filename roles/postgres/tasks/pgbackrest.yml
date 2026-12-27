@@ -178,6 +178,14 @@
         mode: "0644"
       when: postgres_pgbackrest_repo2_enabled | bool
 
+    - name: Deploy the instanced pgBackRest clean-up service
+      ansible.builtin.template:
+        src: pgbackrest-expire@.service.j2
+        dest: /etc/systemd/system/pgbackrest-expire@.service
+        owner: root
+        group: root
+        mode: "0644"
+
     - name: Deploy the instanced pgBackRest backup service
       ansible.builtin.template:
         src: pgbackrest-backup@.service.j2
@@ -338,7 +346,8 @@
       loop: >-
         {{ (postgres_pgbackrest_stale_timers.files | map(attribute='path') | list)
            + ['/etc/systemd/system/pgbackrest-backup@.service',
-              '/etc/systemd/system/pgbackrest-backup-repo2@.service'] }}
+              '/etc/systemd/system/pgbackrest-backup-repo2@.service',
+              '/etc/systemd/system/pgbackrest-expire@.service'] }}
       notify: Reload systemd daemon
 
 # =============================================================================
