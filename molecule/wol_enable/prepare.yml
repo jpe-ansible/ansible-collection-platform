@@ -1,0 +1,11 @@
+---
+- name: Prepare
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Install Python and system utilities, and stage the udev rules dir
+      ansible.builtin.raw: |
+        apt-get update && apt-get install -y python3 procps
+        mkdir -p /etc/udev/rules.d
+      changed_when: true

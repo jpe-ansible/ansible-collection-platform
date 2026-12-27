@@ -1,0 +1,8 @@
+---
+wol_enable_enabled: false
+
+wol_enable_interface: ""
+
+wol_enable_node_config: true
+
+wol_enable_mac: ""

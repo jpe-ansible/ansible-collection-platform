@@ -1,0 +1,21 @@
+---
+argument_specs:
+  main:
+    short_description: Persist magic packet Wake-on-LAN settings.
+    options:
+      wol_enable_enabled:
+        type: bool
+        default: false
+        description: "Configure Wake-on-LAN."
+      wol_enable_interface:
+        type: str
+        default: ""
+        description: "Stable physical interface name. Required when enabled."
+      wol_enable_mac:
+        type: str
+        default: ""
+        description: "Optional six-octet address for device selection and publication."
+      wol_enable_node_config:
+        type: bool
+        default: true
+        description: "Publish the address with pvenode."
