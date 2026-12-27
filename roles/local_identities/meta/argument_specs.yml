@@ -1,0 +1,95 @@
+---
+argument_specs:
+  main:
+    short_description: Manage local logins, sudo permissions and restricted backup access.
+    options:
+      local_identities_enabled:
+        type: bool
+        default: true
+        description: "Manage accounts."
+      local_identities_jevans_enabled:
+        type: bool
+        default: true
+        description: "Manage the primary account."
+      local_identities_jevans_user:
+        type: str
+        default: ""
+        description: "Primary login. Required when enabled."
+      local_identities_jevans_shell:
+        type: path
+        default: /bin/bash
+        description: "Primary shell."
+      local_identities_jevans_ssh_public_key:
+        type: str
+        description: "Optional primary key from VM_SSH_PUBLIC_KEY."
+      local_identities_admin_enabled:
+        type: bool
+        default: true
+        description: "Manage the certificate-only admin account."
+      local_identities_admin_user:
+        type: str
+        default: ""
+        description: "Admin login. Required when enabled."
+      local_identities_admin_shell:
+        type: path
+        default: /bin/bash
+        description: "Admin shell."
+      local_identities_host_admin_enabled:
+        type: bool
+        default: false
+        description: "Manage a separate host administrator."
+      local_identities_host_admin_user:
+        type: str
+        description: "Host administrator login."
+      host_admin_user:
+        type: str
+        description: "Fallback login for the host administrator."
+      local_identities_host_admin_shell:
+        type: path
+        default: /bin/bash
+        description: "Host administrator shell."
+      local_identities_sudoers_dir:
+        type: path
+        default: /etc/sudoers.d
+        description: "Directory for validated sudoers entries."
+      local_identities_builtin_accounts:
+        type: list
+        elements: dict
+        description: "Administrative account definitions."
+      local_identities_extra_accounts:
+        type: list
+        elements: dict
+        default: []
+        description: "Additional accounts with user, shell, enabled and sudo fields."
+      local_identities_accounts:
+        type: list
+        elements: dict
+        description: "Combined account list."
+      local_identities_readonly_diagnostics_sudo:
+        type: list
+        elements: str
+        description: "Restricted diagnostic commands."
+      local_identities_backup_ingress_enabled:
+        type: bool
+        default: false
+        description: "Manage backup ingress."
+      local_identities_backup_ingress_user:
+        type: str
+        default: backup-ingress
+        description: "Ingress login."
+      local_identities_backup_ingress_shell:
+        type: path
+        default: /bin/bash
+        description: "Ingress shell."
+      local_identities_backup_ingress_ssh_public_key:
+        type: str
+        default: ""
+        description: "Required ingress key when enabled."
+      local_identities_backup_ingress_dir:
+        type: path
+        default: ""
+        description: "Optional dedicated ingress directory."
+      local_identities_backup_ingress_sqlite_rsync_ssh_public_key:
+        type: str
+        default: ""
+        description: "Optional restricted replica key."

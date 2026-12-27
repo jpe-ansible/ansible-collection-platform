@@ -1,0 +1,223 @@
+---
+- name: Require a login name for each enabled account
+  ansible.builtin.assert:
+    that:
+      - item.user | default('') is match('^[A-Za-z_][A-Za-z0-9_.-]*[$]?\\Z')
+  loop: "{{ local_identities_accounts }}"
+  when:
+    - local_identities_enabled | bool
+    - item.enabled | default(true) | bool
+  tags: [local_identities]
+
+- name: Assert the backup ingress key is supplied
+  ansible.builtin.assert:
+    that:
+      - local_identities_backup_ingress_ssh_public_key | trim | length > 0
+      - local_identities_backup_ingress_user is match('^[A-Za-z_][A-Za-z0-9_.-]*[$]?\\Z')
+      - local_identities_backup_ingress_user != 'root'
+      - >-
+        local_identities_backup_ingress_dir == '' or
+        (local_identities_backup_ingress_dir is match('^/[A-Za-z0-9_-][A-Za-z0-9_./-]*\\Z')
+        and '..' not in local_identities_backup_ingress_dir.split('/'))
+    fail_msg: >-
+      local_identities_backup_ingress_enabled is true but no key line was
+      supplied. Refusing to create an unreachable service account.
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+  tags:
+    - local_identities
+
+- name: Assert the optional sqlite3_rsync key is confined to the backup ingress directory
+  ansible.builtin.assert:
+    that:
+      - local_identities_backup_ingress_dir | length > 0
+      - >-
+        local_identities_backup_ingress_sqlite_rsync_ssh_public_key is
+        match('^restrict,command="sqlite3_rsync --replica [A-Za-z0-9_.:-]+ '
+        ~ (local_identities_backup_ingress_dir | regex_escape)
+        ~ '/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+[.]sqlite"[ ]+[^\\r\\n]+\\Z')
+    fail_msg: >-
+      The optional sqlite3_rsync key must use the documented forced-command
+      form and target a .sqlite file one directory below
+      local_identities_backup_ingress_dir.
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+    - local_identities_backup_ingress_sqlite_rsync_ssh_public_key | default('', true) | length > 0
+  tags:
+    - local_identities
+
+- name: Create the named accounts
+  ansible.builtin.user:
+    name: "{{ item.user }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    create_home: true
+    state: present
+  loop: "{{ local_identities_accounts }}"
+  loop_control:
+    label: "{{ item.user }}"
+  when:
+    - local_identities_enabled | bool
+    - item.enabled | default(true) | bool
+  tags:
+    - local_identities
+
+- name: Grant each account its sudo allowlist
+  ansible.builtin.copy:
+    content: >
+      {{ (item.user ~ ' ALL=(ALL) NOPASSWD:ALL') if item.sudo == ['ALL']
+         else (item.user ~ ' ALL=(root) NOPASSWD: ' ~ (item.sudo | join(', '))) }}
+    dest: "{{ local_identities_sudoers_dir }}/{{ item.user }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+  loop: "{{ local_identities_accounts }}"
+  loop_control:
+    label: "{{ item.user }}"
+  when:
+    - local_identities_enabled | bool
+    - item.enabled | default(true) | bool
+    - item.sudo | default([]) | length > 0
+  tags:
+    - local_identities
+
+- name: Remove the sudoers file of an account that has no sudo
+  ansible.builtin.file:
+    path: "{{ local_identities_sudoers_dir }}/{{ item.user }}"
+    state: absent
+  loop: "{{ local_identities_accounts }}"
+  loop_control:
+    label: "{{ item.user }}"
+  when:
+    - local_identities_enabled | bool
+    - item.enabled | default(true) | bool
+    - item.sudo | default([]) | length == 0
+  tags:
+    - local_identities
+
+- name: Authorize the declared SSH key
+  ansible.posix.authorized_key:
+    user: "{{ local_identities_jevans_user }}"
+    key: "{{ local_identities_jevans_ssh_public_key }}"
+    state: present
+  when:
+    - local_identities_enabled | bool
+    - local_identities_jevans_enabled | bool
+    - local_identities_jevans_ssh_public_key | length > 0
+  tags:
+    - local_identities
+
+- name: Check whether the CA grants this account a principal on this host
+  ansible.builtin.stat:
+    path: "/etc/ssh/principals/{{ local_identities_jevans_user }}"
+  register: local_identities_jevans_principal
+  when:
+    - local_identities_enabled | bool
+    - local_identities_jevans_enabled | bool
+    - local_identities_jevans_ssh_public_key | length == 0
+  tags:
+    - local_identities
+
+- name: Warn that the account has no way to authenticate
+  ansible.builtin.debug:
+    msg: >-
+      {{ local_identities_jevans_user }} was created with sudo but has NEITHER
+      a static SSH key NOR a CA principal on this host, so nobody can log into
+      it. The key task was skipped because
+      local_identities_jevans_ssh_public_key is empty -- it reads the
+      VM_SSH_PUBLIC_KEY environment variable, which this converge did not
+      export. Either export it, or run ssh_ca_trust so
+      /etc/ssh/principals/{{ local_identities_jevans_user }} exists.
+  when:
+    - local_identities_enabled | bool
+    - local_identities_jevans_enabled | bool
+    - local_identities_jevans_ssh_public_key | length == 0
+    - not (local_identities_jevans_principal.stat.exists | default(false))
+  tags:
+    - local_identities
+
+- name: Create the backup ingress account
+  ansible.builtin.user:
+    name: "{{ local_identities_backup_ingress_user }}"
+    shell: "{{ local_identities_backup_ingress_shell }}"
+    create_home: true
+    state: present
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+  tags:
+    - local_identities
+
+- name: Authorize the backup ingress key
+  ansible.posix.authorized_key:
+    user: "{{ local_identities_backup_ingress_user }}"
+    key: >-
+      {{ [local_identities_backup_ingress_ssh_public_key,
+          local_identities_backup_ingress_sqlite_rsync_ssh_public_key | default('', true)] | select | join('\n') }}
+    exclusive: true
+    state: present
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+  tags:
+    - local_identities
+
+- name: Give the backup ingress account its directory
+  ansible.builtin.file:
+    path: "{{ local_identities_backup_ingress_dir }}"
+    state: directory
+    owner: "{{ local_identities_backup_ingress_user }}"
+    mode: "0750"
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+    - local_identities_backup_ingress_dir | length > 0
+  tags:
+    - local_identities
+
+- name: Find whether any of the directory is not owned by the backup ingress account
+  ansible.builtin.command:
+    cmd: >-
+      find {{ local_identities_backup_ingress_dir | quote }}
+      ! -user {{ local_identities_backup_ingress_user | quote }}
+      -print -quit
+  register: local_identities_backup_ingress_foreign
+  changed_when: false
+  check_mode: false
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+    - local_identities_backup_ingress_dir | length > 0
+  tags:
+    - local_identities
+
+- name: Take ownership of pre-existing content
+  ansible.builtin.command:
+    cmd: >-
+      chown -R {{ local_identities_backup_ingress_user | quote }}
+      {{ local_identities_backup_ingress_dir | quote }}
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+    - local_identities_backup_ingress_dir | length > 0
+    - local_identities_backup_ingress_foreign.stdout | default("") | length > 0
+  changed_when: true
+  tags:
+    - local_identities
+
+- name: Create the sqlite3_rsync replica directory
+  ansible.builtin.file:
+    path: >-
+      {{ local_identities_backup_ingress_sqlite_rsync_ssh_public_key.split('"')[1].split(' ')[-1] | dirname }}
+    state: directory
+    owner: "{{ local_identities_backup_ingress_user }}"
+    mode: "0750"
+  when:
+    - local_identities_enabled | bool
+    - local_identities_backup_ingress_enabled | bool
+    - local_identities_backup_ingress_dir | length > 0
+    - local_identities_backup_ingress_sqlite_rsync_ssh_public_key | default('', true) | length > 0
+  tags:
+    - local_identities

@@ -1,0 +1,12 @@
+---
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Leave a stale sudoers grant for the account that now has none
+      ansible.builtin.copy:
+        content: "reporter ALL=(ALL) NOPASSWD:ALL\n"
+        dest: /etc/sudoers.d/reporter
+        mode: "0440"

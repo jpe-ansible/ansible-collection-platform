@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Manage local logins, sudo permissions and restricted backup access with the ``local_identities`` role.
