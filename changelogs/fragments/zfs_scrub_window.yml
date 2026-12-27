@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Schedule ZFS scrub pause and resume windows with the ``zfs_scrub_window`` role.
