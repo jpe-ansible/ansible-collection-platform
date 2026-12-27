@@ -1,0 +1,8 @@
+---
+
+- name: Restart smbd
+  ansible.builtin.systemd_service:
+    name: smbd
+    state: restarted
+  when: ansible_facts.virtualization_type != 'docker'
+  listen: Restart smbd
