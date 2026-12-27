@@ -1,3 +1,4 @@
+---
 # switch | boot | test | dry-activate
 nixos_deploy_action: switch
 

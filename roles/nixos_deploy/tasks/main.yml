@@ -1,3 +1,4 @@
+---
 # Converge a NixOS system from the controller.
 - name: Assert the deploy target is fully specified
   ansible.builtin.assert:

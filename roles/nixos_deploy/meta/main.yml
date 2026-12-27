@@ -1,3 +1,4 @@
+---
 galaxy_info:
   author: JacobPEvans
   description: Converge a caller-selected NixOS configuration from the controller
