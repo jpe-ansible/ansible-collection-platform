@@ -1,0 +1,21 @@
+---
+
+postgres_standby_enabled: true
+
+postgres_standby_packages:
+  - rsync
+postgres_standby_log_dir: /var/log/postgres-standby
+
+postgres_standby_ssh_key: /root/.ssh/id_postgres_standby
+
+postgres_standby_on_calendar: "*-*-* 06:50:00 UTC"
+postgres_standby_persistent: true
+
+postgres_standby_healthcheck_url: ""
+
+postgres_standby_run_now: false
+
+postgres_standby_jobs: []
+
+postgres_standby_s3_targets: []
+postgres_standby_s3_env_file: /etc/postgres-standby-s3.env

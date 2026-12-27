@@ -1,0 +1,229 @@
+---
+- name: Require a named source and a dedicated archive for each job
+  ansible.builtin.assert:
+    that:
+      - item.name | default('') is match('^[A-Za-z0-9_][A-Za-z0-9_.-]*\\Z')
+      - item.source_host | default('') is match('^[A-Za-z0-9_][A-Za-z0-9_.@:-]*\\Z')
+      - item.source_dir | default('') is match('^/[A-Za-z0-9_./ -]*\\Z')
+      - item.archive_dir | default('') is match('^/[A-Za-z0-9_][A-Za-z0-9_./ -]*\\Z')
+      - "'..' not in item.archive_dir.split('/')"
+      - "'..' not in item.source_dir.split('/')"
+  loop: "{{ postgres_standby_jobs }}"
+  when: postgres_standby_enabled
+  tags: [postgres_standby]
+
+- name: Require complete credentials and a bucket for each upload target
+  ansible.builtin.assert:
+    that:
+      - item.name | default('') is match('^[A-Za-z_][A-Za-z0-9_]*\\Z')
+      - item.bucket | default('') | trim | length > 0
+      - item.access_key | default('') | trim | length > 0
+      - item.secret_key | default('') | trim | length > 0
+  loop: "{{ postgres_standby_s3_targets }}"
+  no_log: true
+  when: postgres_standby_enabled
+  tags: [postgres_standby]
+
+- name: Install postgres_standby packages (rsync)
+  ansible.builtin.apt:
+    name: "{{ postgres_standby_packages }}"
+    state: present
+    update_cache: true
+  when:
+    - postgres_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Install awscli for Tier-2 S3 uploads
+  ansible.builtin.apt:
+    name: awscli
+    state: present
+  when:
+    - postgres_standby_enabled
+    - postgres_standby_s3_targets | length > 0
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Ensure root .ssh directory exists
+  ansible.builtin.file:
+    path: "{{ postgres_standby_ssh_key | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when:
+    - postgres_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Generate the dedicated pull keypair
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -q
+      - -t
+      - ed25519
+      - -N
+      - ""
+      - -C
+      - postgres-standby-pull
+      - -f
+      - "{{ postgres_standby_ssh_key }}"
+    creates: "{{ postgres_standby_ssh_key }}"
+  when:
+    - postgres_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Read the pull public key
+  ansible.builtin.slurp:
+    src: "{{ postgres_standby_ssh_key }}.pub"
+  register: postgres_standby_pubkey
+  when:
+    - postgres_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Show the public key to authorise on each source guest
+  ansible.builtin.debug:
+    msg: >-
+      Authorize this public key on each source:
+      {{ (postgres_standby_pubkey.content | default('', true)) | b64decode | trim }}
+  when:
+    - postgres_standby_enabled
+    - postgres_standby_pubkey.content is defined
+  tags:
+    - postgres_standby
+
+- name: Ensure log directory exists
+  ansible.builtin.file:
+    path: "{{ postgres_standby_log_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when:
+    - postgres_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Ensure archive directories exist
+  ansible.builtin.file:
+    path: "{{ item.archive_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop: "{{ postgres_standby_jobs }}"
+  loop_control:
+    label: "{{ item.archive_dir }}"
+  when:
+    - postgres_standby_enabled
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Render the Tier-2 S3 credentials file
+  ansible.builtin.template:
+    src: postgres-standby-s3.env.j2
+    dest: "{{ postgres_standby_s3_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: postgres_standby_enabled
+  tags:
+    - postgres_standby
+
+- name: Deploy the standby sync script
+  ansible.builtin.template:
+    src: postgres-standby-sync.sh.j2
+    dest: /usr/local/bin/postgres-standby-sync.sh
+    owner: root
+    group: root
+    mode: "0700"
+  no_log: true
+  when: postgres_standby_enabled
+  tags:
+    - postgres_standby
+
+- name: Render the standby service unit
+  ansible.builtin.template:
+    src: postgres-standby.service.j2
+    dest: /etc/systemd/system/postgres-standby.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: postgres_standby_enabled
+  notify: Reload systemd daemon
+  tags:
+    - postgres_standby
+
+- name: Render the standby timer unit
+  ansible.builtin.template:
+    src: postgres-standby.timer.j2
+    dest: /etc/systemd/system/postgres-standby.timer
+    owner: root
+    group: root
+    mode: "0644"
+  when: postgres_standby_enabled
+  notify: Reload systemd daemon
+  tags:
+    - postgres_standby
+
+- name: Reload systemd before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the standby timer
+  ansible.builtin.systemd_service:
+    name: postgres-standby.timer
+    enabled: true
+    state: started
+  when:
+    - postgres_standby_enabled
+    - postgres_standby_jobs | length > 0
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Check whether the standby timer unit is present
+  ansible.builtin.stat:
+    path: /etc/systemd/system/postgres-standby.timer
+  register: postgres_standby_timer_unit
+  when:
+    - postgres_standby_enabled
+    - postgres_standby_jobs | length == 0
+  tags:
+    - postgres_standby
+
+- name: Stop and disable the standby timer when no jobs are declared
+  ansible.builtin.systemd_service:
+    name: postgres-standby.timer
+    enabled: false
+    state: stopped
+  when:
+    - postgres_standby_enabled
+    - postgres_standby_jobs | length == 0
+    - postgres_standby_timer_unit.stat.exists | default(false)
+    - ansible_facts.virtualization_type != 'docker'
+  tags:
+    - postgres_standby
+
+- name: Run the standby sync now (opt-in seed/refresh)
+  ansible.builtin.systemd_service:
+    name: postgres-standby.service
+    state: started
+  when:
+    - postgres_standby_enabled
+    - postgres_standby_jobs | length > 0
+    - postgres_standby_run_now | bool
+    - ansible_facts.virtualization_type != 'docker'
+  changed_when: true
+  tags:
+    - postgres_standby
