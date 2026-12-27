@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.23.0...v0.23.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **nas_storage:** render a share that does not set browsable ([#98](https://github.com/jpe-ansible/ansible-collection-platform/issues/98)) ([1f57599](https://github.com/jpe-ansible/ansible-collection-platform/commit/1f57599f44a1ad2c774540dd40586ad607693076))
+
 ## [0.23.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.22.0...v0.23.0) (2026-12-27)
 
 
