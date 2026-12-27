@@ -103,6 +103,21 @@ class StatusCollector(unittest.TestCase):
         self.assertEqual(by_job["verify-pve-backups-verify"][0], "ok")
         self.assertEqual(by_job["prune-pve-backups-prune"], ["fail", "-1"])
 
+    def test_running_task_leaves_the_last_finished_result(self):
+        now = int(time.time())
+        running = {
+            "worker_type": "verificationjob",
+            "worker_id": "backup:pve-backups-verify",
+            "starttime": now - 600,
+        }
+        for status, outcome in (("OK", "ok"), ("verification failed", "fail")):
+            with self.subTest(last_status=status):
+                finished = dict(running, status=status, starttime=now - 7300, endtime=now - 7200)
+                rows = self.run_collector(json.dumps([running, finished]))
+                by_job = {row[3]: row[5:] for row in rows}
+                self.assertEqual(by_job["verify-pve-backups-verify"][0], outcome)
+                self.assertGreaterEqual(int(by_job["verify-pve-backups-verify"][1]), 7200)
+
     def test_snapshot_older_than_max_age_reports_fail(self):
         defaults = load_yaml(ROLE / "defaults" / "main.yml")
         self.assertEqual(defaults["proxmox_backup_server_snapshot_max_age_hours"], 26)
