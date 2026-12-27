@@ -1,0 +1,17 @@
+{%- if not ssh_ca_trust_host_cert_present -%}
+{{ true }}
+{%- else -%}
+{%- set expiry_group = ssh_ca_trust_host_cert_probe_text | regex_search('Valid: from \S+ to (\S+)', '\\1') -%}
+{%- set expiry_str = (expiry_group | first) if expiry_group else '' -%}
+{%- if expiry_str | length == 0 -%}
+{%- set expiring_soon = true -%}
+{%- else -%}
+{%- set now_dt = ssh_ca_trust_host_cert_now | to_datetime('%Y-%m-%dT%H:%M:%S') -%}
+{%- set expiry_dt = expiry_str | to_datetime('%Y-%m-%dT%H:%M:%S') -%}
+{%- set expiring_soon = (expiry_dt - now_dt).days < ssh_ca_trust_host_cert_renew_before_days -%}
+{%- endif -%}
+{%- set principal_pattern = '(?m)^\s*' ~ (ssh_ca_trust_host_cert_expected_principal | regex_escape) ~ '\s*$' -%}
+{%- set has_principal = (ssh_ca_trust_host_cert_probe_text | regex_search(principal_pattern)) is not none -%}
+{%- set ca_matches = ssh_ca_trust_ca_trust_fetched_fp in ssh_ca_trust_host_cert_probe_text -%}
+{{ expiring_soon or (not has_principal) or (not ca_matches) }}
+{%- endif -%}

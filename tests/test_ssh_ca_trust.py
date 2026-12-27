@@ -1,0 +1,114 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from role_task_support import evaluate
+
+
+ROLE = Path(__file__).resolve().parents[1] / "roles/ssh_ca_trust"
+TASKS = yaml.safe_load((ROLE / "tasks/main.yml").read_text(encoding="utf-8"))
+
+
+def tasks(filename):
+    return yaml.safe_load((ROLE / f"tasks/{filename}.yml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("key, value", [
+    ("rollout_enabled", False), ("ca_fingerprint", ""), ("bao_addr", ""), ("mount", ""), ("principals", {}),
+    ("vm_principals", {}), ("lxc_principals", {}), ("lxc_exec_timeout", 0), ("host_admin_user", ""),
+    ("host_admin_user", "root"), ("host_admin_user", "deploy"), ("host_admin_guest_tags", ["selected"]),
+    ("host_cert_role", ""), ("host_cert_domain", ""), ("host_cert_fqdn", ""), ("host_cert_bao_token", ""),
+    ("host_cert_renew_before", "45"), ("host_cert_renew_before", "45d"),
+])
+def test_refuse_incomplete_trust_before_writing(key, value):
+    logins = {"deploy": ["automation"]}
+    inputs = dict(rollout_enabled=True, ca_fingerprint="pin", bao_addr="fixture", mount="ca", principals=logins,
+                  manage_lxc=True, manage_vms=True, vm_principals=logins, lxc_principals=logins, lxc_exec_timeout=60,
+                  host_admin_user="admin", host_admin_guest_tags=[], host_admin_principals=[],
+                  host_cert_enabled=True, host_cert_domain="example.test", host_cert_fqdn="fixture.example.test",
+                  host_cert_role="fixture", host_cert_bao_token="fixture", host_cert_renew_before="45d")
+    inputs[key] = value
+    assert evaluate(TASKS[0]["ansible.builtin.assert"]["that"], **{f"ssh_ca_trust_{k}": v for k, v in inputs.items()}) == (value == "45d")
+
+
+@pytest.mark.parametrize("user, principals", [
+    ("../root", ["automation"]), ("root", []), ("root", "automation"), ("root", ["a\nb"]), ("root", ["automation"]),
+])
+def test_logins_require_a_single_filename_and_explicit_principals(user, principals):
+    allowed = evaluate(TASKS[1]["ansible.builtin.assert"]["that"], item={"key": user, "value": principals})
+    assert allowed == (user == "root" and principals == ["automation"])
+
+
+def test_recovery_key_clock_and_pin_precede_trust_changes():
+    clock, recovery, pin = [next(t for t in TASKS if t["name"].startswith(prefix))
+                            for prefix in ("Assert the host clock", "Assert a static recovery", "Verify the fetched")]
+    assert not evaluate(clock["block"][0]["until"], ssh_ca_trust_ntp={"stdout": "no"})
+    assert "ansible.builtin.fail" in clock["rescue"][0]
+    assert evaluate(recovery["failed_when"], ssh_ca_trust_static_keys={"stdout": "0"})
+    assert not evaluate(pin["ansible.builtin.assert"]["that"], ssh_ca_trust_fetched_fp={"stdout": "different"}, ssh_ca_trust_ca_fingerprint="pin")
+    assert TASKS.index(clock) < TASKS.index(recovery) < TASKS.index(pin) < next(i for i, t in enumerate(TASKS) if "ansible.builtin.copy" in t)
+
+
+@pytest.mark.parametrize("target", ["host_cert", "lxc_host_cert", "vm_host_cert"])
+def test_only_controller_can_send_signing_token(target):
+    signing, = [t for t in tasks(target) if "ansible.builtin.uri" in t]
+    assert signing["no_log"] and signing["delegate_to"] == "localhost" and not signing["become"]
+    assert signing["ansible.builtin.uri"]["follow_redirects"] == "none"
+    assert not signing["ansible.builtin.uri"]["use_proxy"]
+
+
+@pytest.mark.parametrize("missing", [
+    "trustedusercakeys ca", "authorizedprincipalsfile principals/%u", "hostcertificate cert",
+    "passwordauthentication no", "kbdinteractiveauthentication no", "kexalgorithms first,second",
+    "ciphers aes128-ctr", "macs hmac-sha1", "",
+])
+def test_effective_configuration_refuses_missing_or_overridden_directives(missing):
+    lines = ["trustedusercakeys ca", "authorizedprincipalsfile principals/%u", "hostcertificate cert",
+             "passwordauthentication no", "kbdinteractiveauthentication no", "kexalgorithms first,second"]
+    if missing in lines:
+        lines.remove(missing)
+    elif missing:
+        lines.append(missing)
+    guard = next(t for t in TASKS if t["name"].startswith("Assert the effective sshd"))
+    assert evaluate(guard["ansible.builtin.assert"]["that"], ssh_ca_trust_effective={"stdout": "\n".join(lines), "stdout_lines": lines},
+                    ssh_ca_trust_ca_file="ca", ssh_ca_trust_principals_dir="principals", ssh_ca_trust_host_cert_enabled=True,
+                    ssh_ca_trust_host_cert_path="cert", ssh_ca_trust_kex_enabled=True, ssh_ca_trust_kex_subset=["first", "second"],
+                    ansible_check_mode=False) == (not missing)
+
+
+@pytest.mark.parametrize("name, kernel, rc, output", [
+    ("other", "linux", 0, '{"exitcode": 0}'), ("debian", "", 0, '{"exitcode": 0}'),
+    ("debian", "linux", 1, ""), ("debian", "linux", 0, "{}"), ("debian", "linux", 0, '{"exitcode": 0}'),
+])
+def test_guest_push_requires_confirmed_os_and_successful_exec(name, kernel, rc, output):
+    allowed = evaluate(tasks("vm_guest")[-1]["when"], ssh_ca_trust_vm_osinfo={"kernel-release": kernel}, ssh_ca_trust_vm_os_name=name,
+                       ssh_ca_trust_vm_guest_exec={"rc": rc, "stdout": output})
+    assert allowed == (name == "debian" and kernel == "linux" and rc == 0 and output == '{"exitcode": 0}')
+
+
+def test_check_mode_never_writes_or_rolls_back_vm_files():
+    for task in tasks("vm_file"):
+        if "failed_when" in task:
+            assert not evaluate(task["when"], ssh_ca_trust_vm_file_needs_write=True, ssh_ca_trust_vm_file_present=True, ansible_check_mode=True)
+    transaction = next(t for t in tasks("vm_push") if "rescue" in t)
+    assert not evaluate(transaction["rescue"][0]["when"], ansible_check_mode=True)
+    assert "ansible.builtin.fail" in transaction["rescue"][1]
+
+
+@pytest.mark.parametrize("probe, timeouts, allowed", [({}, [], False), ({"1": "prior"}, ["1"], False), ({"1": "prior"}, [], True)])
+def test_push_requires_a_complete_probe_and_no_install_timeout(probe, timeouts, allowed):
+    assert evaluate(tasks("lxc_push")[0]["when"], ssh_ca_trust_host_cert_enabled=True, item="1",
+                    ssh_ca_trust_lxc_host_cert_pre_fp=probe, ssh_ca_trust_lxc_install_timeout_ctids=timeouts) == allowed
+
+
+@pytest.mark.parametrize("name, token", [("", "fixture"), ("fixture", ""), ("fixture", "fixture")])
+def test_vm_signing_requires_a_node_supplied_name_and_controller_token(name, token):
+    assert evaluate(tasks("vm_host_cert")[1]["ansible.builtin.assert"]["that"], ssh_ca_trust_vm_host_cert_name=name,
+                    ssh_ca_trust_host_cert_bao_token=token) == bool(name and token)
+
+
+@pytest.mark.parametrize("marker", ["", "error", "PRESENT:644:root:root", "MISSING"])
+def test_vm_files_need_a_recognized_state_before_replacement(marker):
+    assert evaluate(tasks("vm_file")[1]["ansible.builtin.assert"]["that"],
+                    ssh_ca_trust_vm_file_read={"stdout": '{"out-data": "' + marker + '"}'}) == marker.startswith(("PRESENT:", "MISSING"))

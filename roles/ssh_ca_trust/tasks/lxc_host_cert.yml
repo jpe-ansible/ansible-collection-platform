@@ -1,0 +1,88 @@
+---
+- name: Probe each running container's host key and existing host certificate
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      timeout --kill-after=5s {{ ssh_ca_trust_lxc_exec_timeout | int }}s /bin/bash /dev/fd/3 3<<'LXC_EXEC'
+      set -o pipefail
+      {% set nixos = ssh_ca_trust_lxc_nixos[item | string] | default(false) %}
+      {% set fp_files = ssh_ca_trust_lxc_fingerprint_files_nixos if nixos else ssh_ca_trust_fingerprint_files %}
+      {% if nixos %}
+      gx=(pct exec {{ item }} -- /run/current-system/sw/bin/env PATH=/run/current-system/sw/bin)
+      {% else %}
+      gx=(pct exec {{ item }} --)
+      {% endif %}
+      hostname=$(awk -F': ' '/^\[/{exit} $1=="hostname"{print $2; exit}' /etc/pve/lxc/{{ item }}.conf)
+      guest=$("${gx[@]}" sh -c '
+        key=$(head -n 1 /etc/ssh/ssh_host_ed25519_key.pub)
+        printf "PUBKEY=%s\n" "$key"
+        [ -n "$key" ] || exit 0
+        if [ -f {{ ssh_ca_trust_host_cert_path }} ]; then
+          printf "PRESENT=1\nPROBE_B64=%s\n" "$(ssh-keygen -Lf {{ ssh_ca_trust_host_cert_path }} | base64 | tr -d "\n")"
+        else
+          printf "PRESENT=0\nPROBE_B64=\n"
+        fi
+        printf "PREFP=%s\n" "$(cat {{ fp_files }} 2>/dev/null | md5sum)"
+      ' | grep -E '^(PUBKEY|PRESENT|PROBE_B64|PREFP)=')
+      printf 'HOSTNAME=%s\n%s\n' "${hostname:-CT{{ item }}}" "$guest"
+      LXC_EXEC
+  loop: "{{ ssh_ca_trust_lxc_running }}"
+  register: ssh_ca_trust_lxc_host_cert_probe
+  failed_when: ssh_ca_trust_lxc_host_cert_probe.rc not in [0, 124, 137]
+  changed_when: false
+  check_mode: false
+
+- name: Decide which running containers need a (re)signed host certificate
+  ansible.builtin.include_tasks: lxc_host_cert_decide.yml
+
+- name: Sign new host certificates for containers that need one (controller)
+  ansible.builtin.uri:
+    url: "{{ ssh_ca_trust_bao_addr }}/v1/{{ ssh_ca_trust_mount }}/sign/{{ ssh_ca_trust_host_cert_role }}"
+    method: POST
+    follow_redirects: none
+    use_proxy: false
+    headers:
+      X-Vault-Token: "{{ ssh_ca_trust_host_cert_bao_token }}"
+    body_format: json
+    body:
+      cert_type: host
+      public_key: "{{ item.pubkey }}"
+      valid_principals: "{{ item.principal }}"
+    return_content: true
+  delegate_to: localhost
+  become: false
+  register: ssh_ca_trust_lxc_host_cert_signed
+  no_log: true
+  loop: "{{ ssh_ca_trust_lxc_host_cert_decisions | default([]) | selectattr('needs_signing') | list }}"
+  loop_control:
+    label: "{{ item.ctid }}"
+
+- name: Install each signed host certificate into its container (pct)
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      timeout --kill-after=5s {{ ssh_ca_trust_lxc_exec_timeout | int }}s /bin/bash /dev/fd/3 3<<'LXC_EXEC'
+      set -euo pipefail
+      {% if ssh_ca_trust_lxc_nixos[item.item.ctid | string] | default(false) %}
+      gx=(pct exec {{ item.item.ctid }} -- /run/current-system/sw/bin/env PATH=/run/current-system/sw/bin)
+      {% else %}
+      gx=(pct exec {{ item.item.ctid }} --)
+      {% endif %}
+      printf '%s' {{ item.json.data.signed_key | quote }} \
+        | "${gx[@]}" tee {{ ssh_ca_trust_host_cert_path }} > /dev/null
+      "${gx[@]}" chmod 0644 {{ ssh_ca_trust_host_cert_path }}
+      LXC_EXEC
+  loop: "{{ ssh_ca_trust_lxc_host_cert_signed.results | default([]) | selectattr('json', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item.ctid }}"
+  register: ssh_ca_trust_lxc_host_cert_install
+  failed_when: ssh_ca_trust_lxc_host_cert_install.rc not in [0, 124, 137]
+  changed_when: ssh_ca_trust_lxc_host_cert_install.rc == 0
+
+- name: Warn about containers whose host certificate install timed out
+  ansible.builtin.debug:
+    msg: "WARNING: LXC {{ item.item.item.ctid }} host certificate install timed out. Skipping CA trust push."
+  loop: "{{ ssh_ca_trust_lxc_host_cert_install.results }}"
+  loop_control:
+    label: "{{ item.item.item.ctid }}"
+  when: item.rc | default(0) in [124, 137]

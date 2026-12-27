@@ -1,0 +1,298 @@
+---
+
+- name: Verify the pct push renders per-OS exec forms (stubbed pct)
+  hosts: all
+  become: false
+  gather_facts: false
+
+  vars:
+    ssh_ca_trust_pct_stub_dir: /var/tmp/ssh-ca-trust-pct-stub
+    ssh_ca_trust_lxc_exec_timeout: 5
+    ssh_ca_trust_lxc_test_ca_pub: >-
+      ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMc4shG4OO1GtC46CMVsOK8Tz7kuEGWX0xutfFYBjLth
+      molecule-test-ca-throwaway-key-not-a-real-ca
+    ssh_ca_trust_fetched:
+      content: "{{ ssh_ca_trust_lxc_test_ca_pub }}"
+    containers_from_tofu: {}
+    ssh_ca_trust_lxc_principals:
+      root: [ansible, semaphore]
+    ssh_ca_trust_host_admin_user: fixture-admin
+    ssh_ca_trust_host_cert_domain: example.test
+    ssh_ca_trust_host_cert_now: "2026-01-01T00:00:00"
+    ssh_ca_trust_fetched_fp: {stdout: "SHA256:fixture"}
+    ssh_ca_trust_bao_addr: ""
+    ssh_ca_trust_host_cert_bao_token: ""
+
+  environment:
+    PATH: "{{ ssh_ca_trust_pct_stub_dir }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    PCT_STUB_LOG: "{{ ssh_ca_trust_pct_stub_dir }}/commands.log"
+    PCT_STUB_ROOT: "{{ ssh_ca_trust_pct_stub_dir }}/root"
+    PCT_GUEST_BIN: "{{ ssh_ca_trust_pct_stub_dir }}/bin/guest-bin"
+    PCT_SHIM_LIB: "{{ ssh_ca_trust_pct_stub_dir }}/bin/shim-lib.sh"
+
+  tasks:
+    - name: Create the stub directory layout
+      ansible.builtin.file:
+        path: "{{ ssh_ca_trust_pct_stub_dir }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - bin
+        - bin/guest-bin
+        - root
+        - root/401/guest
+        - root/402/guest
+        - root/403/guest
+
+    - name: Create the stub command log
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/commands.log"
+        content: ""
+        mode: "0644"
+
+    - name: Write the pct stub
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/bin/pct"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          set -u
+          printf '%s\n' "${0##*/} $*" >> "$PCT_STUB_LOG"
+          op=${1-}
+          ct=${2-}
+          case "$op" in
+              list)
+                  printf '%s\n' 'VMID       Status     Lock         Name'
+                  printf '%s\n' '400        running                 stuck-ct'
+                  printf '%s\n' '401        running                 nixos-ct'
+                  printf '%s\n' '402        running                 debian-ct'
+                  printf '%s\n' '403        running                 nixos-undeployed'
+                  ;;
+              exec)
+                  if [ "$ct" = "400" ]; then exec sleep 30; fi
+                  shift 2
+                  if [ "${1-}" != "--" ]; then
+                      printf '%s\n' 'pct stub: expected "--" after the vmid' >&2
+                      exit 64
+                  fi
+                  shift
+                  if [ "${1-}" = "/run/current-system/sw/bin/env" ]; then
+                      if [ "${2-}" != "PATH=/run/current-system/sw/bin" ]; then
+                          printf '%s\n' 'pct stub: unexpected env form' >&2
+                          exit 65
+                      fi
+                      shift 2
+                  fi
+                  export PCT_GUEST_ROOT="$PCT_STUB_ROOT/$ct/guest"
+                  export PCT_SSHD_T="$PCT_STUB_ROOT/$ct/sshd-T.txt"
+                  PATH="$PCT_GUEST_BIN:$PATH"
+                  export PATH
+                  if [ "${1-}" = "sh" ]; then
+                      [ "${2-}" = "-c" ] || exit 66
+                      /bin/sh -c "${3-}"
+                  else
+                      "$@"
+                  fi
+                  ;;
+              *) exit 2 ;;
+          esac
+
+    - name: Create the node's container config directory
+      ansible.builtin.file:
+        path: /etc/pve/lxc
+        state: directory
+        mode: "0755"
+
+    - name: Write the node's container config files, each with a snapshot section
+      ansible.builtin.copy:
+        dest: "/etc/pve/lxc/{{ item.id }}.conf"
+        mode: "0644"
+        content: |
+          arch: amd64
+          hostname: {{ item.name }}
+          ostype: {{ item.os }}
+
+          [before]
+          hostname: snapshot-name
+          ostype: alpine
+      loop:
+        - {id: 400, name: stuck-ct, os: debian}
+        - {id: 401, name: nixos-ct, os: nixos}
+        - {id: 402, name: debian-ct, os: debian}
+        - {id: 403, name: nixos-undeployed, os: nixos}
+
+    - name: Write the guest-path shim helper
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/bin/shim-lib.sh"
+        mode: "0644"
+        content: |
+          mapped=
+          for shim_arg in "$@"; do
+              case "$shim_arg" in
+                  /*) shim_arg="$PCT_GUEST_ROOT$shim_arg" ;;
+              esac
+              mapped="$mapped '$shim_arg'"
+          done
+          eval "set --$mapped"
+
+    - name: Write the guest-bin shims
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/bin/guest-bin/{{ item }}"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          . "$PCT_SHIM_LIB"
+          exec /bin/{{ item }} "$@"
+      loop: [cat, head, tee, mkdir, chmod, mv, rm]
+
+    - name: Write the sshd stub
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/bin/guest-bin/sshd"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          case "${1-}" in
+              -t) exit 0 ;;
+              -T) /bin/cat "$PCT_SSHD_T" ;;
+              *) exit 2 ;;
+          esac
+
+    - name: Write the systemctl stub
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/bin/guest-bin/systemctl"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          printf '%s\n' "$*" >> "$PCT_STUB_LOG"
+          exit 0
+
+    - name: Write the NixOS container's effective-config fixture
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/root/401/sshd-T.txt"
+        mode: "0644"
+        content: |
+          port 22
+          passwordauthentication no
+          kbdinteractiveauthentication no
+          trustedusercakeys /etc/ssh/trusted-user-ca-keys.pem
+          authorizedprincipalsfile /etc/ssh/principals/%u
+
+    - name: Write the Debian container's effective-config fixture
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/root/402/sshd-T.txt"
+        mode: "0644"
+        content: |
+          port 22
+          passwordauthentication no
+          kbdinteractiveauthentication no
+          trustedusercakeys /etc/ssh/trusted-user-ca-keys.pem
+          authorizedprincipalsfile /etc/ssh/principals/%u
+          allowusers root
+
+    - name: Write the not-yet-deployed NixOS container's effective-config fixture
+      ansible.builtin.copy:
+        dest: "{{ ssh_ca_trust_pct_stub_dir }}/root/403/sshd-T.txt"
+        mode: "0644"
+        content: |
+          port 22
+          passwordauthentication yes
+
+    - name: Run the role's pct push against the stub (NixOS + Debian containers)
+      ansible.builtin.include_role:
+        name: ssh_ca_trust
+        tasks_from: lxc.yml
+
+    - name: Fetch the stubbed pct command log
+      ansible.builtin.slurp:
+        src: "{{ ssh_ca_trust_pct_stub_dir }}/commands.log"
+      register: ssh_ca_trust_pct_log_raw
+
+    - name: Read the stubbed pct command log
+      ansible.builtin.set_fact:
+        ssh_ca_trust_pct_log: "{{ (ssh_ca_trust_pct_log_raw.content | b64decode).splitlines() }}"
+
+    - name: Assert every NixOS-container exec runs through the current-system PATH
+      vars:
+        ssh_ca_trust_nixos_execs: "{{ ssh_ca_trust_pct_log | select('match', '^pct exec 401 -- ') | list }}"
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_nixos_execs | length > 0
+          - >-
+            (ssh_ca_trust_nixos_execs
+            | reject('search', '/run/current-system/sw/bin/env PATH=/run/current-system/sw/bin')
+            | list) == []
+        success_msg: "{{ ssh_ca_trust_nixos_execs | length }} NixOS execs, all PATH-providing"
+
+    - name: Assert the NixOS container never sees the drop-in or a staged validate
+      ansible.builtin.assert:
+        that:
+          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .*99-openbao-ca\.conf') | list) == []
+          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .*sshd_config\.d') | list) == []
+          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .*sshd -t -f') | list) == []
+          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .* mv ') | list) == []
+        fail_msg: "{{ ssh_ca_trust_pct_log }}"
+
+    - name: Assert the NixOS container validates the live config and restarts sshd on change
+      vars:
+        ssh_ca_trust_nixos_sshd_t: "{{ ssh_ca_trust_pct_log | select('match', '^pct exec 401 -- .* sshd -t$') | list }}"
+        ssh_ca_trust_nixos_sshd_t_cap: >-
+          {{ ssh_ca_trust_pct_log | select('match', '^pct exec 401 -- .* sshd -T$') | list }}
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_nixos_sshd_t | length == 1
+          - ssh_ca_trust_nixos_sshd_t_cap | length == 1
+          - "'try-restart sshd' in ssh_ca_trust_pct_log"
+          - (ssh_ca_trust_pct_log | select('search', '^pct exec 401 .*try-restart ssh ') | list) == []
+        fail_msg: "{{ ssh_ca_trust_pct_log }}"
+
+    - name: Assert the Debian container keeps its exact existing command stream
+      vars:
+        ssh_ca_trust_debian_execs: "{{ ssh_ca_trust_pct_log | select('match', '^pct exec 402 -- ') | list }}"
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_debian_execs | length > 0
+          - (ssh_ca_trust_debian_execs | select('search', 'sw/bin/env') | list) == []
+          - >-
+            (ssh_ca_trust_debian_execs
+            | select('search', 'mkdir -p /etc/ssh/principals /etc/ssh/sshd_config\.d') | list) | length == 1
+          - >-
+            (ssh_ca_trust_debian_execs
+            | select('search', 'tee /etc/ssh/sshd_config\.d/99-openbao-ca\.conf\.new') | list) | length == 1
+          - >-
+            (ssh_ca_trust_debian_execs
+            | select('search', 'sshd -t -f /etc/ssh/sshd_config\.d/99-openbao-ca\.conf\.new') | list) | length == 1
+          - >-
+            (ssh_ca_trust_debian_execs
+            | select('search', 'mv /etc/ssh/sshd_config\.d/99-openbao-ca\.conf\.new'
+            ~ ' /etc/ssh/sshd_config\.d/99-openbao-ca\.conf$') | list) | length == 1
+          - "'try-restart ssh' in ssh_ca_trust_pct_log"
+        fail_msg: "{{ ssh_ca_trust_pct_log }}"
+
+    - name: Assert the undeployed NixOS container was recorded NOT READY without failing
+      vars:
+        ssh_ca_trust_403_result: "{{ ssh_ca_trust_lxc_push.results | selectattr('item', 'equalto', '403') | first }}"
+      ansible.builtin.assert:
+        that:
+          - not (ssh_ca_trust_403_result.failed | default(false))
+          - "'READY=0' in ssh_ca_trust_403_result.stdout"
+          - "'NOT_READY 403' in ssh_ca_trust_403_result.stderr"
+          - "'trustedusercakeys /etc/ssh/trusted-user-ca-keys.pem' in ssh_ca_trust_403_result.stderr"
+        fail_msg: "{{ ssh_ca_trust_pct_log }}"
+
+    - name: Assert the CA trust push timed out for the stuck container
+      vars:
+        ssh_ca_trust_400_result: "{{ ssh_ca_trust_lxc_push.results | selectattr('item', 'equalto', '400') | first }}"
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_400_result.rc == 124
+          - "'READY=1' not in ssh_ca_trust_400_result.stdout"
+
+    - name: Assert remaining containers converged and readiness was recorded per container
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_lxc_push.changed | bool
+          - "ssh_ca_trust_lxc_ready == {'400': false, '401': true, '402': true, '403': false}"
+        fail_msg: "{{ ssh_ca_trust_lxc_push.results | map(attribute='stdout', default='') | list }}"
+
+    - name: Verify the host certificate probe against the same stub
+      ansible.builtin.include_tasks: tasks/verify_lxc_probe.yml

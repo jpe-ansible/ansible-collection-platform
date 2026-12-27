@@ -15,6 +15,7 @@ dependencies:
   community.general: "*"
   community.hashi_vault: "*"
   community.postgresql: "*"
+  community.proxmox: "*"
 tags:
   - ansible
   - infrastructure

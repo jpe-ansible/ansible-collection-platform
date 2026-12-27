@@ -1,90 +1,156 @@
 ---
 argument_specs:
   main:
-    short_description: Trust a pinned SSH client certificate authority.
-    description:
-      - Fetch the CA public key from OpenBao, verify it against a pinned
-        fingerprint, install the trust file and the per-user principals
-        files, and validate the effective sshd configuration before reloading
-        it. The role is a no-op unless rollout is enabled and a fingerprint
-        is set.
+    short_description: Distribute pinned SSH trust and validate guest access.
     options:
       ssh_ca_trust_rollout_enabled:
         type: bool
         default: false
-        description:
-          - Explicitly enable the rollout for this host group; together with
-            a pinned CA fingerprint this gates the whole role.
+        description: "Permit rollout when a CA fingerprint is pinned."
       ssh_ca_trust_enabled:
         type: bool
-        description:
-          - Whether the role is active; derived as true only when a pinned CA
-            fingerprint exists and rollout is enabled.
+        description: "Activation gate derived from the pin and rollout switch."
       ssh_ca_trust_bao_addr:
         type: str
-        description:
-          - Address of OpenBao the role fetches the CA public key from;
-            derived from the BAO_ADDR environment variable, falling back to
-            VAULT_ADDR and then to empty.
+        description: "OpenBao endpoint from BAO_ADDR or VAULT_ADDR."
       ssh_ca_trust_mount:
         type: str
-        default: ssh-client-ca
-        description:
-          - OpenBao mount that serves the CA public key.
+        default: ""
+        description: "Caller-supplied SSH CA mount."
       ssh_ca_trust_ca_fingerprint:
         type: str
-        description:
-          - Pinned CA public key fingerprint in ssh-keygen SHA256 form;
-            derived from the SSH_CA_FINGERPRINT environment variable and
-            empty when unset, which leaves the role a no-op.
+        description: "Expected SSH public key fingerprint from SSH_CA_FINGERPRINT."
       ssh_ca_trust_extra_ca_keys:
         type: list
         elements: str
         default: []
-        description:
-          - Additional CA public keys appended after the fetched key, used
-            when rotating the CA.
+        description: "Additional CA public keys for rotation."
       ssh_ca_trust_principals:
         type: dict
-        default:
-          debian:
-            - ansible
-            - semaphore
-        description:
-          - Map of principal names to the login users allowed to present
-            them; one principals file is written per key.
+        default: {}
+        description: "Map each local login to the list of principals authorized to use it."
+      ssh_ca_trust_manage_lxc:
+        type: bool
+        default: true
+        description: "Push trust into running local containers."
+      ssh_ca_trust_lxc_exec_timeout:
+        type: int
+        default: 60
+        description: "Positive timeout in seconds for each container operation."
+      ssh_ca_trust_lxc_principals:
+        type: dict
+        default: {}
+        description: "Login map required for container management."
+      ssh_ca_trust_manage_vms:
+        type: bool
+        default: true
+        description: "Push trust to running SSH-managed Debian VMs with a responsive guest agent."
+      ssh_ca_trust_vm_principals:
+        type: dict
+        default: {}
+        description: "Login map required for VM management."
+      ssh_ca_trust_lxc_allow_users_extra:
+        type: list
+        elements: str
+        default: []
+        description: "Extra logins permitted by the container AllowUsers directive."
+      ssh_ca_trust_host_admin_user:
+        type: str
+        description: "Dedicated login required for container principal grants and revocation."
+      ssh_ca_trust_host_admin_principals:
+        type: list
+        elements: str
+        default: []
+        description: "Principals granted the dedicated login on tagged guests."
+      ssh_ca_trust_host_admin_guest_tags:
+        type: list
+        elements: str
+        default: []
+        description: "Inventory tags selecting guests for the dedicated login."
+      ssh_ca_trust_host_admin_guest_vmids:
+        type: list
+        elements: str
+        default: []
+        description: "Container IDs selected from the inventory."
+      ssh_ca_trust_lxc_ready:
+        type: dict
+        default: {}
+        description: "Per-container readiness updated after the SSH configuration check."
+      ssh_ca_trust_lxc_nixos:
+        type: dict
+        default: {}
+        description: "Container OS flags from node configuration."
       ssh_ca_trust_ca_file:
         type: path
         default: /etc/ssh/trusted-user-ca-keys.pem
-        description:
-          - File sshd reads the trusted CA public keys from.
+        description: "Path of the trusted CA key file."
       ssh_ca_trust_principals_dir:
         type: path
         default: /etc/ssh/principals
-        description:
-          - Directory holding one file per principal that lists the allowed
-            principals.
+        description: "Directory containing per-login principal files."
       ssh_ca_trust_dropin:
         type: path
         default: /etc/ssh/sshd_config.d/99-openbao-ca.conf
-        description:
-          - sshd drop-in that points sshd at the trust file and the
-            principals map.
+        description: "SSH server configuration fragment."
       ssh_ca_trust_kex_preferred:
         type: list
         elements: str
-        default:
-          - mlkem768x25519-sha256
-          - sntrup761x25519-sha512
-          - sntrup761x25519-sha512@openssh.com
-          - curve25519-sha256
-          - curve25519-sha256@libssh.org
-        description:
-          - Preferred key-exchange algorithms in preference order, written as
-            KexAlgorithms when the host's OpenSSH supports them.
+        description: "Ordered key exchange algorithms filtered against local OpenSSH support."
       ssh_ca_trust_kex_enabled:
         type: bool
         default: true
-        description:
-          - Write the supported subset of the preferred key-exchange list
-            into the sshd drop-in.
+        description: "Manage the effective SSH key exchange list."
+      ssh_ca_trust_fingerprint_files:
+        type: str
+        description: "Files compared before and after a container update."
+      ssh_ca_trust_lxc_fingerprint_files_nixos:
+        type: str
+        description: "NixOS comparison paths excluding the configuration fragment."
+      ssh_ca_trust_host_cert_enabled:
+        type: bool
+        default: false
+        description: "Issue and renew SSH host certificates."
+      ssh_ca_trust_host_cert_role:
+        type: str
+        default: ""
+        description: "Caller-supplied signing role when issuing certificates."
+      ssh_ca_trust_host_cert_renew_before:
+        type: str
+        default: 45d
+        description: "Renew when fewer than this many days remain."
+      ssh_ca_trust_host_cert_now:
+        type: str
+        description: "Local timestamp used to evaluate certificate expiry."
+      ssh_ca_trust_host_cert_path:
+        type: path
+        default: /etc/ssh/ssh_host_ed25519_key-cert.pub
+        description: "Installed host certificate file."
+      ssh_ca_trust_host_cert_domain:
+        type: str
+        default: ""
+        description: "Caller-provided domain for host certificate principals."
+      ssh_ca_trust_host_cert_fqdn:
+        type: str
+        description: "Host certificate principal derived from inventory name and domain."
+      ssh_ca_trust_host_cert_bao_token:
+        no_log: true
+        type: str
+        description: "Controller token for signing from BAO_TOKEN."
+      host_admin_user:
+        type: str
+        description: "Default dedicated administrative login."
+      containers_from_tofu:
+        type: dict
+        description: "Guest records with node, ansible_pct_vmid, fqdn and tags."
+      vms_from_tofu:
+        type: dict
+        description: "VM records with node, vmid and ansible_connection."
+      proxmox_node_name:
+        type: str
+        description: "Name used for guest selection, defaulting to the inventory name."
+      ansible_host:
+        type: str
+        description: "Connection target for tagged containers."
+      ansible_user:
+        type: str
+        description: "Connection login used for the direct guest recovery key check."

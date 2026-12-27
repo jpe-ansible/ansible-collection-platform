@@ -1,0 +1,277 @@
+---
+
+- name: Verify the per-container pct exec timeout
+  ansible.builtin.include_tasks: verify_lxc_timeout.yml
+
+- name: Fixture — a valid, non-expiring host certificate's ssh-keygen -Lf output
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_cert_test_valid_probe: |
+      /etc/ssh/ssh_host_ed25519_key-cert.pub:
+              Type: ssh-ed25519-cert-v01@openssh.com host certificate
+              Public key: ED25519-CERT SHA256:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+              Signing CA: ED25519 SHA256:AAAAtestCAfingerprintAAAA (using ssh-ed25519)
+              Key ID: "host-cert"
+              Serial: 1
+              Valid: from 2026-01-01T00:00:00 to 2026-04-01T00:00:00
+              Principals:
+                      guest.example.test
+              Critical Options: (none)
+              Extensions: (none)
+
+- name: Render the host-cert decision — absent (expect sign)
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_cert_test_absent: >-
+      {{ lookup('template', '../../../roles/ssh_ca_trust/templates/host_cert_needs_signing.j2', template_vars={
+           'ssh_ca_trust_host_cert_present': false,
+           'ssh_ca_trust_host_cert_probe_text': '',
+           'ssh_ca_trust_host_cert_expected_principal': 'guest.example.test',
+           'ssh_ca_trust_ca_trust_fetched_fp': 'SHA256:AAAAtestCAfingerprintAAAA',
+           'ssh_ca_trust_host_cert_now': '2026-01-15T00:00:00',
+           'ssh_ca_trust_host_cert_renew_before_days': 45,
+         }) | trim }}
+
+- name: Render the host-cert decision — valid, far from expiry, right principal/CA (expect keep)
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_cert_test_valid: >-
+      {{ lookup('template', '../../../roles/ssh_ca_trust/templates/host_cert_needs_signing.j2', template_vars={
+           'ssh_ca_trust_host_cert_present': true,
+           'ssh_ca_trust_host_cert_probe_text': ssh_ca_trust_host_cert_test_valid_probe,
+           'ssh_ca_trust_host_cert_expected_principal': 'guest.example.test',
+           'ssh_ca_trust_ca_trust_fetched_fp': 'SHA256:AAAAtestCAfingerprintAAAA',
+           'ssh_ca_trust_host_cert_now': '2026-01-15T00:00:00',
+           'ssh_ca_trust_host_cert_renew_before_days': 45,
+         }) | trim }}
+
+- name: Render the host-cert decision — inside the renew-before window (expect sign)
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_cert_test_expiring: >-
+      {{ lookup('template', '../../../roles/ssh_ca_trust/templates/host_cert_needs_signing.j2', template_vars={
+           'ssh_ca_trust_host_cert_present': true,
+           'ssh_ca_trust_host_cert_probe_text': ssh_ca_trust_host_cert_test_valid_probe,
+           'ssh_ca_trust_host_cert_expected_principal': 'guest.example.test',
+           'ssh_ca_trust_ca_trust_fetched_fp': 'SHA256:AAAAtestCAfingerprintAAAA',
+           'ssh_ca_trust_host_cert_now': '2026-03-20T00:00:00',
+           'ssh_ca_trust_host_cert_renew_before_days': 45,
+         }) | trim }}
+
+- name: Render the host-cert decision — wrong principal (expect sign)
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_cert_test_wrong_principal: >-
+      {{ lookup('template', '../../../roles/ssh_ca_trust/templates/host_cert_needs_signing.j2', template_vars={
+           'ssh_ca_trust_host_cert_present': true,
+           'ssh_ca_trust_host_cert_probe_text': ssh_ca_trust_host_cert_test_valid_probe,
+           'ssh_ca_trust_host_cert_expected_principal': 'other.example.test',
+           'ssh_ca_trust_ca_trust_fetched_fp': 'SHA256:AAAAtestCAfingerprintAAAA',
+           'ssh_ca_trust_host_cert_now': '2026-01-15T00:00:00',
+           'ssh_ca_trust_host_cert_renew_before_days': 45,
+         }) | trim }}
+
+- name: Render the host-cert decision — CA fingerprint no longer matches the pin (expect sign)
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_cert_test_ca_mismatch: >-
+      {{ lookup('template', '../../../roles/ssh_ca_trust/templates/host_cert_needs_signing.j2', template_vars={
+           'ssh_ca_trust_host_cert_present': true,
+           'ssh_ca_trust_host_cert_probe_text': ssh_ca_trust_host_cert_test_valid_probe,
+           'ssh_ca_trust_host_cert_expected_principal': 'guest.example.test',
+           'ssh_ca_trust_ca_trust_fetched_fp': 'SHA256:aRotatedCAfingerprintThatNoLongerMatches',
+           'ssh_ca_trust_host_cert_now': '2026-01-15T00:00:00',
+           'ssh_ca_trust_host_cert_renew_before_days': 45,
+         }) | trim }}
+
+- name: Create an empty certificate file
+  ansible.builtin.tempfile:
+    suffix: -cert.pub
+  register: ssh_ca_trust_host_cert_test_empty_file
+
+- name: Read the empty certificate with the command the VM step runs in a guest
+  vars:
+    ssh_ca_trust_host_cert_test_vm_argv: >-
+      {{ (lookup('file', '../../../roles/ssh_ca_trust/tasks/vm_host_cert.yml') | from_yaml
+          | selectattr('name', 'equalto', "Read the VM's current host-certificate validity")
+          | first)['ansible.builtin.command'].argv }}
+  ansible.builtin.command:
+    argv: "{{ (ssh_ca_trust_host_cert_test_vm_argv | list)[5:-1] + [ssh_ca_trust_host_cert_test_empty_file.path] }}"
+  register: ssh_ca_trust_host_cert_test_empty_read
+  changed_when: false
+
+- name: Render the host-cert decision — unreadable certificate (expect sign)
+  ansible.builtin.set_fact:
+    ssh_ca_trust_host_cert_test_unreadable: >-
+      {{ lookup('template', '../../../roles/ssh_ca_trust/templates/host_cert_needs_signing.j2', template_vars={
+           'ssh_ca_trust_host_cert_present': true,
+           'ssh_ca_trust_host_cert_probe_text': ssh_ca_trust_host_cert_test_empty_read.stdout,
+           'ssh_ca_trust_host_cert_expected_principal': 'guest.example.test',
+           'ssh_ca_trust_ca_trust_fetched_fp': 'SHA256:AAAAtestCAfingerprintAAAA',
+           'ssh_ca_trust_host_cert_now': '2026-01-15T00:00:00',
+           'ssh_ca_trust_host_cert_renew_before_days': 45,
+         }) | trim }}
+
+- name: Assert every host-cert renewal-decision fixture rendered the expected outcome
+  ansible.builtin.assert:
+    that:
+      - ssh_ca_trust_host_cert_test_absent == 'True'
+      - ssh_ca_trust_host_cert_test_valid == 'False'
+      - ssh_ca_trust_host_cert_test_expiring == 'True'
+      - ssh_ca_trust_host_cert_test_wrong_principal == 'True'
+      - ssh_ca_trust_host_cert_test_ca_mismatch == 'True'
+      - ssh_ca_trust_host_cert_test_unreadable == 'True'
+    fail_msg: >-
+      host_cert_needs_signing.j2 did not decide correctly: absent={{ ssh_ca_trust_host_cert_test_absent }}
+      valid={{ ssh_ca_trust_host_cert_test_valid }} expiring={{ ssh_ca_trust_host_cert_test_expiring }}
+      wrong_principal={{ ssh_ca_trust_host_cert_test_wrong_principal }}
+      ca_mismatch={{ ssh_ca_trust_host_cert_test_ca_mismatch }}
+      unreadable={{ ssh_ca_trust_host_cert_test_unreadable }}
+
+- name: Assert the host-cert principal comes from pct config, never a guest-executed hostname
+  vars:
+    ssh_ca_trust_lxc_host_cert_tasks_text: "{{ lookup('file', '../../../roles/ssh_ca_trust/tasks/lxc_host_cert.yml') }}"
+  ansible.builtin.assert:
+    that:
+      - "'-- hostname' not in ssh_ca_trust_lxc_host_cert_tasks_text"
+      - "'hostname=$(awk' in ssh_ca_trust_lxc_host_cert_tasks_text"
+    fail_msg: >-
+      tasks/lxc_host_cert.yml must derive the host-cert principal from
+      `pct config` (PVE-node-side, operator-controlled) and must never run
+      `hostname` inside the guest via `pct exec` — a compromised container
+      could otherwise choose the principal a signed host certificate is
+      issued for.
+
+- name: Run the container host-cert decision tasks against a fixture probe
+  ansible.builtin.include_role:
+    name: ssh_ca_trust
+    tasks_from: lxc_host_cert_decide
+  vars:
+    ssh_ca_trust_host_cert_domain: example.test
+    ssh_ca_trust_host_cert_renew_before: 45d
+    ssh_ca_trust_fetched_fp: {stdout: "SHA256:fixture"}
+    ssh_ca_trust_host_cert_now: "2026-01-01T00:00:00"
+    ssh_ca_trust_lxc_host_cert_probe:
+      results:
+        - item: 100
+          stdout: &healthy_probe |-
+            PUBKEY=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample root@ct
+            HOSTNAME=Ct-Example
+            PRESENT=0
+            PROBE_B64=
+            PREFP=d41d8cd98f00b204e9800998ecf8427e  -
+        - item: 101
+          stdout: |-
+            PUBKEY=
+            HOSTNAME=no-key
+            PRESENT=0
+            PREFP=absent
+        - item: 102
+          rc: 124
+          stdout: *healthy_probe
+        - item: 103
+          stdout: |-
+            HOSTNAME=no-key-field
+            PRESENT=0
+            PREFP=absent
+        - item: 104
+          stdout: |-
+            PUBKEY=ssh-ed25519 fixture
+            HOSTNAME=
+            PRESENT=0
+            PREFP=absent
+        - item: 105
+          stdout: |-
+            PUBKEY=ssh-ed25519 fixture
+            HOSTNAME=no-fingerprint-field
+            PRESENT=0
+        - item: 106
+          stdout: |-
+            PUBKEY=ssh-ed25519 fixture
+            HOSTNAME=no-present-value
+            PRESENT=
+            PREFP=absent
+
+- name: Assert only the healthy fixture container has a signing decision
+  ansible.builtin.assert:
+    that:
+      - ssh_ca_trust_lxc_host_cert_decisions | length == 1
+      - ssh_ca_trust_lxc_host_cert_decisions[0].ctid == 100
+      - ssh_ca_trust_lxc_host_cert_decisions[0].pubkey == 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample root@ct'
+      - ssh_ca_trust_lxc_host_cert_decisions[0].principal == 'ct-example.example.test'
+      - ssh_ca_trust_lxc_host_cert_decisions[0].needs_signing | bool
+      - "ssh_ca_trust_lxc_host_cert_pre_fp == {100: 'd41d8cd98f00b204e9800998ecf8427e'}"
+    fail_msg: >-
+      tasks/lxc_host_cert_decide.yml must capture the whole public key line,
+      build the lowercase principal from HOSTNAME plus the domain, and sign when no
+      certificate is present.
+
+- name: Assert the production scripts wire a pre-signing fingerprint into the reload decision
+  vars:
+    ssh_ca_trust_lxc_host_cert_tasks_text: "{{ lookup('file', '../../../roles/ssh_ca_trust/tasks/lxc_host_cert.yml') }}"
+    ssh_ca_trust_lxc_tasks_text: "{{ lookup('file', '../../../roles/ssh_ca_trust/tasks/lxc_push.yml') }}"
+  ansible.builtin.assert:
+    that:
+      - "'PREFP=' in ssh_ca_trust_lxc_host_cert_tasks_text"
+      - "'ssh_ca_trust_lxc_host_cert_pre_fp' in ssh_ca_trust_lxc_tasks_text"
+    fail_msg: >-
+      tasks/lxc_host_cert.yml must snapshot a fingerprint that includes the
+      host cert file (PREFP) BEFORE the certificate is signed and
+      installed, and tasks/lxc_push.yml's "Push CA trust" task must assign that
+      pre-signing snapshot straight into `before` — a fingerprint taken
+      after the cert is already installed cannot detect a renewal-only
+      change, so sshd would never reload for it.
+
+- name: Functionally prove a cert-only byte change flips the SAME fingerprint expression the reload decision uses
+  vars:
+    ssh_ca_trust_fp_tmpdir: /tmp/ssh_ca_trust_fp_test
+  block:
+    - name: Set up 4 local stand-in files (CA, dropin, one principals file, host cert)
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          rm -rf {{ ssh_ca_trust_fp_tmpdir }}
+          mkdir -p {{ ssh_ca_trust_fp_tmpdir }}/principals
+          printf 'ca-key-v1\n' > {{ ssh_ca_trust_fp_tmpdir }}/ca
+          printf 'dropin-v1\n' > {{ ssh_ca_trust_fp_tmpdir }}/dropin
+          printf 'root\n' > {{ ssh_ca_trust_fp_tmpdir }}/principals/root
+          printf 'cert-v1\n' > {{ ssh_ca_trust_fp_tmpdir }}/cert
+      changed_when: false
+
+    - name: Fingerprint before a cert-only change (same "cat ... | md5sum" shape fingerprint() uses)
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: >-
+          set -o pipefail; cat {{ ssh_ca_trust_fp_tmpdir }}/ca {{ ssh_ca_trust_fp_tmpdir }}/dropin
+          {{ ssh_ca_trust_fp_tmpdir }}/principals/* {{ ssh_ca_trust_fp_tmpdir }}/cert
+          2>/dev/null | md5sum
+      register: ssh_ca_trust_fp_before
+      changed_when: false
+
+    - name: Renew ONLY the cert file — CA/dropin/principals are untouched
+      ansible.builtin.copy:
+        content: "cert-v2-renewed\n"
+        dest: "{{ ssh_ca_trust_fp_tmpdir }}/cert"
+        mode: "0644"
+
+    - name: Fingerprint after the cert-only change
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: >-
+          set -o pipefail; cat {{ ssh_ca_trust_fp_tmpdir }}/ca {{ ssh_ca_trust_fp_tmpdir }}/dropin
+          {{ ssh_ca_trust_fp_tmpdir }}/principals/* {{ ssh_ca_trust_fp_tmpdir }}/cert
+          2>/dev/null | md5sum
+      register: ssh_ca_trust_fp_after
+      changed_when: false
+
+    - name: Assert the fingerprint changed from a cert-only edit (this IS the reload trigger)
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_fp_before.stdout != ssh_ca_trust_fp_after.stdout
+        fail_msg: >-
+          A cert-only change must change this fingerprint — it is what
+          "before != after" gates the `systemctl reload` call on in
+          tasks/lxc_push.yml. If this fingerprint expression stops including the
+          host-cert path, a cert-only renewal would silently stop
+          reloading sshd in every container.
+
+    - name: Clean up the fingerprint test's local stand-in files
+      ansible.builtin.file:
+        path: "{{ ssh_ca_trust_fp_tmpdir }}"
+        state: absent
+      changed_when: false
