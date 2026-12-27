@@ -16,6 +16,7 @@ Ansible collection for base platform services. Galaxy name: `jacobpevans.platfor
 | `jacobpevans.platform.host_guard` | Require configured data paths to use separate non-root filesystems |
 | `jacobpevans.platform.postgres` | >- |
 | `jacobpevans.platform.restic_backup` | >- |
+| `jacobpevans.platform.sqlite_backup` | Schedule consistent backups of live SQLite databases beside the originals |
 | `jacobpevans.platform.object_storage` | Deploy RustFS S3-compatible object storage |
 | `jacobpevans.platform.proxmox_backup_server` | Install Proxmox Backup Server on Debian and declare a datastore |
 | `jacobpevans.platform.traefik` | >- |

@@ -1,0 +1,64 @@
+---
+argument_specs:
+  main:
+    short_description: Back up live SQLite databases on a schedule, beside the originals.
+    options:
+      sqlite_backup_enabled:
+        type: bool
+        default: true
+        description: Configure the job on hosts that have directories.
+      sqlite_backup_packages:
+        type: list
+        elements: str
+        default: [sqlite3]
+        description: Packages that provide the sqlite3 command.
+      sqlite_backup_dirs:
+        type: list
+        elements: path
+        default: []
+        description: Directories to scan. An empty list removes the job.
+      sqlite_backup_patterns:
+        type: list
+        elements: str
+        default: ["*.db", "*.sqlite3"]
+        description: File name patterns of the databases.
+      sqlite_backup_max_depth:
+        type: int
+        default: 2
+        description: Depth of the scan; 1 is the directory itself.
+      sqlite_backup_subdir:
+        type: str
+        default: .backups
+        description: Subdirectory of each scanned directory that holds the copies.
+      sqlite_backup_on_calendar:
+        type: str
+        default: "*-*-* 04:15:00"
+        description: The systemd OnCalendar expression.
+      sqlite_backup_randomized_delay_sec:
+        type: int
+        default: 900
+        description: Longest random delay in seconds.
+      sqlite_backup_persistent:
+        type: bool
+        default: true
+        description: Run a missed schedule after boot.
+      sqlite_backup_retention_days:
+        type: int
+        default: 7
+        description: Days to keep the copies.
+      sqlite_backup_healthcheck_url:
+        type: str
+        default: ""
+        description: Optional healthchecks.io URL.
+      sqlite_backup_gatus_url:
+        type: str
+        default: ""
+        description: Optional Gatus base URL.
+      sqlite_backup_gatus_token:
+        type: str
+        default: ""
+        description: Token for Gatus, and the source of the Uptime Kuma push token.
+      sqlite_backup_kuma_url:
+        type: str
+        default: ""
+        description: Optional Uptime Kuma base URL.
