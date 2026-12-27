@@ -11,5 +11,7 @@ Type=oneshot
 User=postgres
 Group=postgres
 ExecStart=/usr/bin/pgbackrest --stanza={{ postgres_pgbackrest_stanza }} --repo=1 expire
-# Deleting an expired set from remote S3 can take a long time.
-TimeoutStartSec=0
+# A hung clean-up must release the stanza lock before the next backup. pgBackRest
+# drops a set from backup.info before it deletes the files, so the next clean-up
+# removes whatever a cut-off one leaves behind.
+TimeoutStartSec=15min
