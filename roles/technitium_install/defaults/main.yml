@@ -26,8 +26,8 @@ technitium_install_api_timeout: 30
 # the DNS-secondary bring-up entirely). Instead: the .NET runtime comes from
 # Microsoft's apt repo, and the Technitium app distribution is mirrored in our
 # own object-storage (RustFS) `artifacts` bucket (public-read, non-secret
-# binaries), captured from the official `technitium/dns-server:15.4.0` image's
-# `/opt/technitium/dns` (the 15.4 / .NET 10 build). Same bare-metal layout as the
+# binaries), captured from the official `technitium/dns-server:15.6.2` image's
+# `/opt/technitium/dns` (the 15.6 / .NET 10 build). Same bare-metal layout as the
 # primary; no single-vendor-host SPOF.
 
 # ASP.NET Core runtime packages (from the Microsoft apt repo, reached through
@@ -44,7 +44,7 @@ technitium_install_dotnet_pkgs:
 
 # The framework version 'dotnet --list-runtimes' must report before the binaries
 # are swapped. Derived from the pinned build's runtimeconfig.json "frameworks"
-# entry (15.4.0 requires Microsoft.AspNetCore.App 10.0.0).
+# entry (15.6.2 requires Microsoft.AspNetCore.App 10.0.0).
 technitium_install_dotnet_framework_major: "10"
 
 # Where the apt-managed .NET lives. The fleet was originally built by
@@ -83,6 +83,7 @@ technitium_install_app_url: "{{ technitium_install_mirror_endpoint }}/technitium
 # offered no such guarantee). Add a digest with every mirror re-seed.
 technitium_install_app_sha256s:
   "15.4.0": "c696f7ce59dc3833d6044a26042a0d0e9a5e53e375129e4e1f744eb76fc38f0e"
+  "15.6.2": "1608e9a8876179546c035aa5d6624b30fc97462a125fc102e38c33734fc4c727"
 technitium_install_app_sha256: "{{ technitium_install_app_sha256s[technitium_install_app_version] }}"
 
 # The API reports the running version with trailing zero components dropped

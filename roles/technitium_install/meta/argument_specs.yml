@@ -85,7 +85,7 @@ argument_specs:
             published inventory, and the archive URL is built from it.
       technitium_install_app_version:
         type: str
-        default: "15.4.0"
+        default: "15.6.2"
         description:
           - Version of the application archive the role deploys; also the key
             into the checksum map.
@@ -103,6 +103,7 @@ argument_specs:
         type: dict
         default:
           "15.4.0": c696f7ce59dc3833d6044a26042a0d0e9a5e53e375129e4e1f744eb76fc38f0e
+          "15.6.2": 1608e9a8876179546c035aa5d6624b30fc97462a125fc102e38c33734fc4c727
         description:
           - Checksums of the mirror archives, keyed by version; the download
             of the pinned version is verified against its entry.
