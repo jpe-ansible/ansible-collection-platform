@@ -63,7 +63,7 @@ else
   task_json='[]'
 fi
 
-# Newest task for one job, matched on its worker type and its exact worker ID
+# Newest finished task for one job, matched on its worker type and its exact worker ID
 # (the job ID, the datastore name, or <datastore>:<job ID>).
 record_job_status() {
   local label=$1
@@ -102,6 +102,10 @@ matches = []
 for row in rows:
     parts, worker_type, worker_id = identify(row)
     if worker_type not in worker_types or worker_id not in accepted_ids:
+        continue
+    # A running task has no status yet. The last finished one counts, and its
+    # growing age reports a task that never ends.
+    if not row.get("status"):
         continue
     start = int(row.get("starttime") or 0) or upid_hex(parts, 4)
     end = int(row.get("endtime") or 0)
