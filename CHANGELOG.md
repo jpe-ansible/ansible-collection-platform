@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.23.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.22.0...v0.23.0) (2026-12-27)
+
+
+### Features
+
+* add standby, share, trust and power roles ([#93](https://github.com/jpe-ansible/ansible-collection-platform/issues/93)) ([78caba7](https://github.com/jpe-ansible/ansible-collection-platform/commit/78caba74be1cb29ab1879138e92d7a26a29ba8a3))
+
+
+### Bug Fixes
+
+* **deps:** update ansible.windows to 3.10.0 ([#95](https://github.com/jpe-ansible/ansible-collection-platform/issues/95)) ([4f5bc3e](https://github.com/jpe-ansible/ansible-collection-platform/commit/4f5bc3eaccd1b1aac6162508238f117e41f6855e))
+
 ## [0.22.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.21.0...v0.22.0) (2026-12-27)
 
 
