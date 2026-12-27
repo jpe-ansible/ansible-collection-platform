@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.24.0...v0.24.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **postgres:** run the pgBackRest clean-up as a unit of its own ([#103](https://github.com/jpe-ansible/ansible-collection-platform/issues/103)) ([7978df6](https://github.com/jpe-ansible/ansible-collection-platform/commit/7978df6ad0d28801006dcb511571407f211219b0))
+* **proxmox_backup_server:** report the last finished task while one runs ([#102](https://github.com/jpe-ansible/ansible-collection-platform/issues/102)) ([fd45c81](https://github.com/jpe-ansible/ansible-collection-platform/commit/fd45c811f0b40d30040e4dc3c129addf6cfe582b))
+
 ## [0.24.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.23.1...v0.24.0) (2026-12-27)
 
 
