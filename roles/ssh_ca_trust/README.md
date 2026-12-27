@@ -13,6 +13,7 @@ validate container SSH settings and update eligible Debian VMs through the guest
 | `ssh_ca_trust_enabled` | `derived` | Activation gate derived from the pin and rollout switch. |
 | `ssh_ca_trust_bao_addr` | `""` | OpenBao endpoint. |
 | `ssh_ca_trust_node_ssh_private_key_file` | `""` | Optional private key for the connection to guests through their node. |
+| `ssh_ca_trust_recovery_home` | `/root` | Home directory whose `authorized_keys` must hold a static recovery key. |
 | `ssh_ca_trust_mount` | `""` | Caller-supplied SSH CA mount. |
 | `ssh_ca_trust_ca_fingerprint` | `""` | Expected SSH public key fingerprint. |
 | `ssh_ca_trust_extra_ca_keys` | `[]` | Additional CA public keys for rotation. |
@@ -23,7 +24,7 @@ validate container SSH settings and update eligible Debian VMs through the guest
 | `ssh_ca_trust_manage_vms` | `true` | Push trust to running SSH-managed Debian VMs with a responsive guest agent. |
 | `ssh_ca_trust_vm_principals` | `{}` | Login map required for VM management. |
 | `ssh_ca_trust_lxc_allow_users_extra` | `[]` | Extra logins permitted by the container AllowUsers directive. |
-| `ssh_ca_trust_host_admin_user` | `derived` | Dedicated login required for container principal grants and revocation. |
+| `ssh_ca_trust_host_admin_user` | `""` | Dedicated login required for container principal grants and revocation. |
 | `ssh_ca_trust_host_admin_principals` | `[]` | Principals granted the dedicated login on tagged guests. |
 | `ssh_ca_trust_host_admin_guest_tags` | `[]` | Inventory tags selecting guests for the dedicated login. |
 | `ssh_ca_trust_host_admin_guest_vmids` | `[]` | Container IDs selected from the inventory. |
@@ -44,7 +45,6 @@ validate container SSH settings and update eligible Debian VMs through the guest
 | `ssh_ca_trust_host_cert_domain` | `""` | Caller-provided domain for host certificate principals. |
 | `ssh_ca_trust_host_cert_fqdn` | `derived` | Host certificate principal derived from inventory name and domain. |
 | `ssh_ca_trust_host_cert_bao_token` | `""` | Controller token for signing. |
-| `host_admin_user` | `caller` | Default dedicated administrative login. |
 | `containers_from_tofu` | `caller` | Guest records with node, ansible_pct_vmid, fqdn and tags. |
 | `vms_from_tofu` | `caller` | VM records with node, vmid and ansible_connection. |
 | `proxmox_node_name` | `caller` | Name used for guest selection, defaulting to the inventory name. |

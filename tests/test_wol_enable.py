@@ -3,6 +3,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from ansible.parsing.dataloader import DataLoader
+from ansible.template import Templar, trust_as_template
 from role_task_support import evaluate
 
 
@@ -32,3 +34,10 @@ def test_requires_magic_packet_support(modes):
 
 def test_refuses_publication_without_an_address():
     assert not evaluate(GUARDS[3], wol_enable_mac_resolved="")
+
+
+def test_reads_the_supported_modes_from_ethtool():
+    fact = next(t for t in TASKS if t["name"].startswith("Extract the NIC"))["ansible.builtin.set_fact"]
+    output = {"wol_enable_ethtool": {"stdout": "\tSupports Wake-on: pumbg\n\tWake-on: d\n"}}
+    templar = Templar(loader=DataLoader(), variables=output)
+    assert templar.template(trust_as_template(fact["wol_enable_supported_modes"])) == "pumbg"

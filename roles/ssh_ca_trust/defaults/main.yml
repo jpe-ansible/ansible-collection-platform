@@ -10,6 +10,8 @@ ssh_ca_trust_ca_fingerprint: ""
 
 ssh_ca_trust_extra_ca_keys: []
 
+ssh_ca_trust_recovery_home: /root
+
 ssh_ca_trust_principals: {}
 
 ssh_ca_trust_manage_lxc: true
@@ -21,7 +23,7 @@ ssh_ca_trust_vm_principals: {}
 
 ssh_ca_trust_lxc_allow_users_extra: []
 
-ssh_ca_trust_host_admin_user: "{{ host_admin_user | default('') }}"
+ssh_ca_trust_host_admin_user: ""
 ssh_ca_trust_host_admin_principals: []
 ssh_ca_trust_host_admin_guest_tags: []
 ssh_ca_trust_host_admin_guest_vmids: []

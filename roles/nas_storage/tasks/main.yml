@@ -50,6 +50,9 @@
       - >-
         (nas_storage_managed_users | map(attribute='secret_prefix') | list | unique | length)
         == (nas_storage_managed_users | length)
+      - >-
+        [nas_storage_bao_addr, nas_storage_bao_token, nas_storage_bao_path]
+        | map('trim') | select | length in [0, 3]
     fail_msg: >-
       Invalid managed Samba user definition. Each entry needs a non-empty
       `secret_prefix`, unique within the node; it selects the OpenBao fields
@@ -392,7 +395,7 @@
   loop: >-
     {{ nas_storage_share_files.files
        | rejectattr('path', 'in', nas_storage_shares | map(attribute='name')
-                    | map('regex_replace', '^(.*)$', '/etc/samba/smb.conf.d/\\1.conf') | list) }}
+                    | map('regex_replace', '^(.*)$', '/etc/samba/smb.conf.d/\1.conf') | list) }}
   loop_control:
     label: "{{ item.path }}"
   notify: Restart smbd

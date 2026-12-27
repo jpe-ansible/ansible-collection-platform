@@ -45,6 +45,13 @@
   when: ssh_ca_trust_enabled | bool
   tags: [ssh_ca_trust]
 
+- name: Require a pinned authority when the rollout is on
+  ansible.builtin.assert:
+    that: ssh_ca_trust_ca_fingerprint | length > 0
+    fail_msg: The rollout is on without a pinned CA fingerprint, so this host would keep its present trust.
+  when: ssh_ca_trust_rollout_enabled | bool
+  tags: [ssh_ca_trust]
+
 - name: Assert the host clock is NTP-synchronized
   when:
     - ssh_ca_trust_enabled | bool
@@ -79,10 +86,6 @@
       - -cE
       - "^(ssh|ecdsa)-"
       - "{{ ssh_ca_trust_recovery_home }}/.ssh/authorized_keys"
-  vars:
-    ssh_ca_trust_recovery_home: >-
-      {{ '/root' if ssh_ca_trust_manage_lxc or ssh_ca_trust_manage_vms or ansible_user | default('root') == 'root'
-         else '/home/' ~ ansible_user }}
   register: ssh_ca_trust_static_keys
   changed_when: false
   check_mode: false
@@ -210,7 +213,7 @@
     fail_msg: >-
       The preferred KEX list ({{ ssh_ca_trust_kex_preferred | join(', ') }})
       filtered by this host's OpenSSH support
-      ({{ ssh_ca_trust_kex_supported.stdout | default('') | trim | regex_replace('\\s+', ' ') }})
+      ({{ ssh_ca_trust_kex_supported.stdout | default('') | trim | regex_replace('\s+', ' ') }})
       left no supported algorithms or no classical curve25519 fallback.
       Refusing to write KexAlgorithms.
   when:

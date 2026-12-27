@@ -82,7 +82,7 @@
   ansible.builtin.set_fact:
     wol_enable_supported_modes: >-
       {{ wol_enable_ethtool.stdout
-         | regex_findall('Supports Wake-on:\\s*(\\S+)')
+         | regex_findall('Supports Wake-on:\s*(\S+)')
          | first | default('') }}
   when:
     - wol_enable_enabled | bool

@@ -18,6 +18,10 @@ argument_specs:
         type: str
         default: ""
         description: "Optional private key for the connection to guests through their node."
+      ssh_ca_trust_recovery_home:
+        type: path
+        default: /root
+        description: "Home directory whose authorized_keys must hold a static recovery key."
       ssh_ca_trust_mount:
         type: str
         default: ""
@@ -62,6 +66,7 @@ argument_specs:
         description: "Extra logins permitted by the container AllowUsers directive."
       ssh_ca_trust_host_admin_user:
         type: str
+        default: ""
         description: "Dedicated login required for container principal grants and revocation."
       ssh_ca_trust_host_admin_principals:
         type: list
@@ -143,9 +148,6 @@ argument_specs:
         type: str
         description: "Controller token for signing."
         default: ""
-      host_admin_user:
-        type: str
-        description: "Default dedicated administrative login."
       containers_from_tofu:
         type: dict
         description: "Guest records with node, ansible_pct_vmid, fqdn and tags."

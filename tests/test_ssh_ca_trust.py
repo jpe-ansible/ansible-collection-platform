@@ -32,6 +32,13 @@ def test_refuse_incomplete_trust_before_writing(key, value):
     assert evaluate(TASKS[0]["ansible.builtin.assert"]["that"], **{f"ssh_ca_trust_{k}": v for k, v in inputs.items()}) == (value == "45d")
 
 
+@pytest.mark.parametrize("pin", ["", "SHA256:fixture"])
+def test_a_rollout_needs_a_pin(pin):
+    check = next(t for t in TASKS if t["name"].startswith("Require a pinned authority"))
+    assert evaluate(check["when"], ssh_ca_trust_rollout_enabled=True)
+    assert evaluate(check["ansible.builtin.assert"]["that"], ssh_ca_trust_ca_fingerprint=pin) == bool(pin)
+
+
 @pytest.mark.parametrize("user, principals", [
     ("../root", ["automation"]), ("root", []), ("root", "automation"), ("root", ["a\nb"]), ("root", ["automation"]),
 ])

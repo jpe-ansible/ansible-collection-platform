@@ -31,10 +31,13 @@ def test_share_guards(name, path, valid):
     assert evaluate(GUARDS[1], item=share, nas_storage_shares=shares) == valid
 
 
-@pytest.mark.parametrize("prefix", ["", "../user", "duplicate", "fixture"])
-def test_secret_prefix_must_be_unique_and_safe(prefix):
+@pytest.mark.parametrize("prefix, bao_token, permitted", [
+    ("", "", False), ("../user", "", False), ("duplicate", "", False), ("fixture", "", True), ("fixture", "partial", False),
+])
+def test_managed_users_need_a_safe_prefix_and_complete_credentials_source(prefix, bao_token, permitted):
     item = dict(secret_prefix=prefix)
-    assert evaluate(GUARDS[2], item=item, nas_storage_managed_users=[item, dict(secret_prefix="duplicate")]) == (prefix == "fixture")
+    assert evaluate(GUARDS[2], item=item, nas_storage_managed_users=[item, dict(secret_prefix="duplicate")],
+                    nas_storage_bao_addr="", nas_storage_bao_token=bao_token, nas_storage_bao_path="") == permitted
 
 
 @pytest.mark.parametrize("user, password, permitted", [
