@@ -1,0 +1,20 @@
+---
+
+sqlite_standby_enabled: true
+
+sqlite_standby_packages:
+  - sqlite3
+  - rsync
+sqlite_standby_sqlite_bin: sqlite3
+sqlite_standby_staging_dir: /var/lib/sqlite-standby
+sqlite_standby_log_dir: /var/log/sqlite-standby
+
+sqlite_standby_on_calendar: "*-*-* 03:30:00"
+sqlite_standby_randomized_delay_sec: 1800
+sqlite_standby_persistent: true
+
+sqlite_standby_healthcheck_url: ""
+
+sqlite_standby_run_now: false
+
+sqlite_standby_jobs: []

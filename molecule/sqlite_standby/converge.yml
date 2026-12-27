@@ -1,0 +1,19 @@
+---
+- name: Converge
+  hosts: all
+  become: false
+  gather_facts: true
+
+  vars:
+    sqlite_standby_healthcheck_url: "https://hc-ping.example/standby"
+    sqlite_standby_jobs:
+      - name: "events-archive"
+        source_host: "root@source.example.com"
+        source_path: "/var/lib/app/live.db"
+        archive_path: "/srv/archives/events/archive.db"
+        tables:
+          - { name: "events", key: "id" }
+          - { name: "samples", key: "ts" }
+
+  roles:
+    - role: sqlite_standby

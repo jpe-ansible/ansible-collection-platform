@@ -1,0 +1,51 @@
+---
+argument_specs:
+  main:
+    short_description: Append SQLite records to a standby archive.
+    options:
+      sqlite_standby_enabled:
+        type: bool
+        default: true
+        description: "Manage the standby."
+      sqlite_standby_packages:
+        type: list
+        elements: str
+        description: "Packages to install on the standby."
+      sqlite_standby_log_dir:
+        type: path
+        default: /var/log/sqlite-standby
+        description: "Directory for daily logs."
+      sqlite_standby_on_calendar:
+        type: str
+        default: "*-*-* 03:30:00"
+        description: "Timer calendar expression."
+      sqlite_standby_persistent:
+        type: bool
+        default: true
+        description: "Catch up missed timer runs."
+      sqlite_standby_healthcheck_url:
+        type: str
+        no_log: true
+        default: ""
+        description: "Optional success and failure ping URL."
+      sqlite_standby_run_now:
+        type: bool
+        default: false
+        description: "Run immediately after setup when jobs exist."
+      sqlite_standby_jobs:
+        type: list
+        elements: dict
+        default: []
+        description: "Each job supplies name, source_host, source_path, archive_path and tables with name and key."
+      sqlite_standby_staging_dir:
+        type: path
+        default: /var/lib/sqlite-standby
+        description: "Temporary snapshot directory."
+      sqlite_standby_sqlite_bin:
+        type: str
+        default: sqlite3
+        description: "SQLite executable on both endpoints."
+      sqlite_standby_randomized_delay_sec:
+        type: int
+        default: 1800
+        description: "Fixed timer jitter in seconds."
