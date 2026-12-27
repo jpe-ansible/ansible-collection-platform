@@ -1,0 +1,82 @@
+---
+argument_specs:
+  main:
+    short_description: Manage ZFS snapshot policies and replica retention.
+    options:
+      sanoid_enabled:
+        type: bool
+        default: true
+        description: "Manage Sanoid."
+      sanoid_package:
+        type: str
+        default: sanoid
+        description: "Distribution package."
+      sanoid_timer_enabled:
+        type: bool
+        default: true
+        description: "Enable or stop the Sanoid timer."
+      sanoid_timer_randomized_delay_sec:
+        type: int
+        default: 90
+        description: "Randomized timer delay."
+      sanoid_config_dir:
+        type: path
+        default: /etc/sanoid
+        description: "Configuration directory."
+      sanoid_templates:
+        type: dict
+        description: "Snapshot counts and autosnap and autoprune settings by template."
+      sanoid_datasets:
+        type: dict
+        default: {}
+        description: "Dataset assignments."
+      sanoid_rpool_guest_dataset_pattern:
+        type: str
+        default: '^rpool/data/(vm|subvol)-[0-9]+-disk-[0-9]+$'
+        description: "Guest disk dataset pattern."
+      sanoid_rpool_guest_template_name:
+        type: str
+        default: rpool_guest
+        description: "Shorter retention policy for guest disks."
+      sanoid_rpool_guest_monthly:
+        type: int
+        default: 0
+        description: "Monthly snapshots to retain for guest disks."
+      sanoid_replica_retention_enabled:
+        type: bool
+        default: false
+        description: "Apply policies to replication targets."
+      sanoid_replica_pools:
+        type: list
+        elements: str
+        default: []
+        description: "Permitted pools when replica retention is enabled."
+      sanoid_replica_default_class:
+        type: str
+        default: ""
+        description: "Class to use when a job omits one."
+      sanoid_replica_templates:
+        type: dict
+        default: {}
+        description: "Policies keyed by replica_ and class name."
+      sanoid_replica_datasets:
+        type: dict
+        default: {}
+        description: "Initial replica assignments."
+      apps_storage_datasets_from_apps:
+        type: list
+        elements: dict
+        description: "Application declarations with snapshot_template."
+      apps_storage_sanoid_datasets_from_apps:
+        type: dict
+        description: "Additional application assignments."
+      syncoid_enabled:
+        type: bool
+        description: "Enable discovery in the Syncoid role."
+      syncoid_jobs:
+        type: list
+        elements: dict
+        description: "Jobs providing target, options and optional class."
+      syncoid_default_options:
+        type: str
+        description: "Default job flags for recursion detection."

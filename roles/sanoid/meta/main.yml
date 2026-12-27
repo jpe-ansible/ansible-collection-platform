@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: JacobPEvans
+  description: Manage ZFS snapshot policies and replica retention
+  license: Apache-2.0
+  min_ansible_version: "2.21"
+dependencies: []

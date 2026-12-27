@@ -1,0 +1,70 @@
+---
+
+sanoid_enabled: true
+sanoid_package: sanoid
+sanoid_timer_enabled: true
+sanoid_timer_randomized_delay_sec: 90
+sanoid_config_dir: /etc/sanoid
+
+sanoid_templates:
+  critical:
+    frequently: 0
+    hourly: 36
+    daily: 30
+    weekly: 8
+    monthly: 6
+    yearly: 0
+    autosnap: "yes"
+    autoprune: "yes"
+  rpool_guest:
+    frequently: 0
+    hourly: 6
+    daily: 7
+    weekly: 4
+    monthly: "{{ sanoid_rpool_guest_monthly }}"
+    yearly: 0
+    autosnap: "yes"
+    autoprune: "yes"
+  media:
+    frequently: 0
+    hourly: 0
+    daily: 14
+    weekly: 4
+    monthly: 3
+    yearly: 0
+    autosnap: "yes"
+    autoprune: "yes"
+  database:
+    frequently: 0
+    hourly: 0
+    daily: 30
+    weekly: 8
+    monthly: 12
+    yearly: 3
+    autosnap: "yes"
+    autoprune: "yes"
+  monthly:
+    frequently: 0
+    hourly: 0
+    daily: 0
+    weekly: 0
+    monthly: 1
+    yearly: 0
+    autosnap: "yes"
+    autoprune: "yes"
+  scratch:
+    autosnap: "no"
+    autoprune: "no"
+
+sanoid_datasets: {}
+
+sanoid_rpool_guest_dataset_pattern: '^rpool/data/(vm|subvol)-[0-9]+-disk-[0-9]+$'
+sanoid_rpool_guest_template_name: rpool_guest
+
+sanoid_replica_retention_enabled: false
+sanoid_replica_datasets: {}
+sanoid_rpool_guest_monthly: 0
+sanoid_replica_default_class: ""
+sanoid_replica_templates: {}
+
+sanoid_replica_pools: []
