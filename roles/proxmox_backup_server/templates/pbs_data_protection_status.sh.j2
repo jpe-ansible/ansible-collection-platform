@@ -107,7 +107,7 @@ for row in rows:
     # growing age reports a task that never ends.
     if not row.get("status"):
         continue
-    start =int(row.get("starttime") or 0) or upid_hex(parts, 4)
+    start = int(row.get("starttime") or 0) or upid_hex(parts, 4)
     end = int(row.get("endtime") or 0)
     matches.append((max(start, end), end or start, str(row.get("status") or "")))
 
