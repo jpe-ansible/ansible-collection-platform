@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.21.0...v0.22.0) (2026-12-27)
+
+
+### Features
+
+* add operating-system baseline roles ([#91](https://github.com/jpe-ansible/ansible-collection-platform/issues/91)) ([029023e](https://github.com/jpe-ansible/ansible-collection-platform/commit/029023e298e2167a9b5ba268f3eef802c36e58c1))
+
 ## [0.21.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.20.0...v0.21.0) (2026-12-27)
 
 
