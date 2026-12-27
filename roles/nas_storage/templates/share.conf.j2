@@ -5,7 +5,7 @@
    path = "{{ item.path }}"
    valid users = {{ item.valid_users | default('@' ~ nas_storage_group_name, true) }}
    read only = {{ (item.read_only | default(false, true)) | ternary('yes', 'no') }}
-   browsable = {{ 'no' if item.browsable is false else 'yes' }}
+   browsable = {{ 'no' if item.browsable | default(true) is false else 'yes' }}
    create mask = {{ item.create_mask | default('0664', true) }}
    directory mask = {{ item.directory_mask | default('0775', true) }}
    force group = {{ item.force_group | default(nas_storage_group_name, true) }}

@@ -4,6 +4,10 @@
   become: false
   gather_facts: false
 
+  # The role defaults hold for this play only.
+  vars_files:
+    - ../../roles/syncoid/defaults/main.yml
+
   vars:
     restore_check_dataset: example/replica/source/subvol-100-disk-1
     restore_check_bucket: example-bucket
@@ -115,10 +119,6 @@
       printf '%s\n' "$*" >>"${FAKE_LOGGER_LOG:?}"
 
   tasks:
-    - name: Load the syncoid role defaults
-      ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../../roles/syncoid/defaults/main.yml"
-
     - name: Point the script renders at the fixture dataset and bucket
       ansible.builtin.set_fact:
         syncoid_restore_check_dataset: "{{ restore_check_dataset }}"

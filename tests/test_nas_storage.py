@@ -59,9 +59,9 @@ def test_authentication_is_a_separate_directive(interface):
     assert {"security = user", "map to guest = Never", "server min protocol = SMB3"} <= {line.strip() for line in rendered.splitlines()}
 
 
-@pytest.mark.parametrize("visible, expected", [(None, "yes"), (True, "yes"), (False, "no")])
+@pytest.mark.parametrize("visible, expected", [({}, "yes"), ({"browsable": None}, "yes"), ({"browsable": True}, "yes"), ({"browsable": False}, "no")])
 def test_share_visibility(visible, expected):
-    item = dict(name="docs", path="/srv/docs", browsable=visible)
+    item = dict(name="docs", path="/srv/docs", **visible)
     templar = Templar(loader=DataLoader(), variables=dict(item=item, nas_storage_group_name="users"))
     rendered = templar.template(trust_as_template((ROLE / "templates/share.conf.j2").read_text(encoding="utf-8")))
     assert f"browsable = {expected}" in {line.strip() for line in rendered.splitlines()}
