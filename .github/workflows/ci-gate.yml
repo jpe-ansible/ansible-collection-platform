@@ -24,38 +24,26 @@ jobs:
       pull-requests: read
     uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
     with:
+      # The collection workflow lints the same files.
+      ansible_lint: false
       molecule: true
-      molecule_scenarios: >-
-        ["keepalived", "object_storage", "os_baseline", "postgres", "postgres_patroni", "proxmox_backup_server",
-        "ssh_ca_trust", "technitium_dns"]
+      molecule_scenarios: '[]'
+      molecule_discover_scenarios: true
+      # Scenarios that cover roles of another name.
       molecule_scenario_filters: |
-        keepalived:
-          - 'roles/keepalived/**'
-          - 'molecule/keepalived/**'
-        object_storage:
-          - 'roles/object_storage/**'
-          - 'molecule/object_storage/**'
         os_baseline:
           - 'roles/crash_diagnostics/**'
           - 'roles/kernel_tuning/**'
           - 'roles/ulimits/**'
           - 'molecule/os_baseline/**'
-        postgres:
-          - 'roles/postgres/**'
-          - 'molecule/postgres/**'
         postgres_patroni:
           - 'roles/apt_pinned_package/**'
           - 'roles/postgres/**'
           - 'molecule/postgres_patroni/**'
-        proxmox_backup_server:
-          - 'roles/proxmox_backup_server/**'
-          - 'molecule/proxmox_backup_server/**'
-        ssh_ca_trust:
-          - 'roles/ssh_ca_trust/**'
-          - 'molecule/ssh_ca_trust/**'
-        technitium_dns:
-          - 'roles/technitium_dns/**'
-          - 'molecule/technitium_dns/**'
+        sanoid:
+          - 'roles/sanoid/**'
+          - 'roles/syncoid/**'
+          - 'molecule/sanoid/**'
 
   collection-ci:
     permissions:
