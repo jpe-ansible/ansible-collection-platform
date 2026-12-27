@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.23.1...v0.24.0) (2026-12-27)
+
+
+### Features
+
+* **sqlite_backup:** add the role ([#100](https://github.com/jpe-ansible/ansible-collection-platform/issues/100)) ([bbbca46](https://github.com/jpe-ansible/ansible-collection-platform/commit/bbbca4616acfa00f56545dadb4c31d0a06d2d251))
+
 ## [0.23.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.23.0...v0.23.1) (2026-12-27)
 
 
