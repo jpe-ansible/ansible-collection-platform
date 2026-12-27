@@ -1,0 +1,30 @@
+---
+- name: Update GRUB
+  ansible.builtin.command:
+    cmd: update-grub
+  changed_when: false
+  when: ansible_facts.virtualization_type != 'docker'
+  listen: Update GRUB
+
+- name: Reload systemd for diagnostic services
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: ansible_facts.service_mgr == 'systemd'
+  listen: Reload systemd for diagnostic services
+
+- name: Restart smartd
+  ansible.builtin.systemd:
+    name: smartd
+    state: restarted
+  when:
+    - ansible_facts.service_mgr == 'systemd'
+    - ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  listen: Restart smartd
+
+- name: Reload udev rules
+  ansible.builtin.command:
+    cmd: udevadm control --reload-rules
+  changed_when: false
+  when:
+    - ansible_facts.virtualization_type == 'NA' or ansible_facts.virtualization_role == 'host'
+  listen: Reload udev rules

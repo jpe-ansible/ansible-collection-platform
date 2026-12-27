@@ -1,0 +1,308 @@
+---
+- name: Load hwmon sensor kernel modules at boot
+  ansible.builtin.copy:
+    content: |
+      {% for module in kernel_tuning_hwmon_modules %}
+      {{ module }}
+      {% endfor %}
+    dest: /etc/modules-load.d/hwmon-sensors.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: kernel_tuning_hwmon_modules | length > 0
+  tags:
+    - kernel_tuning
+    - hwmon
+
+- name: Load hwmon sensor kernel modules now
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ kernel_tuning_hwmon_modules }}"
+  when: ansible_facts.virtualization_type | default('') != 'docker'
+  tags:
+    - kernel_tuning
+    - hwmon
+
+- name: Configure kernel tuning parameters
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: "{{ kernel_tuning_sysctl_file }}"
+    reload: true
+    state: present
+  loop:
+    - name: vm.swappiness
+      value: "{{ kernel_tuning_swappiness }}"
+    - name: vm.vfs_cache_pressure
+      value: "{{ kernel_tuning_vfs_cache_pressure }}"
+    - name: vm.dirty_ratio
+      value: "{{ kernel_tuning_dirty_ratio }}"
+    - name: vm.dirty_background_ratio
+      value: "{{ kernel_tuning_dirty_background_ratio }}"
+    - name: vm.overcommit_memory
+      value: "{{ kernel_tuning_overcommit_memory }}"
+    - name: net.bridge.bridge-nf-call-iptables
+      value: "1"
+      enabled: "{{ kernel_tuning_bridge_filter }}"
+    - name: net.bridge.bridge-nf-call-ip6tables
+      value: "1"
+      enabled: "{{ kernel_tuning_bridge_filter }}"
+  when: item.enabled | default(true) | bool
+  tags:
+    - kernel_tuning
+    - sysctl
+
+- name: Remove the tuning file that sorts before 10-pve.conf
+  ansible.builtin.file:
+    path: /etc/sysctl.d/10-proxmox-tuning.conf
+    state: absent
+  tags:
+    - kernel_tuning
+    - sysctl
+
+- name: Manage Proxmox boot parameters
+  when: kernel_tuning_boot_params_enabled | default(false) | bool
+  tags:
+    - kernel_tuning
+    - boot_params
+    - proxmox
+  block:
+    - name: Detect Proxmox boot method
+      ansible.builtin.command:
+        cmd: proxmox-boot-tool status
+      register: kernel_tuning_boot_status
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Set boot method fact
+      ansible.builtin.set_fact:
+        kernel_tuning_boot_method: >-
+          {%- if (kernel_tuning_boot_status is defined)
+                and (kernel_tuning_boot_status.stdout is defined)
+                and ('legacy bios' in (kernel_tuning_boot_status.stdout | lower)) -%}
+          grub
+          {%- elif (kernel_tuning_boot_status is defined)
+                  and (kernel_tuning_boot_status.rc is defined)
+                  and (kernel_tuning_boot_status.rc == 0) -%}
+          uefi
+          {%- else -%}
+          unknown
+          {%- endif -%}
+
+    - name: Display detected boot method
+      ansible.builtin.debug:
+        msg: "Detected boot method: {{ kernel_tuning_boot_method }}"
+
+    - name: Warn when boot method could not be detected
+      ansible.builtin.debug:
+        msg: "Unknown boot method. Leaving boot parameters unchanged."
+      when: kernel_tuning_boot_method == 'unknown'
+
+    - name: Define managed kernel parameters
+      ansible.builtin.set_fact:
+        _kernel_tuning_managed_params:
+          - clocksource
+          - tsc
+          - nmi_watchdog
+          - softlockup_panic
+          - hung_task_panic
+          - mce
+          - edac_report
+          - processor.max_cstate
+          - nosmt
+      when: kernel_tuning_boot_method != 'unknown'
+
+    - name: Build stability parameters string
+      ansible.builtin.set_fact:
+        kernel_tuning_stability_params: >-
+          {{ (((['clocksource=' ~ kernel_tuning_clocksource]
+                if kernel_tuning_clocksource | default('') | length > 0 else [])
+              + (['tsc=' ~ kernel_tuning_tsc_mode]
+                if kernel_tuning_tsc_mode | default('') | length > 0 else [])
+              + ['nmi_watchdog=' ~ kernel_tuning_nmi_watchdog | string,
+               'softlockup_panic=' ~ kernel_tuning_softlockup_panic | string,
+               'hung_task_panic=' ~ kernel_tuning_hung_task_panic | string,
+               'mce=' ~ kernel_tuning_mce_level | string,
+               'edac_report=' ~ kernel_tuning_edac_report | string]
+              + (['nosmt'] if kernel_tuning_disable_smt | default(false) | bool else [])
+              + (['processor.max_cstate=1'] if kernel_tuning_disable_deep_cstates | default(false) | bool else []))
+             | join(' ')) }}
+      when: kernel_tuning_boot_method != 'unknown'
+
+    - name: Display stability parameters
+      ansible.builtin.debug:
+        msg: "Stability params: {{ kernel_tuning_stability_params }}"
+      when: kernel_tuning_boot_method != 'unknown'
+
+    - name: Configure GRUB boot parameters (Legacy BIOS)
+      when: kernel_tuning_boot_method == 'grub'
+      block:
+        - name: Create kernel tuning GRUB config
+          ansible.builtin.copy:
+            content: |
+              # Ansible managed - kernel_tuning role
+              # Kernel stability parameters
+              GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }{{
+                kernel_tuning_stability_params }}"
+            dest: /etc/default/grub.d/99-kernel-tuning.cfg
+            owner: root
+            group: root
+            mode: "0644"
+          notify: Refresh proxmox boot
+
+    - name: Configure systemd-boot parameters (UEFI)
+      when: kernel_tuning_boot_method == 'uefi'
+      block:
+        - name: Check if /etc/kernel/cmdline exists
+          ansible.builtin.stat:
+            path: /etc/kernel/cmdline
+          register: kernel_tuning_cmdline_stat
+          changed_when: false
+
+        - name: Read current kernel cmdline
+          ansible.builtin.slurp:
+            src: /etc/kernel/cmdline
+          register: kernel_tuning_current_cmdline
+          when: kernel_tuning_cmdline_stat.stat.exists
+
+        - name: Parse base boot parameters (removing managed params)
+          ansible.builtin.set_fact:
+            kernel_tuning_base_params: >-
+              {{ (kernel_tuning_current_cmdline.content | b64decode | trim).split()
+                 | reject('match', '^(' ~ (_kernel_tuning_managed_params
+                   | map('regex_escape') | join('|')) ~ ')(=.*)?$')
+                 | list
+                 | join(' ') }}
+          when: kernel_tuning_cmdline_stat.stat.exists
+
+        - name: Initialize base params if cmdline does not exist
+          ansible.builtin.set_fact:
+            kernel_tuning_base_params: ""
+          when: not kernel_tuning_cmdline_stat.stat.exists
+
+        - name: Build complete cmdline
+          ansible.builtin.set_fact:
+            kernel_tuning_new_cmdline: >-
+              {{ (kernel_tuning_base_params | trim) ~ ' ' ~ (kernel_tuning_stability_params | trim) | trim }}
+
+        - name: Warn when /etc/kernel/cmdline does not exist
+          ansible.builtin.debug:
+            msg: >-
+              WARNING: /etc/kernel/cmdline does not exist. This may indicate
+              a non-UEFI or non-Proxmox system. Boot parameter configuration
+              will be skipped.
+          when: not kernel_tuning_cmdline_stat.stat.exists
+
+        - name: Write new kernel cmdline
+          ansible.builtin.copy:
+            content: "{{ kernel_tuning_new_cmdline }}\n"
+            dest: /etc/kernel/cmdline
+            owner: root
+            group: root
+            mode: "0644"
+            backup: true
+          notify: Refresh proxmox boot
+          when: kernel_tuning_cmdline_stat.stat.exists
+
+- name: Disable C6 idle states via MSR
+  when: kernel_tuning_disable_zen_c6 | bool
+  block:
+    - name: Install msr-tools (rdmsr/wrmsr)
+      ansible.builtin.apt:
+        name: msr-tools
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Load the msr kernel module at boot
+      ansible.builtin.copy:
+        content: "msr\n"
+        dest: /etc/modules-load.d/msr.conf
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Load the msr kernel module now
+      community.general.modprobe:
+        name: msr
+        state: present
+
+    - name: Deploy the zen-c6-disable oneshot unit
+      ansible.builtin.template:
+        src: zen-c6-disable.service.j2
+        dest: /etc/systemd/system/zen-c6-disable.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: kernel_tuning_zen_c6_unit
+
+    - name: Enable and run zen-c6-disable
+      ansible.builtin.systemd:
+        name: zen-c6-disable
+        enabled: true
+        state: "{{ 'restarted' if kernel_tuning_zen_c6_unit.changed else 'started' }}"
+        daemon_reload: true
+
+    - name: Verify the package C6 enable bit is clear
+      ansible.builtin.command:
+        cmd: rdmsr -c 0xC0010292
+      register: kernel_tuning_pkg_c6
+      changed_when: false
+      failed_when: >-
+        kernel_tuning_pkg_c6.rc != 0 or
+        not (kernel_tuning_pkg_c6.stdout | trim is match('^(0x)?[0-9A-Fa-f]+$')) or
+        ((kernel_tuning_pkg_c6.stdout | trim | int(base=16)) // 4294967296) % 2 != 0
+      when: not ansible_check_mode
+  rescue:
+    - name: Report failure to apply the C6 mitigation
+      ansible.builtin.fail:
+        msg: >-
+          The requested C6 mitigation could not be applied or verified.
+          Confirm processor compatibility before running workloads.
+
+- name: Check for a previously installed C6 unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/zen-c6-disable.service
+  register: kernel_tuning_c6_installed
+  when: not (kernel_tuning_disable_zen_c6 | bool)
+
+- name: Disable zen-c6-disable when the mitigation is turned off
+  ansible.builtin.systemd:
+    name: zen-c6-disable
+    enabled: false
+    state: stopped
+  when:
+    - not (kernel_tuning_disable_zen_c6 | bool)
+    - kernel_tuning_c6_installed.stat.exists
+
+- name: Manage the CPU frequency governor
+  tags:
+    - kernel_tuning
+    - cpu_governor
+  block:
+    - name: Declare the CPU governor for boot
+      ansible.builtin.template:
+        src: cpu-governor.conf.j2
+        dest: "{{ kernel_tuning_cpu_governor_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: kernel_tuning_cpu_governor_conf
+      when: kernel_tuning_cpu_governor | length > 0
+
+    - name: Apply the CPU governor now
+      ansible.builtin.command:
+        cmd: systemd-tmpfiles --create {{ kernel_tuning_cpu_governor_file }}
+      changed_when: true
+      when:
+        - kernel_tuning_cpu_governor | length > 0
+        - kernel_tuning_cpu_governor_conf.changed
+        - ansible_facts.virtualization_type | default('') != 'docker'
+
+    - name: Remove the CPU governor declaration when unset
+      ansible.builtin.file:
+        path: "{{ kernel_tuning_cpu_governor_file }}"
+        state: absent
+      when: kernel_tuning_cpu_governor | length == 0

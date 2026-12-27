@@ -1,0 +1,55 @@
+---
+argument_specs:
+  main:
+    short_description: Configure Debian packages, UTC, service restarts and gateway DNS.
+    options:
+      common_packages:
+        type: list
+        elements: str
+        default: [htop, iotop, lm-sensors, rasdaemon]
+        description: Packages to install.
+      common_dns_search_domain:
+        type: str
+        description: Search domain for the resolver when an IPv4 gateway exists.
+      common_postfix_relay_enabled:
+        type: bool
+        default: false
+        description: Configure an existing Postfix installation.
+      common_postfix_relay_host:
+        type: str
+        description: Relay destination without brackets.
+      common_postfix_relay_port:
+        type: int
+        description: SMTP port on the relay.
+      local_identities_backup_ingress_enabled:
+        type: bool
+        default: false
+        description: Install sqlite3_rsync on Linux x86_64.
+      common_sqlite_rsync_version:
+        type: str
+        default: "3.54.1"
+        description: SQLite tools version.
+      common_sqlite_rsync_release_year:
+        type: str
+        default: "2026"
+        description: Archive release year.
+      common_sqlite_rsync_sha256:
+        type: str
+        default: "a21062b333c7d66d7d8c42054c0fab1c1899729185289ad14bd4f25f9f576d14"
+        description: SHA-256 digest of the downloaded archive.
+      common_sqlite_rsync_archive_id:
+        type: str
+        description: Numeric archive identifier.
+      common_sqlite_rsync_download_url:
+        type: str
+        description: SQLite tools archive URL.
+      common_sqlite_rsync_cache_dir:
+        type: path
+        default: /var/cache/sqlite-rsync
+        description: Directory for cached downloads.
+      common_sqlite_rsync_archive_path:
+        type: path
+        description: Local zip archive path.
+      common_sqlite_rsync_staging_dir:
+        type: path
+        description: Directory for extracting sqlite3_rsync.

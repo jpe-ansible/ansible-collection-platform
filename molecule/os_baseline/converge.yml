@@ -1,0 +1,32 @@
+---
+- name: Converge
+  hosts: all
+  become: false
+  gather_facts: true
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Include kernel_tuning role
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.kernel_tuning
+      tags:
+        - kernel_tuning
+
+    - name: Include ulimits role
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.ulimits
+      vars:
+        # Skip systemd reload in containers (no systemd PID 1)
+        ulimits_skip_systemd_reload: true
+      tags:
+        - ulimits
+
+    - name: Include crash_diagnostics role
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.crash_diagnostics
+      tags:
+        - crash_diagnostics

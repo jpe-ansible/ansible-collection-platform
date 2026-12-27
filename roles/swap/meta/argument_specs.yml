@@ -1,0 +1,21 @@
+---
+argument_specs:
+  main:
+    short_description: Configure compressed RAM swap with systemd-zram-generator.
+    options:
+      swap_zram_size:
+        type: str
+        default: "ram / 4"
+        description: Generator size expression in MiB.
+      swap_zram_compression_algorithm:
+        type: str
+        default: zstd
+        description: Compression algorithm.
+      swap_zram_priority:
+        type: int
+        default: 100
+        description: Swap priority.
+      swap_legacy_zvol_name:
+        type: str
+        default: ""
+        description: ZFS volume name to retire, including the pool prefix.

@@ -1,13 +1,8 @@
 ---
-# NTP role defaults
-
-# Internal NTP servers to sync from. When non-empty, takes precedence over
-# ntp_pools (which is then ignored). Use this on clients to point at the
-# Proxmox stratum-2 servers; leave empty on the Proxmox hosts themselves
-# so they continue syncing from the public Debian pool.
 ntp_servers: []
+ntp_prefer_gateway: false
+ntp_fallback_pools: false
 
-# Public NTP pool fallback. Used only when ntp_servers is empty.
 ntp_pools:
   - "0.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"
   - "1.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"

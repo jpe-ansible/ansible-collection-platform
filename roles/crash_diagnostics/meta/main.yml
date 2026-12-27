@@ -1,0 +1,23 @@
+---
+# Crash Diagnostics role metadata
+
+galaxy_info:
+  role_name: crash_diagnostics
+  author: JacobPEvans
+  description: Configure kernel crash diagnostics (kdump, panic settings)
+  license: Apache-2.0
+  min_ansible_version: "2.21"
+
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+
+  galaxy_tags:
+    - proxmox
+    - kernel
+    - debugging
+    - kdump
+
+dependencies: []

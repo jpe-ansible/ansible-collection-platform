@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Add the ``ulimits`` role for per-user and systemd resource limits.

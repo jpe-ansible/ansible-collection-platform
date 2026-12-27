@@ -1,0 +1,155 @@
+---
+- name: Install systemd zram generator
+  ansible.builtin.apt:
+    name: systemd-zram-generator
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  tags:
+    - swap
+
+- name: Configure zram swap
+  ansible.builtin.template:
+    src: zram-generator.conf.j2
+    dest: /etc/systemd/zram-generator.conf
+    owner: root
+    group: root
+    mode: "0644"
+  tags:
+    - swap
+
+- name: Prepare the zram device
+  ansible.builtin.systemd_service:
+    name: systemd-zram-setup@zram0.service
+    state: started
+    # Reads the new generator config; reports no change by itself.
+    daemon_reload: true
+  when: not ansible_check_mode
+  tags:
+    - swap
+
+- name: Activate zram swap
+  ansible.builtin.systemd_service:
+    name: dev-zram0.swap
+    state: started
+  when: not ansible_check_mode
+  tags:
+    - swap
+
+- name: Read active swap devices
+  ansible.builtin.command:
+    argv:
+      - cat
+      - /proc/swaps
+  register: swap_active_devices
+  changed_when: false
+  check_mode: false
+  tags:
+    - swap
+
+- name: Verify zram is active before retiring legacy swap
+  ansible.builtin.assert:
+    that:
+      - >-
+        swap_active_devices.stdout_lines
+        | select('match', '^/dev/zram0\\s')
+        | list
+        | length == 1
+    fail_msg: /dev/zram0 is not active swap; the legacy zvol will be left intact.
+    quiet: true
+  when: not ansible_check_mode
+  tags:
+    - swap
+
+- name: Retire the caller-selected legacy swap volume
+  when: swap_legacy_zvol_name | length > 0
+  tags:
+    - swap
+  vars:
+    swap_legacy_device: "/dev/zvol/{{ swap_legacy_zvol_name }}"
+    swap_legacy_zvol_pattern: >-
+      ^({{ swap_legacy_device | regex_escape }}|{{ swap_legacy_zvol_node.stdout | regex_escape }})\s
+  block:
+    - name: Require a dataset name without device paths, snapshots or traversal
+      ansible.builtin.assert:
+        that:
+          - swap_legacy_zvol_name is match('^[a-zA-Z][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)+\\Z')
+
+    - name: Inspect the legacy swap zvol
+      ansible.builtin.command:
+        argv: [zfs, list, -H, -t, volume, -o, name, "{{ swap_legacy_zvol_name }}"]
+      environment:
+        LC_ALL: C
+      register: swap_legacy_zvol
+      changed_when: false
+      check_mode: false
+      failed_when: >-
+        swap_legacy_zvol.rc != 0 and
+        (swap_legacy_zvol.rc != 1 or 'dataset does not exist' not in swap_legacy_zvol.stderr)
+
+    - name: Resolve the legacy zvol device node
+      ansible.builtin.command:
+        argv: [readlink, -e, "{{ swap_legacy_device }}"]
+      register: swap_legacy_zvol_node
+      changed_when: false
+      check_mode: false
+      when: swap_legacy_zvol.rc == 0
+
+    - name: Identify the legacy device format
+      ansible.builtin.command:
+        argv: [blkid, -p, -s, TYPE, -o, value, "{{ swap_legacy_device }}"]
+      register: swap_legacy_format
+      changed_when: false
+      check_mode: false
+      when: swap_legacy_zvol.rc == 0
+
+    - name: Require the named swap volume and its resolved device
+      ansible.builtin.assert:
+        that:
+          - swap_legacy_zvol.stdout == swap_legacy_zvol_name
+          - swap_legacy_zvol_node.stdout is match('^/dev/zd[0-9]+$')
+          - swap_legacy_format.stdout == 'swap'
+      when: swap_legacy_zvol.rc == 0
+
+    - name: Disable active legacy zvol swap
+      ansible.builtin.command:
+        argv: [swapoff, "{{ swap_legacy_device }}"]
+      when:
+        - not ansible_check_mode
+        - swap_legacy_zvol.rc == 0
+        - swap_active_devices.stdout_lines | select('match', swap_legacy_zvol_pattern) | list | length > 0
+      changed_when: true
+
+    - name: Remove the legacy zvol swap fstab entry
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: >-
+          ^{{ swap_legacy_device | regex_escape }}\s+none\s+swap\s+sw\s+0\s+0$
+        state: absent
+
+    - name: Read active swap devices after retiring the zvol
+      ansible.builtin.command:
+        argv: [cat, /proc/swaps]
+      register: swap_active_after_retire
+      changed_when: false
+      check_mode: false
+      when: swap_legacy_zvol.rc == 0
+
+    - name: Verify zram remains active and legacy swap is inactive before destruction
+      ansible.builtin.assert:
+        that:
+          - swap_active_after_retire.stdout_lines | select('match', '^/dev/zram0\\s') | list | length == 1
+          - swap_active_after_retire.stdout_lines | select('match', swap_legacy_zvol_pattern) | list | length == 0
+        fail_msg: Swap retirement could not be verified. The volume will be kept.
+        quiet: true
+      when:
+        - not ansible_check_mode
+        - swap_legacy_zvol.rc == 0
+
+    - name: Destroy the inactive legacy swap zvol and its snapshots
+      ansible.builtin.command:
+        argv: [zfs, destroy, -r, "{{ swap_legacy_zvol_name }}"]
+      when:
+        - not ansible_check_mode
+        - swap_legacy_zvol.rc == 0
+      changed_when: true

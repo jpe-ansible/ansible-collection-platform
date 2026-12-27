@@ -26,8 +26,8 @@ jobs:
     with:
       molecule: true
       molecule_scenarios: >-
-        ["keepalived", "object_storage", "postgres", "postgres_patroni", "proxmox_backup_server", "ssh_ca_trust",
-        "technitium_dns"]
+        ["keepalived", "object_storage", "os_baseline", "postgres", "postgres_patroni", "proxmox_backup_server",
+        "ssh_ca_trust", "technitium_dns"]
       molecule_scenario_filters: |
         keepalived:
           - 'roles/keepalived/**'
@@ -35,6 +35,11 @@ jobs:
         object_storage:
           - 'roles/object_storage/**'
           - 'molecule/object_storage/**'
+        os_baseline:
+          - 'roles/crash_diagnostics/**'
+          - 'roles/kernel_tuning/**'
+          - 'roles/ulimits/**'
+          - 'molecule/os_baseline/**'
         postgres:
           - 'roles/postgres/**'
           - 'molecule/postgres/**'

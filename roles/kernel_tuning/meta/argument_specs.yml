@@ -1,0 +1,90 @@
+---
+argument_specs:
+  main:
+    short_description: Manage kernel modules, memory settings and optional boot parameters.
+    options:
+      kernel_tuning_hwmon_modules:
+        type: list
+        elements: str
+        default: [drivetemp]
+        description: Hardware monitoring modules to load now and at boot.
+      kernel_tuning_swappiness:
+        type: int
+        default: 10
+        description: Value of vm.swappiness.
+      kernel_tuning_vfs_cache_pressure:
+        type: int
+        default: 50
+        description: Value of vm.vfs_cache_pressure.
+      kernel_tuning_dirty_ratio:
+        type: int
+        default: 10
+        description: Dirty page ratio for foreground writeback.
+      kernel_tuning_dirty_background_ratio:
+        type: int
+        default: 5
+        description: Dirty page ratio for background writeback.
+      kernel_tuning_overcommit_memory:
+        type: int
+        default: 0
+        description: Memory overcommit mode.
+      kernel_tuning_bridge_filter:
+        type: bool
+        default: false
+        description: Enable IPv4 and IPv6 filtering for bridged traffic.
+      kernel_tuning_sysctl_file:
+        type: path
+        default: /etc/sysctl.d/60-proxmox-tuning.conf
+        description: Tuning file loaded after the distribution defaults.
+      kernel_tuning_boot_params_enabled:
+        type: bool
+        default: false
+        description: Manage boot arguments with proxmox-boot-tool.
+      kernel_tuning_clocksource:
+        type: str
+        default: ""
+        description: Optional clock source override.
+      kernel_tuning_tsc_mode:
+        type: str
+        default: ""
+        description: Optional timestamp counter mode.
+      kernel_tuning_disable_smt:
+        type: bool
+        default: false
+        description: Add nosmt at boot.
+      kernel_tuning_disable_deep_cstates:
+        type: bool
+        default: false
+        description: Set processor.max_cstate to one.
+      kernel_tuning_nmi_watchdog:
+        type: int
+        default: 1
+        description: Non-maskable interrupt watchdog setting.
+      kernel_tuning_softlockup_panic:
+        type: int
+        default: 1
+        description: Panic on soft lockup.
+      kernel_tuning_hung_task_panic:
+        type: int
+        default: 1
+        description: Panic on hung tasks.
+      kernel_tuning_mce_level:
+        type: int
+        default: 3
+        description: Machine check reporting level.
+      kernel_tuning_edac_report:
+        type: int
+        default: 1
+        description: Error detection and correction reporting.
+      kernel_tuning_disable_zen_c6:
+        type: bool
+        default: false
+        description: Install and verify the processor-specific C6 workaround.
+      kernel_tuning_cpu_governor:
+        type: str
+        default: ""
+        description: Frequency governor for all cores, empty removes the declaration.
+      kernel_tuning_cpu_governor_file:
+        type: path
+        default: /etc/tmpfiles.d/cpu-governor.conf
+        description: Systemd tmpfiles declaration.

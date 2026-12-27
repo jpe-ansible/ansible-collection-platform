@@ -24,6 +24,12 @@ Ansible collection for base platform services. Galaxy name: `jacobpevans.platfor
 | `jacobpevans.platform.squid` | Forward proxy that allows each client group its own destinations |
 | `jacobpevans.platform.technitium_dns` | Configure Technitium DNS server with internal zone and A records |
 | `jacobpevans.platform.technitium_install` | technitium install |
+| `jacobpevans.platform.ulimits` | Set PAM and systemd resource limits |
+| `jacobpevans.platform.pve_host_systemd_units` | Validate and install supplied systemd services |
+| `jacobpevans.platform.common` | Configure Debian packages, service policies, UTC and DNS |
+| `jacobpevans.platform.swap` | Configure zram and optionally retire a named ZFS swap volume |
+| `jacobpevans.platform.kernel_tuning` | Manage sysctls, boot parameters and CPU policy |
+| `jacobpevans.platform.crash_diagnostics` | Configure crash reporting, hardware monitoring and memory tests |
 | `jacobpevans.platform.ntp` | ntp |
 | `jacobpevans.platform.nixos_deploy` | Run a NixOS rebuild from the controller with caller-supplied inputs |
 | `jacobpevans.platform.ssh_ca_trust` | ssh ca trust |

@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Add the ``swap`` role with optional retirement of a named legacy swap volume.

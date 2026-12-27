@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Re-enumerate disks on hotplug without blocking udev.
+ACTION=="add|change|remove", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", \
+  KERNEL=="sd*|nvme*n1|hd*", \
+  RUN+="/bin/systemctl reload-or-restart --no-block smartmontools.service"

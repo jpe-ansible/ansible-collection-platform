@@ -14,7 +14,15 @@ argument_specs:
         default: []
         description:
           - Internal NTP servers to sync from; each entry is a full chrony
-            server directive. When non-empty, ntp_pools is ignored.
+            server directive without the keyword.
+      ntp_prefer_gateway:
+        type: bool
+        default: false
+        description: Prefer the default IPv4 gateway if discovered.
+      ntp_fallback_pools:
+        type: bool
+        default: false
+        description: Keep pools as fallback sources alongside explicit servers.
       ntp_pools:
         type: list
         elements: str
@@ -24,7 +32,7 @@ argument_specs:
           - "2.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"
           - "3.debian.pool.ntp.org iburst minpoll 5 maxpoll 7"
         description:
-          - Public NTP pool fallbacks, used only when ntp_servers is empty.
+          - Public NTP pool fallbacks, used when ntp_servers is empty or ntp_fallback_pools is true.
       ntp_serve:
         type: bool
         default: false

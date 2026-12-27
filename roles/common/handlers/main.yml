@@ -1,0 +1,20 @@
+---
+- name: Reload systemd for common service policies
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Find installed services after the timezone change
+  ansible.builtin.service_facts:
+  listen: Refresh timezone for rsyslog
+
+- name: Restart rsyslog for the timezone change
+  ansible.builtin.systemd:
+    name: rsyslog
+    state: restarted
+  when: "'rsyslog.service' in ansible_facts.services"
+  listen: Refresh timezone for rsyslog
+
+- name: Restart postfix
+  ansible.builtin.systemd:
+    name: postfix
+    state: restarted

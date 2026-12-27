@@ -1,0 +1,30 @@
+---
+argument_specs:
+  main:
+    short_description: Set file descriptor and process limits for PAM and systemd.
+    options:
+      ulimits_nofile:
+        type: int
+        default: 65536
+        description: Soft and hard file descriptor limit.
+      ulimits_nproc:
+        type: int
+        default: 65536
+        description: Soft and hard process limit.
+      ulimits_users:
+        type: list
+        elements: str
+        default: ["*", root]
+        description: PAM domains, including any caller-selected service accounts.
+      ulimits_limits_file:
+        type: path
+        default: /etc/security/limits.d/90-ansible.conf
+        description: PAM limits file.
+      ulimits_systemd_file:
+        type: path
+        default: /etc/systemd/system.conf.d/limits.conf
+        description: System manager drop-in.
+      ulimits_skip_systemd_reload:
+        type: bool
+        default: false
+        description: Suppress the reload where systemd is unavailable.
