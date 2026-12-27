@@ -16,10 +16,12 @@
     src: squid.conf.j2
     dest: "{{ squid_config_path }}"
     owner: root
-    group: root
-    mode: "0644"
+    group: proxy
+    mode: "0640"
     backup: true
     validate: squid -k parse -f %s
+  no_log: true
+  diff: false
   notify: Restart squid
 
 - name: Enable and start squid
