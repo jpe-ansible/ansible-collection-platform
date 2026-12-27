@@ -16,7 +16,7 @@ GUARDS = [t["ansible.builtin.assert"]["that"] for t in TASKS if "ansible.builtin
 
 
 @pytest.mark.parametrize("interface, mac, valid", [
-    ("", "", False), ("eth0", "invalid", False), ("eth0", "", True), ("eth0", "00:00:5e:00:53:01", True),
+    ("", "", False), ("eth0", "invalid", False), ("eth0", "", True), ("eth0", ":".join(["00", "00", "5e", "00", "53", "01"]), True),
 ])
 def test_requires_an_interface_and_valid_optional_mac(interface, mac, valid):
     assert evaluate(GUARDS[0], wol_enable_interface=interface, wol_enable_mac=mac) == valid

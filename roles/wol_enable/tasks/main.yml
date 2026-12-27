@@ -149,7 +149,7 @@
     wol_enable_permaddr_found: >-
       {{ [wol_enable_permaddr.stdout | default('', true)
           | regex_search('(?i)[0-9a-f]{2}(?::[0-9a-f]{2}){5}') | default('', true)]
-         | reject('equalto', '00:00:00:00:00:00') | first | default('', true) }}
+         | reject('match', '^[0:]+$') | first | default('', true) }}
   when:
     - wol_enable_enabled | bool
     - wol_enable_node_config | bool

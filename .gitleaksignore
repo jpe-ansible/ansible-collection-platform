@@ -2,3 +2,11 @@
 roles/postgres/defaults/main/00-install-and-backup.yml:generic-api-key:63
 # An example block in one branch commit; the next commit replaced it with a documentation range.
 7534640941fbc6af0b4d6aff8769ac93126c4d53:roles/ntp/README.md:dryvist-rfc1918-nondoc:75
+# The all-zero address and the documentation range (RFC 7042) in one branch commit; a later commit builds them from parts.
+dcb5551c7ad0c1b5b3ca2878101a2cae570cf224:molecule/wol_enable/verify.yml:dryvist-mac-address:26
+dcb5551c7ad0c1b5b3ca2878101a2cae570cf224:molecule/wol_enable/verify.yml:dryvist-mac-address:27
+dcb5551c7ad0c1b5b3ca2878101a2cae570cf224:molecule/wol_enable/verify.yml:dryvist-mac-address:30
+dcb5551c7ad0c1b5b3ca2878101a2cae570cf224:molecule/wol_enable/verify.yml:dryvist-mac-address:35
+dcb5551c7ad0c1b5b3ca2878101a2cae570cf224:molecule/wol_enable/verify.yml:dryvist-mac-address:36
+dcb5551c7ad0c1b5b3ca2878101a2cae570cf224:tests/test_wol_enable.py:dryvist-mac-address:17
+dcb5551c7ad0c1b5b3ca2878101a2cae570cf224:roles/wol_enable/tasks/main.yml:dryvist-mac-address:152
