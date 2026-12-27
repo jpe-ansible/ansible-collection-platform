@@ -35,6 +35,10 @@ entryPoints:
   {{ traefik_public_entrypoint }}:
     address: "127.0.0.1:{{ traefik_public_ingress.origin_port }}"
 {% endif %}
+{% for listener in traefik_restricted_listeners %}
+  restricted-{{ listener.name }}:
+    address: ":{{ listener.port }}"
+{% endfor -%}
 {% if traefik_dashboard_enabled and traefik_dashboard_breakglass_enabled %}
 {# Break-glass dashboard listener. Private port, basicAuth only, no Host rule
    and no DNS dependency — usable when Authelia is down. #}

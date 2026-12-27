@@ -13,6 +13,7 @@ argument_specs:
       squid_egress_profiles:
         type: dict
         required: true
+        no_log: true
         description:
           - Map of profile names to the clients each profile allows and what
             those clients may reach; clients come from an inventory group or
@@ -20,7 +21,8 @@ argument_specs:
             each profile either allows a list of domains or refuses a list of
             address ranges and allows every other address.
           - A profile with a parent proxy sends its clients' requests out
-            through that proxy only.
+            through that proxy only. Set parent_login to user:password for
+            a parent that requires authentication.
           - Required with no default, so a missing value stops the run before
             the configuration changes.
       squid_service_name:

@@ -1,0 +1,43 @@
+---
+argument_specs:
+  main:
+    short_description: Converge a caller-selected NixOS configuration from the controller.
+    description:
+      - Evaluate a caller-selected NixOS configuration and send its closure to the caller-selected target.
+    options:
+      nixos_deploy_flake_ref:
+        type: str
+        required: true
+        description:
+          - Pinned flake reference that contains the selected NixOS configuration.
+      nixos_deploy_host_attr:
+        type: str
+        required: true
+        description:
+          - Attribute name under nixosConfigurations.
+      nixos_deploy_target:
+        type: str
+        required: true
+        description:
+          - SSH target that receives the built system closure.
+      nixos_deploy_action:
+        type: str
+        choices:
+          - switch
+          - boot
+          - test
+          - dry-activate
+        default: switch
+        description:
+          - nixos-rebuild action to run.
+      nixos_deploy_extra_args:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Additional arguments passed to nixos-rebuild.
+      nixos_deploy_timeout:
+        type: int
+        default: 3600
+        description:
+          - Maximum time in seconds allowed for the rebuild command.

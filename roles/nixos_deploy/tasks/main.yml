@@ -1,0 +1,37 @@
+---
+# Converge a NixOS system from the controller.
+- name: Assert the deploy target is fully specified
+  ansible.builtin.assert:
+    that:
+      - nixos_deploy_flake_ref | length > 0
+      - nixos_deploy_host_attr | length > 0
+      - nixos_deploy_target | length > 0
+    fail_msg: >-
+      nixos_deploy needs flake_ref, host_attr and target. A partially specified
+      deploy could build the wrong configuration or send it to the wrong target.
+    quiet: true
+
+- name: Converge the NixOS system from the controller
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ['nix', 'run',
+         nixos_deploy_flake_ref ~ '#nixosConfigurations.' ~ nixos_deploy_host_attr ~ '.pkgs.nixos-rebuild',
+         '--', nixos_deploy_action,
+         '--flake', nixos_deploy_flake_ref ~ '#' ~ nixos_deploy_host_attr,
+         '--target-host', nixos_deploy_target]
+        + nixos_deploy_extra_args
+      }}
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  run_once: false
+  timeout: "{{ nixos_deploy_timeout }}"
+  register: nixos_deploy_result
+  changed_when: >-
+    'activating the configuration' in (nixos_deploy_result.stderr | default(''))
+    or 'switching to system configuration' in (nixos_deploy_result.stderr | default(''))
+  tags:
+    - molecule-notest

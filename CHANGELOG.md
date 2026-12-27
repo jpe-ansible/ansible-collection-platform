@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.21.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.20.0...v0.21.0) (2026-12-27)
+
+
+### Features
+
+* add the nixos_deploy role ([#88](https://github.com/jpe-ansible/ansible-collection-platform/issues/88)) ([b8bdb3b](https://github.com/jpe-ansible/ansible-collection-platform/commit/b8bdb3b15d3e669ff651b131e08c1ebc6c0d3728))
+* **squid:** support authenticated parent proxies ([#89](https://github.com/jpe-ansible/ansible-collection-platform/issues/89)) ([56eb90a](https://github.com/jpe-ansible/ansible-collection-platform/commit/56eb90a2876a9790bc6902dcb33dce42611234a8))
+
+## [0.20.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.19.0...v0.20.0) (2026-12-26)
+
+
+### Features
+
+* **traefik:** add restricted single-path listeners ([#86](https://github.com/jpe-ansible/ansible-collection-platform/issues/86)) ([043b0c3](https://github.com/jpe-ansible/ansible-collection-platform/commit/043b0c33e52771d1803e49901d97d9b99afeb49c))
+
 ## [0.19.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.18.1...v0.19.0) (2026-12-25)
 
 

@@ -208,6 +208,10 @@ traefik_ingress_routes: "{{ tofu_data.ingress | default([]) }}"
 traefik_public_ingress: "{{ tofu_data.public_ingress | default(none) }}"
 traefik_public_entrypoint: tunnel
 
+# Listeners on a port of their own. Each forwards one method and path to one
+# backend, for the listed client ranges only; everything else gets a 404.
+traefik_restricted_listeners: []
+
 # --- Health-check cadence -----------------------------------------------------
 # Estate defaults the template renders into every route, so every route
 # carries the same cadence unless it opts out.
