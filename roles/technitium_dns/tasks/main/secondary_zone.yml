@@ -15,6 +15,9 @@
     status_code: [200, 400]
   register: technitium_dns_secondary_zone_create
   changed_when: technitium_dns_secondary_zone_create.json.status == "ok"
+  failed_when:
+    - technitium_dns_secondary_zone_create.json.status | default('') != "ok"
+    - "'already exists' not in (technitium_dns_secondary_zone_create.json.errorMessage | default(''))"
   when:
     - technitium_dns_role == 'secondary'
     - technitium_dns_apply | bool

@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - technitium_dns - Fail when the API refuses a read or configuration write.

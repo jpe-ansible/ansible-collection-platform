@@ -16,6 +16,9 @@
   register: technitium_dns_existing_apex_records
   check_mode: false
   changed_when: false
+  failed_when:
+    - technitium_dns_existing_apex_records.json.status | default('') != "ok"
+    - "'no such zone' not in (technitium_dns_existing_apex_records.json.errorMessage | default('') | lower)"
   when: technitium_dns_apply | bool
   no_log: true
 

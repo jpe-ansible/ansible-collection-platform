@@ -306,6 +306,7 @@
   register: technitium_dns_zones_response
   check_mode: false
   changed_when: false
+  failed_when: technitium_dns_zones_response.json.status | default('') != "ok"
   when: technitium_dns_apply | bool
   no_log: true
 

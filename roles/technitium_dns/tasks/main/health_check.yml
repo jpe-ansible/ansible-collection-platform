@@ -7,10 +7,12 @@
     return_content: true
     timeout: "{{ technitium_dns_api_timeout }}"
   register: technitium_dns_final_zones
+  check_mode: false
   changed_when: false
   failed_when: >-
+    technitium_dns_final_zones.json.status | default('') != "ok" or
     technitium_dns_zone not in
-    (technitium_dns_final_zones.json.response.zones | default([]) | map(attribute='name') | list)
+      (technitium_dns_final_zones.json.response.zones | default([]) | map(attribute='name') | list)
   when: technitium_dns_apply | bool
   no_log: true
 

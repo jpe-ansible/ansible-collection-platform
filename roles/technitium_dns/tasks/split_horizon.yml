@@ -98,6 +98,7 @@
   register: technitium_dns_split_horizon_records
   check_mode: false
   changed_when: false
+  failed_when: technitium_dns_split_horizon_records.json.status | default('') != "ok"
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_ingress_target_ip | length > 0

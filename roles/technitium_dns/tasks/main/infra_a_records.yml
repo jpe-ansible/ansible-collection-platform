@@ -15,6 +15,7 @@
   register: technitium_dns_existing_records
   check_mode: false
   changed_when: false
+  failed_when: technitium_dns_existing_records.json.status | default('') != "ok"
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
@@ -123,6 +124,7 @@
   register: technitium_dns_retired_lookup
   check_mode: false
   changed_when: false
+  failed_when: technitium_dns_retired_lookup.json.status | default('') != "ok"
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
