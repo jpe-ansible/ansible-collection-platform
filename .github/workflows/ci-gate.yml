@@ -27,6 +27,7 @@ jobs:
     with:
       # The collection workflow lints the same files.
       ansible_lint: false
+      renovate_annotations: true
       molecule: true
       molecule_scenarios: '[]'
       molecule_discover_scenarios: true
