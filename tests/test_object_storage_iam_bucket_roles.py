@@ -62,6 +62,13 @@ class BucketRoleSelection(unittest.TestCase):
         self.assertEqual(bucket["iam_roles"], ["ro"])
         self.assertFalse({"policy", "versioning"} & bucket.keys())
 
+    def test_inventory_bucket_declares_credentials_only(self):
+        bucket = next(bucket for bucket in _buckets() if bucket["name"] == "iac-inventory")
+        self.assertEqual(bucket["iam_roles"], ["ro", "rw"])
+        self.assertEqual(
+            bucket.keys(), {"name", "iam_roles", "iam_policy_actions"}, "a further key changes the live bucket"
+        )
+
     def test_pgbackrest_repository_bucket_is_unversioned_and_offsite_owner_managed(self):
         bucket = next(
             bucket for bucket in _buckets() if bucket["name"] == "dryvist-homelab-pgbackrest"

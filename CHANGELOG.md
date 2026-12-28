@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.24.1...v0.25.0) (2026-12-27)
+
+
+### Features
+
+* **object_storage:** issue keys for the inventory bucket ([#105](https://github.com/jpe-ansible/ansible-collection-platform/issues/105)) ([f732fb0](https://github.com/jpe-ansible/ansible-collection-platform/commit/f732fb0220584bcd7bb30b4ad1897ac9ad4d2c28))
+
 ## [0.24.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.24.0...v0.24.1) (2026-12-27)
 
 
