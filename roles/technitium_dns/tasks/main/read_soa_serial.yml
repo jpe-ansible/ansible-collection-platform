@@ -18,16 +18,33 @@
   retries: 5
   delay: 2
   changed_when: false
-  failed_when: false
   when:
     - technitium_dns_apply | bool
     - not ansible_check_mode or technitium_dns_live_zone_type | default('') | length > 0
   no_log: true
+
+- name: Require a readable SOA serial
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - technitium_dns_soa_read.json.status | default('') == "ok"
+      - >-
+        (technitium_dns_soa_read.json.response.records | default([])
+         | selectattr('type', 'equalto', 'SOA')
+         | selectattr('rData.serial', 'defined')
+         | map(attribute='rData.serial') | map('string')
+         | select('match', '^[0-9]+$') | list | length) > 0
+    fail_msg: "The Technitium API did not return a readable SOA serial."
+  when:
+    - technitium_dns_apply | bool
+    - technitium_dns_soa_read is not skipped
 
 - name: Record this node's SOA serial
   ansible.builtin.set_fact:
     technitium_dns_soa_serial: >-
       {{ (technitium_dns_soa_read.json.response.records | default([]))
          | selectattr('type', 'equalto', 'SOA')
-         | map(attribute='rData.serial') | first | default(0) | int }}
-  when: technitium_dns_apply | bool
+         | map(attribute='rData.serial') | first | int }}
+  when:
+    - technitium_dns_apply | bool
+    - technitium_dns_soa_read is not skipped
