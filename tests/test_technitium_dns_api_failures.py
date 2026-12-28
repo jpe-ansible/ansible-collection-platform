@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from jinja2 import Environment, StrictUndefined
+import pytest
 import yaml
 
 
@@ -129,7 +130,8 @@ def test_missing_soa_serial_fails(tmp_path):
     assert result.returncode != 0, result.stdout + result.stderr
 
 
-def test_health_script_stops_when_the_api_refuses_a_read(tmp_path):
+@pytest.mark.parametrize("failure", ["read", "add", "delete"])
+def test_health_script_stops_when_the_api_refuses_a_request(tmp_path, failure):
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -147,11 +149,17 @@ def test_health_script_stops_when_the_api_refuses_a_read(tmp_path):
             if path == "/api/user/login":
                 self.reply({"status": "ok", "token": "fixture"})
             else:
-                self.reply({"status": "ok"})
+                operation = path.removeprefix("/api/zones/records/")
+                self.reply({"status": "error" if failure == operation else "ok"})
 
         def do_GET(self):
             requests.append(urlparse(self.path).path)
-            self.reply({"status": "error"})
+            if failure == "read":
+                self.reply({"status": "error"})
+            else:
+                records = ([{"type": "A", "rData": {"ipAddress": "127.0.0.2"}}]
+                           if failure == "delete" else [])
+                self.reply({"status": "ok", "response": {"records": records}})
 
         def log_message(self, *args):
             pass
@@ -194,5 +202,13 @@ def test_health_script_stops_when_the_api_refuses_a_read(tmp_path):
         thread.join(timeout=5)
 
     assert result.returncode != 0, result.stdout + result.stderr
-    assert requests == ["/api/user/login", "/api/zones/records/get"]
-    assert "ADDED" not in result.stdout
+    expected = ["/api/user/login", "/api/zones/records/get"]
+    if failure == "add":
+        expected.append("/api/zones/records/add")
+    if failure == "delete":
+        expected.extend(["/api/zones/records/add", "/api/zones/records/delete"])
+    assert requests == expected
+    if failure == "delete":
+        assert "REMOVED" not in result.stdout
+    else:
+        assert "ADDED" not in result.stdout

@@ -92,9 +92,13 @@ changed=0
 while read -r addr; do
     [ -z "$addr" ] && continue
     if ! grep -qxF "$addr" <<<"$published"; then
-        curl -sS -m 10 -X POST -K <(printf 'url = "%s"\n' "$API/api/zones/records/add?token=$api_token") \
+        write_response=$(curl -sS -m 10 -X POST -K <(printf 'url = "%s"\n' "$API/api/zones/records/add?token=$api_token") \
             -d "domain=$ZONE" -d "zone=$ZONE" -d "type=A" \
-            -d "ipAddress=$addr" -d "ttl=$TTL" >/dev/null
+            -d "ipAddress=$addr" -d "ttl=$TTL")
+        if ! jq -e '.status == "ok"' <<<"$write_response" >/dev/null; then
+            log "FATAL: DNS API refused an apex record add; stopping"
+            exit 1
+        fi
         log "ADDED $addr (healthy, was not published)"
         changed=1
     fi
@@ -103,9 +107,13 @@ done <<<"$want"
 while read -r addr; do
     [ -z "$addr" ] && continue
     if ! grep -qxF "$addr" <<<"$want"; then
-        curl -sS -m 10 -X POST -K <(printf 'url = "%s"\n' "$API/api/zones/records/delete?token=$api_token") \
+        write_response=$(curl -sS -m 10 -X POST -K <(printf 'url = "%s"\n' "$API/api/zones/records/delete?token=$api_token") \
             -d "domain=$ZONE" -d "zone=$ZONE" -d "type=A" \
-            -d "ipAddress=$addr" >/dev/null
+            -d "ipAddress=$addr")
+        if ! jq -e '.status == "ok"' <<<"$write_response" >/dev/null; then
+            log "FATAL: DNS API refused an apex record delete; stopping"
+            exit 1
+        fi
         log "REMOVED $addr (published, not healthy)"
         changed=1
     fi
