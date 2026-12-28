@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.1...v0.25.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **object_storage:** let 256 object reads run at once ([#109](https://github.com/jpe-ansible/ansible-collection-platform/issues/109)) ([7813ac1](https://github.com/jpe-ansible/ansible-collection-platform/commit/7813ac1bedb84a47d436c2e7bbdabd2e115e8d57))
+
 ## [0.25.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.0...v0.25.1) (2026-12-28)
 
 
