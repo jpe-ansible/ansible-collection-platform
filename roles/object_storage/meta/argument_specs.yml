@@ -136,6 +136,10 @@ argument_specs:
         type: int
         description: Number of repairs the heal process runs at once.
         default: 1
+      object_storage_rustfs_max_concurrent_disk_reads:
+        type: int
+        description: Number of object reads that run at once; 0 removes the limit.
+        default: 256
       object_storage_drive_timeout_profile:
         type: str
         description: Named profile of drive timeout settings rendered into the service environment.

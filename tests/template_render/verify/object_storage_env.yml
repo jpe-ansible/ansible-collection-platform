@@ -20,6 +20,7 @@
       - 'RUSTFS_DRIVE_ACTIVE_CHECK_TIMEOUT_SECS="30"'
       - 'RUSTFS_SCANNER_SPEED="slowest"'
       - 'RUSTFS_HEAL_MAX_CONCURRENT_HEALS="1"'
+      - 'RUSTFS_OBJECT_MAX_CONCURRENT_DISK_READS="256"'
   tasks:
     - name: Load the object-storage drive defaults
       ansible.builtin.include_vars:

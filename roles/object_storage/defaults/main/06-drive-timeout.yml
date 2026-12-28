@@ -12,6 +12,8 @@ object_storage_rustfs_drive_walkdir_peek_timeout_secs: 120
 object_storage_rustfs_drive_active_check_timeout_secs: 30
 object_storage_rustfs_scanner_speed: slowest
 object_storage_rustfs_heal_max_concurrent_heals: 1
+# Object reads that run at once. Reads above it wait, and after 5 seconds the store refuses them.
+object_storage_rustfs_max_concurrent_disk_reads: 256
 
 # RustFS drive timeout profile, rendered as RUSTFS_DRIVE_TIMEOUT_PROFILE in the
 # service environment; an empty string leaves the variable unset.
