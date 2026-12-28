@@ -184,7 +184,6 @@
   retries: 12
   delay: 5
   changed_when: false
-  failed_when: false
   when:
     - inventory_hostname == (postgres_ha_cluster_members | first)
     - >-

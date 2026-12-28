@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Fail Patroni bootstrap when the cluster does not elect a leader within the wait period.
