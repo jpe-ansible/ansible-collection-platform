@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.0...v0.25.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **renovate:** track every version pin ([#107](https://github.com/jpe-ansible/ansible-collection-platform/issues/107)) ([2943be1](https://github.com/jpe-ansible/ansible-collection-platform/commit/2943be105abf558ae74fbdd67a75593a4ca0b3a9))
+
 ## [0.25.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.24.1...v0.25.0) (2026-12-27)
 
 
