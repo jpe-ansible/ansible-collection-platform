@@ -19,6 +19,7 @@
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
+    - not ansible_check_mode or technitium_dns_live_zone_type | default('') | length > 0
   no_log: true
 
 - name: Read the live records the write tasks compare with
@@ -128,6 +129,7 @@
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_apply | bool
+    - not ansible_check_mode or technitium_dns_live_zone_type | default('') | length > 0
   no_log: true
 
 # Flatten the per-name lookups into the concrete A records to delete. Each record
