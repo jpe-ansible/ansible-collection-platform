@@ -46,6 +46,11 @@ def _run_wait(response, *, check_mode=False, active_state="active"):
                 "node-b ansible_connection=local\n",
                 encoding="utf-8",
             )
+            # The copy retries without pauses, so the test does not wait out the real minute.
+            tasks = temporary_path / "patroni_bootstrap.yml"
+            tasks.write_text(
+                TASK_FILE.read_text(encoding="utf-8").replace("  delay: 5\n", "  delay: 0\n"), encoding="utf-8"
+            )
             playbook = temporary_path / "wait.yml"
             playbook.write_text(
                 "---\n"
@@ -59,7 +64,7 @@ def _run_wait(response, *, check_mode=False, active_state="active"):
                 f"        ActiveState: {active_state}\n"
                 "  tasks:\n"
                 "    - name: Load Patroni bootstrap tasks\n"
-                f"      ansible.builtin.import_tasks: {TASK_FILE.as_posix()}\n",
+                f"      ansible.builtin.import_tasks: {tasks.as_posix()}\n",
                 encoding="utf-8",
             )
             environment = os.environ.copy()
