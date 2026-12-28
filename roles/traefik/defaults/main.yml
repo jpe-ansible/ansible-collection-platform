@@ -194,8 +194,8 @@ traefik_manage_services: true
 # remove a fronted service in terraform-proxmox, not here.
 #
 # Tier note: media-stack services are same-VLAN as Traefik (no UniFi rule, and no
-# killswitch change — the qBittorrent/Prowlarr WebUIs are LAN-reachable, the
-# killswitch governs egress only). Infra UIs on other VLANs need a UniFi
+# killswitch change — the download client and indexer manager WebUIs are
+# LAN-reachable; the killswitch governs egress only). Infra UIs on other VLANs need a UniFi
 # inter-VLAN allow (terraform-unifi); some apps also need their own reverse-proxy
 # trust setting (e.g. Home Assistant trusted_proxies) — see README.
 traefik_ingress_routes: "{{ tofu_data.ingress | default([]) }}"

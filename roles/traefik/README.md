@@ -139,8 +139,8 @@ fronted service is added/removed in exactly one place. Add it in tofu-proxmox.
 
 - **Tier 1 — media stack** (same `media_svc` VLAN as Traefik): `plex`, `seerr`
   (→ `seerr` backend), `sonarr`, `radarr`, `qbittorrent`, `prowlarr`. Reachable
-  at layer 2 — no UniFi rule, and **no killswitch change** (the qBittorrent/Prowlarr
-  WebUIs are LAN-reachable; the killswitch governs egress only).
+  at layer 2 — no UniFi rule, and **no killswitch change** (the download client
+  and indexer manager WebUIs are LAN-reachable; the killswitch governs egress only).
 - **Tier 2 — infra UIs on other VLANs** (`technitium`, `phpipam`,
   `mailpit`, `ntfy`, `homeassistant`, `prometheus`,
   `qdrant`, `haproxy-stats`): each needs a **UniFi inter-VLAN allow** (Traefik
