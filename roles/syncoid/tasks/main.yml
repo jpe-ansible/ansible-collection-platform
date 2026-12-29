@@ -70,8 +70,8 @@
     src: syncoid-replicate.sh.j2
     dest: /usr/local/bin/syncoid-replicate.sh
     owner: root
-    group: root
-    mode: "{{ '0700' if syncoid_user == 'root' and (syncoid_healthcheck_url or syncoid_healthcheck_urls) else '0755' }}"
+    group: "{{ syncoid_user }}"
+    mode: "{{ '0750' if syncoid_healthcheck_url or syncoid_healthcheck_urls else '0755' }}"
   no_log: true
   when: syncoid_enabled
   tags:

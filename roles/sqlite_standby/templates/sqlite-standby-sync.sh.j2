@@ -9,7 +9,7 @@ mkdir -p "$STAGING" "$LOG_DIR"
 log="$LOG_DIR/$(date +%Y-%m-%d).log"
 
 say()     { echo "=== $(date +%H:%M:%S) $* ===" >>"$log"; }
-ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$1" >/dev/null 2>&1 || true; }
+ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null -K <(printf 'url = "%s"\n' "$1") >/dev/null 2>&1 || true; }
 
 sync_job() {
   local name="$1" src_host="$2" src_path="$3" archive="$4"; shift 4

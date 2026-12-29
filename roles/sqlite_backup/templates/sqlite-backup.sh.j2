@@ -27,10 +27,10 @@ FAILED=0
 
 log() { logger -t sqlite-backup "$*"; echo "sqlite-backup: $*"; }
 
-ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$1" >/dev/null 2>&1 || true; }
+ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null -K <(printf 'url = "%s"\n' "$1") >/dev/null 2>&1 || true; }
 # Gatus external endpoint deadman_sqlite-backup: success=true|false, error free text.
-kuma_report() { [ -n "$GATUS_TOKEN" ] && [ -n "$KUMA_URL" ] && curl -fsS -m 10 --retry 3 -o /dev/null -G --data-urlencode "status=$1" --data-urlencode "msg=$2" "$KUMA_URL/api/push/$(printf '%s:%s' "$GATUS_TOKEN" sqlite-backup | sha256sum | cut -c1-20)" >/dev/null 2>&1 || true; }
-gatus_report() { [ -n "$GATUS_TOKEN" ] && [ -n "$GATUS_URL" ] && curl -fsS -m 10 --retry 3 -o /dev/null -X POST -H @<(printf 'Authorization: Bearer %s\n' "$GATUS_TOKEN") -G --data-urlencode "success=$1" --data-urlencode "error=$2" "$GATUS_URL/api/v1/endpoints/deadman_sqlite-backup/external" >/dev/null 2>&1 || true; }
+kuma_report() { [ -n "$GATUS_TOKEN" ] && [ -n "$KUMA_URL" ] && curl -fsS -m 10 --retry 3 -o /dev/null -K <(printf 'url = "%s/api/push/%s"\n' "$KUMA_URL" "$(printf '%s:%s' "$GATUS_TOKEN" sqlite-backup | sha256sum | cut -c1-20)") -G --data-urlencode "status=$1" --data-urlencode "msg=$2" >/dev/null 2>&1 || true; }
+gatus_report() { [ -n "$GATUS_TOKEN" ] && [ -n "$GATUS_URL" ] && curl -fsS -m 10 --retry 3 -o /dev/null -K <(printf 'url = "%s/api/v1/endpoints/deadman_sqlite-backup/external"\n' "$GATUS_URL") -X POST -H @<(printf 'Authorization: Bearer %s\n' "$GATUS_TOKEN") -G --data-urlencode "success=$1" --data-urlencode "error=$2" >/dev/null 2>&1 || true; }
 on_exit() {
   rc=$?
   if [ "$rc" -eq 0 ]; then ping_hc "$HC"; gatus_report true ""; kuma_report up OK; else ping_hc "$HC/fail"; gatus_report false "sqlite-backup rc=$rc"; kuma_report down "sqlite-backup rc=$rc"; fi
