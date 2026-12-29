@@ -172,6 +172,11 @@ postgres_dr_restore_drop_after: false
 # match between source and restored database.
 postgres_dr_restore_checksum_tables: []
 
+# Name of one managed database to dump, drop and create again, empty. Stop its
+# app first. Pass it for a single run (`--tags postgres_roles -e ...`); a value
+# in the inventory would empty the database on every run.
+postgres_reset_database: ""
+
 # Read-only report of the client addresses connected to this database
 # (`--tags db_connection_report`; tagged `never`, runs only when this is set).
 postgres_connection_report_db: ""

@@ -136,6 +136,9 @@ argument_specs:
         type: list
         elements: str
         description: Tables whose content is compared between the source and the restored database.
+      postgres_reset_database:
+        type: str
+        description: One managed database to dump, drop and create again, empty, in this run only.
       postgres_connection_report_db:
         type: str
         description: Database used for the read-only connection report.

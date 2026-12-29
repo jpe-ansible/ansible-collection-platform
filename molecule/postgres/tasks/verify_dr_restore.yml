@@ -93,3 +93,46 @@
   ansible.builtin.assert:
     that:
       - postgres_connection_report.query_result | selectattr('client', 'eq', 'local') | list | length == 1
+
+- name: Refuse to reset a database the role does not manage
+  block:
+    - name: Attempt to reset the postgres database
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.postgres
+        tasks_from: main/reset_database.yml
+      vars:
+        postgres_reset_database: postgres
+        postgres_managed_databases: "{{ drill_managed_databases }}"
+    - name: Fail if the name check let it through
+      ansible.builtin.fail:
+        msg: the managed-database check did not fire
+  rescue:
+    - name: Assert the name check is what refused
+      ansible.builtin.assert:
+        that:
+          - "'is not a managed database' in ansible_failed_result.msg"
+
+- name: Reset the nautobot database
+  ansible.builtin.include_role:
+    name: jacobpevans.platform.postgres
+    tasks_from: main/reset_database.yml
+  vars:
+    postgres_reset_database: nautobot
+    postgres_managed_databases: "{{ drill_managed_databases }}"
+
+- name: List the databases after the reset
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_query:
+    login_db: postgres
+    query: SELECT datname FROM pg_database
+  register: postgres_reset_after
+  changed_when: false
+
+- name: Assert that only the named database is gone
+  ansible.builtin.assert:
+    that:
+      - "'nautobot' not in names"
+      - "'vikunja' in names"
+  vars:
+    names: "{{ postgres_reset_after.query_result | map(attribute='datname') | list }}"

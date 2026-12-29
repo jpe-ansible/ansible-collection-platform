@@ -65,6 +65,11 @@
         label: "{{ item.user }}"
       no_log: true
 
+    # The next task creates the database again, empty.
+    - name: Reset one managed database on request
+      when: postgres_reset_database | length > 0
+      ansible.builtin.import_tasks: reset_database.yml
+
     - name: Create each managed database owned by its role
       community.postgresql.postgresql_db:
         name: "{{ item.name }}"
