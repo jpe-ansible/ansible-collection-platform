@@ -62,6 +62,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file
@@ -141,6 +145,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file
@@ -187,6 +195,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file
@@ -224,6 +236,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file
