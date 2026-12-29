@@ -20,17 +20,22 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture
 def json_server():
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps(self.server.payload).encode()
+        def _reply(self, payload):
+            body = json.dumps(payload).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
+        def do_GET(self):
+            self.server.calls.append(("GET", self.path, self.headers.get("X-Vault-Token")))
+            self._reply(self.server.payload)
+
         def log_message(self, *_):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.calls = []
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server
@@ -39,17 +44,21 @@ def json_server():
     server.server_close()
 
 
-def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=None, task_modules=None, host="localhost"):
+def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=None, task_modules=None, host="localhost",
+                   become=False, play_connection="local"):
     playbook = tmp_path / "play.yml"
     tasks = ([task for parent in yaml.safe_load((ROOT / "roles/object_storage/tasks" / tasks_from).read_text())
               for task in parent.get("block", [parent])
               if any(module in task for module in task_modules)] if task_modules else
              [{"ansible.builtin.include_role": {"name": "object_storage", "tasks_from": tasks_from}}])
-    playbook.write_text(json.dumps([{
-        "hosts": host, "connection": "local", "gather_facts": False,
+    play = {
+        "hosts": host, "gather_facts": False, "become": become,
         "vars": {"ansible_python_interpreter": sys.executable, **variables},
         "tasks": tasks,
-    }]))
+    }
+    if play_connection:
+        play["connection"] = play_connection
+    playbook.write_text(json.dumps([play]))
     environment = {**os.environ, "ANSIBLE_ROLES_PATH": str(ROOT / "roles"),
                    "ANSIBLE_LOCAL_TEMP": str(tmp_path / "local"), "ANSIBLE_REMOTE_TEMP": str(tmp_path / "remote"),
                    "OBJECT_STORAGE_ROOT_USER": "fixture-user", "OBJECT_STORAGE_ROOT_PASSWORD": "fixture-only"}
@@ -231,3 +240,29 @@ def test_credential_failures_name_missing_fields_only(
     result = _run_role_task(tmp_path, tasks_from, variables, task_modules=task_modules, extra_env=extra_env)
     output = result.stdout + result.stderr
     assert result.returncode != 0 and message in output and expected in output and secret not in output, output
+
+
+@pytest.fixture
+def vault_login_standin(tmp_path):
+    collections = tmp_path / "collections"
+    module = collections / "ansible_collections/community/hashi_vault/plugins/modules/vault_login.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(
+        'from ansible.module_utils.basic import AnsibleModule\n'
+        'module = AnsibleModule(argument_spec={"url": {}, "auth_method": {}, "role_id": {}, "secret_id": {}, "validate_certs": {}})\n'
+        'module.exit_json(changed=False, login={"auth": {"client_token": "fixture-token"}})\n'
+    )
+    return collections
+
+
+def test_offsite_secret_reads_use_local_task_connection(tmp_path, json_server, vault_login_standin):
+    json_server.payload = {"data": {"data": {"RW_KEY_ID": "fixture-key", "RW_APP_KEY": "fixture-secret"}}}
+    result = _run_role_task(tmp_path, "offsite.yml", {
+        "object_storage_offsite_bao_addr": f"http://127.0.0.1:{json_server.server_port}",
+        "object_storage_offsite_bao_role_id": "fixture-role", "object_storage_offsite_bao_secret_id": "fixture-secret",
+        "object_storage_offsite_buckets": [{"name": "fixture", "secret_path": "secret/data/fixture"}],
+        "ansible_become": True,
+    }, extra_env={"ANSIBLE_COLLECTIONS_PATHS": str(vault_login_standin)},
+       task_modules=("community.hashi_vault.vault_login", "ansible.builtin.uri"), become=True, play_connection="ssh")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json_server.calls == [("GET", "/v1/secret/data/fixture", "fixture-token")]
