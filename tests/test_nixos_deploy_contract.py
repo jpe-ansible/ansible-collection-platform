@@ -36,7 +36,7 @@ def test_nixos_deploy_requires_caller_inputs_and_preserves_controller_rebuild():
     assert defaults == {
         "nixos_deploy_action": "switch",
         "nixos_deploy_extra_args": [],
-        "nixos_deploy_timeout": 3600,
+        "nixos_deploy_timeout": 840,
     }
     deploy = tasks[1]
     argv = deploy["ansible.builtin.command"]["argv"]

@@ -14,7 +14,7 @@ configuration and SSH target.
 | `nixos_deploy_target` | required | SSH target that receives the built closure. |
 | `nixos_deploy_action` | `switch` | One of `switch`, `boot`, `test`, or `dry-activate`. |
 | `nixos_deploy_extra_args` | `[]` | Additional `nixos-rebuild` arguments. |
-| `nixos_deploy_timeout` | `3600` | Command timeout in seconds. |
+| `nixos_deploy_timeout` | `840` | Command timeout in seconds. |
 
 ## Example
 
