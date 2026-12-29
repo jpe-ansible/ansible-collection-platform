@@ -1,0 +1,14 @@
+---
+platforms:
+  - name: guest-upgrade-test${CI_INSTANCE_SUFFIX}
+    image: mirror.gcr.io/geerlingguy/docker-debian13-ansible:latest
+    privileged: true
+    command: ""
+    pre_build_image: true
+    tmpfs:
+      - /run
+      - /tmp
+      - /run/lock
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    cgroupns_mode: host

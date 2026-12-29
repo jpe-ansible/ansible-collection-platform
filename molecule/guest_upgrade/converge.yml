@@ -1,0 +1,9 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Upgrade the guest
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.guest_upgrade
