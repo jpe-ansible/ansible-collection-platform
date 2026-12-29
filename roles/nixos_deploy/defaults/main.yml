@@ -4,5 +4,5 @@ nixos_deploy_action: switch
 
 nixos_deploy_extra_args: []
 
-# Bound a build that would otherwise wait indefinitely.
-nixos_deploy_timeout: 3600
+# Seconds; below the 15 minutes that a deployment job may take.
+nixos_deploy_timeout: 840

@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - nixos_deploy - end the rebuild command after 840 seconds by default.

@@ -38,6 +38,6 @@ argument_specs:
           - Additional arguments passed to nixos-rebuild.
       nixos_deploy_timeout:
         type: int
-        default: 3600
+        default: 840
         description:
           - Maximum time in seconds allowed for the rebuild command.
