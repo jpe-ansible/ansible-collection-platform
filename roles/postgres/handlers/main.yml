@@ -66,12 +66,10 @@
 # flush_handlers already establish).
 #
 # throttle MUST reference a fact that is identical on every host: Ansible
-# evaluates it once per task/handler for the whole batch, not per host
-# (proven locally -- a per-host fact here restarted every host in parallel
-# regardless of each host's own value, matching this cluster's 2026-09-26 CI
-# failure where an idempotent reconverge restarted etcd on all 3 members in
-# the same second). postgres_ha_etcd_pre_state/postgres_ha_patroni_unit_status
-# are per-host and must never be used in a throttle expression again.
+# evaluates it once per task/handler for the whole batch, not per host, so a
+# per-host fact restarts every member in parallel.
+# postgres_ha_etcd_pre_state/postgres_ha_patroni_unit_status are per-host and
+# must never be used in a throttle expression.
 - name: Restart etcd
   listen: Restart etcd
   ansible.builtin.systemd:
@@ -144,12 +142,9 @@
 # when: gates this to an ALREADY-managed member only (a genuine live
 # reconverge). On a fresh bootstrap both the config and the unit are written
 # for the first time in the same converge, so "Restart patroni" (which reads
-# the same fresh file on its real first start) fires too -- an immediate,
-# unconditional reload right after that real start raced Patroni's own
-# initial etcd-connect retry loop and stalled it (2026-09-26 CI: the loop's
-# cadence visibly dropped from sub-100ms to a flat 5s the instant the reload
-# landed, and it never recovered before the health check ran), a full outage
-# on every fresh bootstrap. A freshly-started process has already read this
+# the same fresh file on its real first start) fires too. A reload right after
+# that start races Patroni's own initial etcd-connect retry loop and stalls it
+# past the health check. A freshly-started process has already read this
 # exact file; reloading it again supplies nothing.
 - name: Reload patroni
   ansible.builtin.systemd:

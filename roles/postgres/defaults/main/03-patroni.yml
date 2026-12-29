@@ -26,11 +26,8 @@ postgres_ha_patroni_etcd_client_package: python3-etcd
 
 # --- etcd (3-member DCS) ------------------------------------------------------
 # Debian bookworm's etcd-server/etcd-client apt packages are pinned to
-# 3.4.23, and etcd 3.4 reached upstream end-of-life on 2026-05-15 (etcd.io
-# supports only the latest two-ish minor branches — 3.5/3.6/3.7 as of the
-# 2026-09-21 patch round: https://etcd.io/blog/2026/sep-21-patch-release/,
-# https://etcd.io/blog/2026/june-patch-release/). A brand-new HA cluster
-# must not start life on an EOL DCS, so etcd is installed from the upstream
+# 3.4.23, and upstream no longer supports etcd 3.4
+# (https://etcd.io/blog/2026/june-patch-release/). So etcd is installed from the upstream
 # release tarball (controller-staged + SHA256SUMS-verified, same pattern as
 # dryvist.secrets_management/roles/openbao/tasks/main/install.yml) instead of the Debian package. This
 # also removes 3.4.23's etcdctl `-w json` bug (etcd-io/etcd#9532, #9975,
