@@ -4,5 +4,11 @@ nixos_deploy_action: switch
 
 nixos_deploy_extra_args: []
 
+# The key, certificate and pinned host keys that Ansible itself uses for the guest.
+nixos_deploy_ssh_options: >-
+  {{ [('-i ' ~ ansible_ssh_private_key_file) if ansible_ssh_private_key_file | default('', true) else '',
+      lookup('ansible.builtin.config', 'ssh_common_args', plugin_type='connection', plugin_name='ssh')]
+     | select | join(' ') }}
+
 # Seconds; below the 15 minutes that a deployment job may take.
 nixos_deploy_timeout: 840
