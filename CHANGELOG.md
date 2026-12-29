@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.27.0...v0.27.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **object_storage:** read the policy list once per run ([#145](https://github.com/jpe-ansible/ansible-collection-platform/issues/145)) ([71899ff](https://github.com/jpe-ansible/ansible-collection-platform/commit/71899ff47803a63bb9c3e6ea6b4fad4165889d4f))
+
 ## [0.27.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.26.2...v0.27.0) (2026-12-29)
 
 
