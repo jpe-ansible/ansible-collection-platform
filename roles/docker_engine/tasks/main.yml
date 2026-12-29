@@ -74,6 +74,7 @@
 - name: Check whether Docker is already installed
   ansible.builtin.command: docker --version
   register: docker_engine_installed
+  check_mode: false
   changed_when: false
   failed_when: false
 
@@ -118,6 +119,7 @@
       {{ ansible_facts['distribution_release'] }} stable
     state: present
     filename: docker
+  register: docker_engine_repository
   when: docker_engine_installed.rc | default(1) != 0
 
 # fuse-overlayfs is required for Docker on ZFS-backed LXC containers only;
@@ -192,7 +194,10 @@
       - docker-compose-plugin
     state: present
     update_cache: true
-  when: docker_engine_installed.rc | default(1) != 0
+  # A check run only previews the repository, so apt does not know these packages yet.
+  when:
+    - docker_engine_installed.rc | default(1) != 0
+    - not (ansible_check_mode and docker_engine_repository is changed)
 
 - name: Reload systemd after installing Docker's data-root dependency
   ansible.builtin.systemd:

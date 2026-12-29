@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - ntp - Require ``ntp_allow_cidrs`` when ``ntp_serve`` is true.
+  - postgres_standby - Require an own ``archive_dir`` for each job.
+  - restic_backup - Require the target and the key pair of each enabled repository.
+  - restic_backup - Accept only a plain database name.

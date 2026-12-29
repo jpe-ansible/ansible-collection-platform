@@ -1,6 +1,15 @@
 ---
 # NTP time synchronization role using chrony
 
+- name: Require the client networks of a time server
+  ansible.builtin.assert:
+    that:
+      - not (ntp_serve | bool) or ntp_allow_cidrs | length > 0
+    fail_msg: ntp_allow_cidrs must name the client networks when ntp_serve is true.
+    quiet: true
+  tags:
+    - ntp
+
 # Under --check a first install only previews, so the config and service steps
 # below skip.
 - name: Install chrony and tzdata
