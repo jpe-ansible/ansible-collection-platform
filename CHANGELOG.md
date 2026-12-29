@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.25.6](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.5...v0.25.6) (2026-12-29)
+
+
+### Bug Fixes
+
+* **haproxy:** keep the proxy configuration readable by root only ([#126](https://github.com/jpe-ansible/ansible-collection-platform/issues/126)) ([9b4e13c](https://github.com/jpe-ansible/ansible-collection-platform/commit/9b4e13cb90a727e9b5f710752189a972e13f1f61))
+* **nixos_deploy:** end the rebuild before the job limit ([#123](https://github.com/jpe-ansible/ansible-collection-platform/issues/123)) ([42fd822](https://github.com/jpe-ansible/ansible-collection-platform/commit/42fd82242a210cf9ef3cba1a2f2d4a7f4fe0cb8b))
+* **postgres:** pass the backup health-check URL in an environment file ([#127](https://github.com/jpe-ansible/ansible-collection-platform/issues/127)) ([6d89075](https://github.com/jpe-ansible/ansible-collection-platform/commit/6d8907583737bf5cdbf9c26b68e99b55fdd1d377))
+* **pve_host_systemd_units:** restart a started service when its unit changes ([#125](https://github.com/jpe-ansible/ansible-collection-platform/issues/125)) ([8682ad6](https://github.com/jpe-ansible/ansible-collection-platform/commit/8682ad6839da0116943c36d8e0ab7e469be13446))
+
 ## [0.25.5](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.4...v0.25.5) (2026-12-29)
 
 
