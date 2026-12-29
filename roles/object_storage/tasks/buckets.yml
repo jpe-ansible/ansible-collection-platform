@@ -153,6 +153,28 @@
   failed_when: false
   no_log: true
 
+- name: Report failed bucket policy reads
+  ansible.builtin.assert:
+    that:
+      - object_storage_policy_read_errors | default('', true) | length == 0
+    fail_msg: "{{ object_storage_policy_read_errors | default('', true) }}"
+  vars:
+    object_storage_policy_read_errors: >-
+      {%- for result in object_storage_policy_current.results
+          if result.rc is defined and result.rc != 0 and
+          'NoSuchBucketPolicy' not in (result.stderr | default('')) and
+          (not ansible_check_mode or 'NoSuchBucket' not in (result.stderr | default(''))) -%}
+      bucket={{ result.item.name }} rc={{ result.rc }} error={{
+        (result.stderr | default('')
+         | regex_findall('^An error occurred [(]([A-Za-z0-9]{1,64})[)] when calling the ', multiline=True)
+         | first | default('', true))
+        or (result.stderr | default('')
+            | regex_search('Could not connect to the endpoint URL|Unable to locate credentials'
+                           ~ '|SSL validation failed|timeout'))
+        or 'unrecognised'
+      }}{{ '\n' if not loop.last else '' }}
+      {%- endfor -%}
+
 - name: Render anonymous download policy documents
   ansible.builtin.template:
     src: bucket-policy.json.j2

@@ -19,6 +19,7 @@ The full variable set and defaults are split across [defaults/main](defaults/mai
 | `object_storage_root_user` | required environment value | Root credential user; read from `OBJECT_STORAGE_ROOT_USER`. |
 | `object_storage_root_password` | required environment value | Root credential password; read from `OBJECT_STORAGE_ROOT_PASSWORD`. |
 | `object_storage_default_buckets` | role defaults | Bucket declarations and their policies. |
+| `object_storage_infra_mirrors` | `[]` | Optional artifacts staged from source URLs into declared buckets. |
 | `object_storage_offsite_enabled` | `false` | Enable scheduled copies for configured offsite buckets. |
 | `object_storage_offsite_buckets` | `[]` | Buckets selected for offsite copies. |
 
@@ -27,6 +28,13 @@ The full variable set and defaults are split across [defaults/main](defaults/mai
 ```yaml
 - hosts: object_storage_hosts
   become: true
+  vars:
+    object_storage_infra_mirrors:
+      - name: example-release
+        bucket: public-artifacts
+        key: releases/example-1.0.0.tar.gz
+        url: https://downloads.example.test/example-1.0.0.tar.gz
+        sidecar: sha256
   roles:
     - jacobpevans.platform.object_storage
 ```

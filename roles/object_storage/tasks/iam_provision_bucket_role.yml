@@ -62,6 +62,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file
@@ -101,18 +105,24 @@
 # (Effect, and Action/Resource as sets via `sort`, since order is not
 # semantically meaningful for either), which is what RustFS is actually
 # preserving.
-- name: Extract the one statement each side actually carries
+- name: Extract the policy statements before comparing
   ansible.builtin.set_fact:
+    object_storage_iam_policy_existing_statements: >-
+      {{ (object_storage_iam_list_body | from_json)
+         .get(object_storage_iam_policy_name, {}).get('Statement', []) | default([], true) }}
+    object_storage_iam_policy_rendered_statements: >-
+      {{ (object_storage_iam_policy_json | from_json).get('Statement', []) | default([], true) }}
     object_storage_iam_policy_existing_statement: >-
-      {{ ((object_storage_iam_list_body | from_json).get(object_storage_iam_policy_name, {})
-         .get('Statement', [{}]) | first) }}
+      {{ object_storage_iam_policy_existing_statements | first | default({}) }}
     object_storage_iam_policy_rendered_statement: >-
-      {{ (object_storage_iam_policy_json | from_json).Statement | first }}
+      {{ object_storage_iam_policy_rendered_statements | first | default({}) }}
 
 - name: Compare the rendered policy against what RustFS already has
   ansible.builtin.set_fact:
     object_storage_iam_policy_differs: >-
-      {{ (object_storage_iam_policy_existing_statement.Effect | default(''))
+      {{ object_storage_iam_policy_existing_statements | length != 1
+         or object_storage_iam_policy_rendered_statements | length != 1
+         or (object_storage_iam_policy_existing_statement.Effect | default(''))
            != (object_storage_iam_policy_rendered_statement.Effect | default(''))
          or (object_storage_iam_policy_existing_statement.Action | default([]) | sort)
            != (object_storage_iam_policy_rendered_statement.Action | default([]) | sort)
@@ -135,6 +145,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file
@@ -181,6 +195,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file
@@ -218,6 +236,10 @@
     argv:
       - curl
       - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
       - --aws-sigv4
       - "aws:amz:{{ object_storage_region }}:s3"
       - --netrc-file

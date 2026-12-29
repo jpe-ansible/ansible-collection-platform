@@ -34,6 +34,20 @@
     mode: "0600"
   no_log: true
 
+- name: Look for the netrc file on this host
+  ansible.builtin.stat:
+    path: "{{ object_storage_iam_netrc_path }}"
+    get_checksum: false
+  register: object_storage_iam_netrc
+
+- name: Report per-bucket IAM provisioning in check mode without the netrc file
+  ansible.builtin.debug:
+    msg: "Check mode: would write the root netrc file and provision per-bucket IAM credentials."
+  when:
+    - ansible_check_mode
+    - not object_storage_iam_netrc.stat.exists
+  changed_when: true
+
 # object_storage_iam_netrc_path is a role default (defaults/main/00-core.yml,
 # next to object_storage_config_dir it derives from) -- already in scope for
 # iam_provision_bucket.yml and iam_provision_bucket_role.yml below without
@@ -43,3 +57,4 @@
   loop: "{{ object_storage_bucket_credentials.keys() | list }}"
   loop_control:
     loop_var: object_storage_iam_bucket
+  when: not ansible_check_mode or object_storage_iam_netrc.stat.exists

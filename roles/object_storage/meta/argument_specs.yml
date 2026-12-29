@@ -7,7 +7,6 @@ argument_specs:
     description: >-
       Installs the object store binary, configures and runs its service, creates and configures the declared buckets,
       provisions per-bucket credentials in the secret store, and optionally schedules offsite copies of the buckets.
-      Not checked at the start, because the value comes from the inventory or the run: object_storage_infra_mirrors.
     options:
       object_storage_rustfs_version:
         type: str
@@ -80,6 +79,11 @@ argument_specs:
         elements: dict
         description: >-
           Buckets created and configured by the role, with their policies, credential roles and lifecycle settings.
+      object_storage_infra_mirrors:
+        type: list
+        elements: dict
+        description: Optional artifact mirrors staged from source URLs into declared buckets.
+        default: []
       object_storage_noncurrent_expiration_days:
         type: int
         description: Number of days after which noncurrent object versions expire by default.
