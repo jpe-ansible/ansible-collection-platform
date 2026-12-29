@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.2...v0.25.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* **postgres:** require an elected leader after the bootstrap ([#114](https://github.com/jpe-ansible/ansible-collection-platform/issues/114)) ([1dc2e90](https://github.com/jpe-ansible/ansible-collection-platform/commit/1dc2e9095f35677d973b33dc8cb6bb7016c094b3))
+* **technitium_dns:** continue only on an accepted API answer ([#112](https://github.com/jpe-ansible/ansible-collection-platform/issues/112)) ([4152b01](https://github.com/jpe-ansible/ansible-collection-platform/commit/4152b01f7888680114e19c61ac0d97430f7ae37e))
+
 ## [0.25.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.1...v0.25.2) (2026-12-28)
 
 
