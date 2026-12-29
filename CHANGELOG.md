@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.0...v0.28.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **nixos_deploy:** use the ssh login of the job for the rebuild ([#149](https://github.com/jpe-ansible/ansible-collection-platform/issues/149)) ([66bd34b](https://github.com/jpe-ansible/ansible-collection-platform/commit/66bd34b9fe2a0444c94cb25398b1efdfef3a7c4c))
+
 ## [0.28.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.27.1...v0.28.0) (2026-12-29)
 
 
