@@ -18,12 +18,12 @@
       must be an absolute non-root path, and systemd unit names must not contain
       path separators.
 
-- name: Read the root filesystem directory
+- name: Read the mount point parent directory
   ansible.builtin.stat:
-    path: /
+    path: "{{ data_disk_mount_point | regex_replace('/+$', '') | dirname }}"
     follow: true
     get_checksum: false
-  register: data_disk_root_stat
+  register: data_disk_parent_stat
 
 - name: Read the mount point before changing the host
   ansible.builtin.stat:
@@ -41,7 +41,7 @@
       {{ data_disk_mount_point }} exists but is not a real directory. Refusing
       to replace it with a mount point.
 
-- name: Read entries already at the mount point on the root filesystem
+- name: Read entries already at the unmounted mount point
   ansible.builtin.find:
     paths: "{{ data_disk_mount_point }}"
     recurse: false
@@ -52,15 +52,15 @@
   when:
     - data_disk_mount_point_stat.stat.exists
     - data_disk_mount_point_stat.stat.isdir
-    - data_disk_mount_point_stat.stat.dev == data_disk_root_stat.stat.dev
+    - data_disk_mount_point_stat.stat.dev == data_disk_parent_stat.stat.dev
 
-- name: Refuse to cover data on the root filesystem
+- name: Refuse to cover data on the mount point's filesystem
   ansible.builtin.assert:
     that:
       - >-
         data_disk_mount_point_contents.matched | default(0) == 0
     fail_msg: >-
-      {{ data_disk_mount_point }} already contains data on the root filesystem.
+      {{ data_disk_mount_point }} already contains data on its current filesystem.
       Move that data deliberately before mounting a separate disk there; this
       role will not hide or migrate existing files.
 
@@ -79,6 +79,53 @@
     fail_msg: >-
       {{ data_disk_device }} does not resolve to a block device. Attach the
       intended data disk and verify its stable selector before continuing.
+
+- name: Gather mount facts when they were not collected by the play
+  ansible.builtin.setup:
+    gather_subset:
+      - hardware
+  when: ansible_facts.mounts is not defined
+
+- name: Find an existing mount at the data disk mount point
+  ansible.builtin.set_fact:
+    data_disk_mounted_mounts: >-
+      {{ ansible_facts.mounts
+         | selectattr('mount', 'equalto', data_disk_mount_point | regex_replace('/+$', ''))
+         | list }}
+
+- name: Resolve the declared data disk device
+  ansible.builtin.command:
+    argv:
+      - readlink
+      - -f
+      - --
+      - "{{ data_disk_device }}"
+  register: data_disk_device_resolved
+  changed_when: false
+  check_mode: false
+
+- name: Resolve the existing mount source
+  ansible.builtin.command:
+    argv:
+      - readlink
+      - -f
+      - --
+      - "{{ data_disk_mounted_mounts[0].device }}"
+  register: data_disk_mounted_source
+  changed_when: false
+  check_mode: false
+  when: data_disk_mounted_mounts | length == 1
+
+- name: Require an existing mount to use the declared data disk
+  ansible.builtin.assert:
+    that:
+      - >-
+        data_disk_mounted_mounts | length == 0
+        or (data_disk_mounted_mounts | length == 1
+            and data_disk_mounted_source.stdout == data_disk_device_resolved.stdout)
+    fail_msg: >-
+      {{ data_disk_mount_point }} is already mounted from a different device.
+      Refusing to change /etc/fstab.
 
 - name: Read signatures from the data disk
   ansible.builtin.command:

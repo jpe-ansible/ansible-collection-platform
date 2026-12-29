@@ -1,4 +1,6 @@
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -77,3 +79,24 @@ def test_credential_read_is_scoped_and_private():
     assert read["no_log"] and read["ansible.builtin.uri"]["follow_redirects"] == "none"
     assert read["ansible.builtin.uri"]["use_proxy"] is False
     assert not evaluate(read["when"], nas_storage_managed_users=[{}], nas_storage_bao_path="")
+
+
+@pytest.mark.parametrize("tag", ["all", "nas_storage", "nas_storage_samba"])
+def test_empty_share_list_removes_shares_and_restarts_samba(tmp_path, tag):
+    stale = tmp_path / "old.conf"
+    stale.touch()
+    cleanup = yaml.safe_load((ROLE / "tasks/no_shares.yml").read_text())
+    cleanup[0]["ansible.builtin.find"]["paths"] = str(tmp_path)
+    task_file = tmp_path / "no_shares.yml"
+    task_file.write_text(yaml.safe_dump(cleanup))
+    removal = yaml.safe_load((ROLE / "tasks/main.yml").read_text())[1]
+    removal[next(key for key in removal if key.endswith("_tasks"))] = str(task_file)
+    play = tmp_path / "play.yml"
+    play.write_text(yaml.safe_dump([{
+        "hosts": "localhost", "connection": "local", "gather_facts": False, "tasks": [removal],
+        "vars": {"ansible_python_interpreter": sys.executable, "nas_storage_shares": []},
+        "handlers": [{"name": "Restart smbd", "ansible.builtin.debug": {"msg": "smbd restarted"}}]}]))
+    result = subprocess.run(["ansible-playbook", "-i", "localhost,", "--tags", tag, str(play)],
+                            capture_output=True, text=True, timeout=60, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not stale.exists() and "smbd restarted" in result.stdout

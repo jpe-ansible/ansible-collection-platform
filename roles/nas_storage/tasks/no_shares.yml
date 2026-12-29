@@ -12,3 +12,5 @@
   loop: "{{ nas_storage_leftover_share_files.files }}"
   loop_control:
     label: "{{ item.path }}"
+  # Samba ignores an include line whose file is missing, so a restart is enough.
+  notify: Restart smbd

@@ -1,0 +1,4 @@
+---
+bugfixes:
+  - data_disk - refuse a mount point that holds files on any filesystem, or that another device is mounted on.
+  - nas_storage - restart Samba after an empty share list removes shares, and do so with the role tags too.

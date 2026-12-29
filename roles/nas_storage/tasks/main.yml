@@ -9,7 +9,7 @@
   tags: [nas_storage, nas_storage_samba]
 
 - name: Remove share configurations from a node that declares no share
-  ansible.builtin.include_tasks: no_shares.yml
+  ansible.builtin.import_tasks: no_shares.yml
   when: nas_storage_shares | length == 0
   tags:
     - nas_storage
