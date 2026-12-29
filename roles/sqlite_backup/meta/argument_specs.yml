@@ -20,7 +20,7 @@ argument_specs:
       sqlite_backup_patterns:
         type: list
         elements: str
-        default: ["*.db", "*.sqlite3"]
+        default: ["*.db", "*.sqlite", "*.sqlite3"]
         description: File name patterns of the databases.
       sqlite_backup_max_depth:
         type: int

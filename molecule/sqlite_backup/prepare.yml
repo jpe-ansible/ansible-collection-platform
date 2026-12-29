@@ -1,7 +1,7 @@
 ---
 # Build a stand-in for an app's persistent config directory: a database at the
-# top level, a second one a level down (several apps keep theirs in a
-# subdirectory), and a non-database file that must be left alone.
+# top level, more a level down (several apps keep theirs in a subdirectory),
+# one of them with the same name, and a non-database file that must be left alone.
 - name: Prepare
   hosts: all
   become: true
@@ -40,7 +40,9 @@
             INSERT INTO t (v) VALUES ('committed-before-backup');
       loop:
         - "{{ sqlite_backup_test_dir }}/app.db"
+        - "{{ sqlite_backup_test_dir }}/db/app.db"
         - "{{ sqlite_backup_test_dir }}/db/nested.sqlite3"
+        - "{{ sqlite_backup_test_dir }}/db/other.sqlite"
       changed_when: true
 
     - name: Create a non-database file that must not be backed up

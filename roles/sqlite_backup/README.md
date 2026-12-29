@@ -2,9 +2,11 @@
 
 Schedules consistent backups of live SQLite databases, for apps that have no scheduled database backup of their own.
 
-Each database is copied with SQLite's online backup command, checked, and written with a UTC timestamp to `.backups`
-beneath its configured directory. Copies older than the retention time are removed. The role does not send the copies
-anywhere: put the directory on storage that is snapshotted or replicated.
+Each database is copied with SQLite's online backup command and gets its final name, with a UTC timestamp, only after
+`PRAGMA integrity_check` returned `ok`. The copy lies in `.backups` beneath the configured directory, under the
+database's own relative path. A database that cannot be copied or checked makes the job fail and keeps all its older
+copies; otherwise those older than the retention time are removed. The role does not send the copies anywhere: put the
+directory on storage that is snapshotted or replicated.
 
 ## Usage
 
@@ -18,7 +20,7 @@ anywhere: put the directory on storage that is snapshotted or replicated.
           - /var/lib/example
 ```
 
-The role scans each directory and one level below it for `*.db` and `*.sqlite3`. A configured directory without a
+The role scans each directory and one level below it for `*.db`, `*.sqlite` and `*.sqlite3`. A configured directory without a
 database makes the job fail, so a wrong path does not look like a good backup. The role runs the job once in each
 converge for the same reason.
 

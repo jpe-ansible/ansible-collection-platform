@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - sqlite_backup - also match ``*.sqlite`` files and keep each copy under the relative path of its database.
+bugfixes:
+  - sqlite_backup - keep a copy only when ``PRAGMA integrity_check`` returns ``ok``, and fail the job otherwise.
+  - sqlite_backup - remove the old copies of a database only after a new copy of it passed the check.
