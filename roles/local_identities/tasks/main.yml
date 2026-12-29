@@ -152,9 +152,9 @@
 - name: Authorize the backup ingress key
   ansible.posix.authorized_key:
     user: "{{ local_identities_backup_ingress_user }}"
-    key: >-
-      {{ [local_identities_backup_ingress_ssh_public_key,
-          local_identities_backup_ingress_sqlite_rsync_ssh_public_key | default('', true)] | select | join('\n') }}
+    # Double quotes let YAML turn \n into a line break; a folded block would leave one invalid key line.
+    key: "{{ [local_identities_backup_ingress_ssh_public_key,
+      local_identities_backup_ingress_sqlite_rsync_ssh_public_key | default('', true)] | select | join('\n') }}"
     exclusive: true
     state: present
   when:
