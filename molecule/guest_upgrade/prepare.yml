@@ -1,0 +1,60 @@
+---
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for the instance to finish booting
+      ansible.builtin.include_tasks: ../resources/tasks/wait_for_boot.yml
+
+    - name: Point apt at the estate cache when one is declared
+      ansible.builtin.include_tasks: ../resources/tasks/apt_proxy.yml
+
+    - name: Install the packaging tools
+      ansible.builtin.apt:
+        name: [dpkg-dev, iproute2, python3]
+        update_cache: true
+
+    - name: Create the package folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/srv/repo, /srv/build/DEBIAN, /srv/build/etc, /srv/build/usr/lib/systemd/system]
+
+    - name: Add the local package source
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/demo.list
+        content: |
+          deb [trusted=yes] file:/srv/repo ./
+        mode: "0644"
+
+    - name: Publish version 1
+      ansible.builtin.include_tasks: tasks/publish.yml
+      vars:
+        demo_version: 1
+        demo_command: /usr/bin/python3 -m http.server 8099
+
+    - name: Install version 1
+      ansible.builtin.apt:
+        name: demo
+        update_cache: true
+
+    - name: Change the settings file of the package
+      ansible.builtin.copy:
+        dest: /etc/demo.conf
+        content: |
+          ours
+        mode: "0644"
+
+    - name: Publish version 2
+      ansible.builtin.include_tasks: tasks/publish.yml
+      vars:
+        demo_version: 2
+        demo_command: /usr/bin/python3 -m http.server 8099
+
+    - name: Ask for a restart of the guest
+      ansible.builtin.copy:
+        dest: /run/reboot-required
+        content: ""
+        mode: "0644"

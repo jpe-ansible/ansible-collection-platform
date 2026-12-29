@@ -1,0 +1,47 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the state of the upgraded guest
+      ansible.builtin.shell:
+        cmd: |
+          dpkg-query --show --showformat '${Version}\n' demo
+          cat /etc/demo.conf
+          systemctl is-active demo.service
+          apt-config dump APT::Periodic::Unattended-Upgrade
+          test -e /run/reboot-required && echo not restarted
+      register: verify_state
+      changed_when: false
+
+    - name: Check version, settings file, service, daily timer and restart
+      ansible.builtin.assert:
+        that:
+          - verify_state.stdout_lines == verify_expected
+      vars:
+        verify_expected: ['2', ours, active, 'APT::Periodic::Unattended-Upgrade "0";', not restarted]
+
+    - name: Publish a version whose service does not start
+      ansible.builtin.include_tasks: tasks/publish.yml
+      vars:
+        demo_version: 3
+        demo_command: /bin/false
+
+    - name: Upgrade to the broken version
+      block:
+        - name: Run the role
+          ansible.builtin.include_role:
+            name: jacobpevans.platform.guest_upgrade
+          vars:
+            guest_upgrade_health_timeout: 10
+
+        - name: Reject a run that did not notice
+          ansible.builtin.fail:
+            msg: The role accepted a guest that lost its service.
+      rescue:
+        - name: Require the failure to name the lost port and the failed unit
+          ansible.builtin.assert:
+            that:
+              - "'no longer listening 0.0.0.0:8099' in ansible_failed_result.msg"
+              - "'failed demo.service' in ansible_failed_result.msg"

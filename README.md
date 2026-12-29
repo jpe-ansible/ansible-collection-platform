@@ -37,6 +37,7 @@ Ansible collection for base platform services. Galaxy name: `jacobpevans.platfor
 | [systemd_restart_policy](roles/systemd_restart_policy/README.md) | Configure systemd restart policies | not declared |
 | [apt_recovery](roles/apt_recovery/README.md) | Recover interrupted apt operations | not declared |
 | [apt_pinned_package](roles/apt_pinned_package/README.md) | Install a package at its declared version | not declared |
+| [guest_upgrade](roles/guest_upgrade/README.md) | Upgrade Debian packages and check that the guest still serves | Debian 12, Debian 13 |
 | [windows_baseline](roles/windows_baseline/README.md) | Configure Windows baseline settings | not declared |
 | [vdi_local_routes](roles/vdi_local_routes/README.md) | Configure local VDI routes | not declared |
 | [workstation_connections](roles/workstation_connections/README.md) | Configure workstation connections | not declared |

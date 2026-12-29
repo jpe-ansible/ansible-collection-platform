@@ -1,0 +1,42 @@
+---
+# Puts one version of the test package into the guest's local package source.
+- name: Write the package files
+  ansible.builtin.copy:
+    dest: "/srv/build/{{ item.path }}"
+    content: "{{ item.content }}"
+    mode: "{{ item.mode | default('0644') }}"
+  loop:
+    - path: DEBIAN/control
+      content: |
+        Package: demo
+        Version: {{ demo_version }}
+        Architecture: all
+        Maintainer: test <test@example.com>
+        Description: Service of the upgrade test
+    - path: DEBIAN/conffiles
+      content: |
+        /etc/demo.conf
+    - path: DEBIAN/postinst
+      mode: "0755"
+      content: |
+        #!/bin/sh
+        systemctl daemon-reload
+        systemctl enable demo.service
+        systemctl restart demo.service || true
+    - path: etc/demo.conf
+      content: |
+        packaged {{ demo_version }}
+    - path: usr/lib/systemd/system/demo.service
+      content: |
+        [Service]
+        ExecStart={{ demo_command }}
+        [Install]
+        WantedBy=multi-user.target
+
+- name: Publish the package
+  ansible.builtin.shell:
+    cmd: >-
+      dpkg-deb --build /srv/build demo_{{ demo_version }}_all.deb
+      && dpkg-scanpackages --multiversion . > Packages
+    chdir: /srv/repo
+  changed_when: true

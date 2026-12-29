@@ -1,0 +1,81 @@
+---
+- name: Record what the guest serves
+  ansible.builtin.shell:
+    cmd: "{{ guest_upgrade_state_command }}"
+    executable: /bin/bash
+  register: guest_upgrade_before
+  changed_when: false
+  check_mode: false
+
+# Before the packages, so that their daily timer finds itself switched off.
+- name: Configure unattended-upgrades
+  ansible.builtin.copy:
+    src: 90guest-upgrade
+    dest: /etc/apt/apt.conf.d/90guest-upgrade
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Refresh the package lists and install the upgrade tools
+  ansible.builtin.apt:
+    name: [unattended-upgrades, needrestart]
+    update_cache: true
+
+- name: List the upgrades of a check run
+  ansible.builtin.apt:
+    upgrade: dist
+  when: ansible_check_mode
+
+# TERM lets unattended-upgrade finish the package step it is in.
+- name: Upgrade the packages
+  ansible.builtin.command: timeout {{ guest_upgrade_timeout }} unattended-upgrade --verbose
+  environment:
+    NEEDRESTART_SUSPEND: "1"
+  register: guest_upgrade_run
+  changed_when: "'Packages that will be upgraded' in guest_upgrade_run.stdout ~ guest_upgrade_run.stderr"
+
+- name: Restart the services that run replaced files
+  ansible.builtin.command: needrestart -b -r a
+  register: guest_upgrade_restarted
+  changed_when: "'NEEDRESTART-SVC:' in guest_upgrade_restarted.stdout"
+
+- name: Look for a pending restart of the guest
+  ansible.builtin.stat:
+    path: /run/reboot-required
+  register: guest_upgrade_reboot_required
+
+- name: Report a pending restart that the group has not allowed
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} needs a restart; guest_upgrade_reboot is false."
+  when:
+    - guest_upgrade_reboot_required.stat.exists
+    - not guest_upgrade_reboot
+
+- name: Restart the guest
+  ansible.builtin.reboot:
+  when:
+    - guest_upgrade_reboot_required.stat.exists
+    - guest_upgrade_reboot
+
+- name: Check that the guest serves what it served before
+  vars:
+    guest_upgrade_now: "{{ guest_upgrade_after.stdout_lines | default([]) }}"
+    guest_upgrade_problems: >-
+      {{ (guest_upgrade_before.stdout_lines | reject('match', 'failed ') | difference(guest_upgrade_now)
+          | map('regex_replace', '^', 'no longer '))
+         + (guest_upgrade_now | select('match', 'failed ') | difference(guest_upgrade_before.stdout_lines)) }}
+  block:
+    - name: Wait until the guest serves what it served before
+      ansible.builtin.shell:
+        cmd: "{{ guest_upgrade_state_command }}"
+        executable: /bin/bash
+      register: guest_upgrade_after
+      until: guest_upgrade_after is success and guest_upgrade_problems | length == 0
+      retries: "{{ (guest_upgrade_health_timeout / 5) | int }}"
+      delay: 5
+      changed_when: false
+      check_mode: false
+  rescue:
+    - name: Name what the guest no longer serves
+      ansible.builtin.fail:
+        msg: "{{ inventory_hostname }} after the upgrade: {{ guest_upgrade_problems | join(', ') }}"

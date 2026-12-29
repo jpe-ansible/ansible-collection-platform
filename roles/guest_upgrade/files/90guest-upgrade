@@ -1,0 +1,7 @@
+// The upgrade job starts the upgrade; the daily timer of the package does not.
+APT::Periodic::Unattended-Upgrade "0";
+// Every configured source counts. Apt preferences hold a package on its version.
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern { "origin=*"; };
+// A settings file that differs from the package's stays as it is.
+Dpkg::Options { "--force-confdef"; "--force-confold"; };
