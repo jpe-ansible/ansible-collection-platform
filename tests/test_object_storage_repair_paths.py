@@ -82,3 +82,26 @@ def test_policy_comparison_requires_exactly_one_statement(tmp_path, json_server,
     assert result.returncode == 0, result.stdout + result.stderr
     recap = re.search(r"changed=(\d+)", result.stdout)
     assert recap and (int(recap.group(1)) > 0) is changed, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    ("error", "check", "succeeds", "reported"),
+    [("NoSuchBucketPolicy", True, True, ""), ("NoSuchBucket", True, True, ""),
+     ("NoSuchBucket", False, False, "NoSuchBucket"), ("AccessDenied", False, False, "AccessDenied")],
+)
+def test_bucket_policy_read_accepts_only_absent_responses(tmp_path, error, check, succeeds, reported):
+    binary_dir = tmp_path / "bin"
+    binary_dir.mkdir()
+    aws = binary_dir / "aws"
+    aws.write_text("#!/bin/sh\nif [ \"$4\" = get-bucket-policy ]; then printf 'An error occurred (%s) when calling the GetBucketPolicy operation: fixture-only\\n' \"$FIXTURE_ERROR\" >&2; exit 1; fi\nexit 0\n")
+    aws.chmod(0o755)
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    result = _run_role_task(tmp_path, "buckets.yml", {
+        "object_storage_default_buckets": [{"name": "fixture", "policy": "download"}],
+        "object_storage_config_dir": str(config_dir), "object_storage_endpoint": "http://127.0.0.1:1",
+    }, check=check, extra_env={"PATH": f"{binary_dir}:{os.environ['PATH']}", "FIXTURE_ERROR": error},
+    )
+    output = result.stdout + result.stderr
+    assert (result.returncode == 0) is succeeds, output
+    assert reported in output and "fixture-only" not in output
