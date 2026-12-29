@@ -1,0 +1,84 @@
+"""Run object-storage repair paths against local stand-ins."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def json_server():
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps(self.server.payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server
+    server.shutdown()
+    thread.join(timeout=5)
+    server.server_close()
+
+
+def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=None, start_at=None):
+    playbook = tmp_path / "play.yml"
+    playbook.write_text(json.dumps([{
+        "hosts": "localhost", "connection": "local", "gather_facts": False,
+        "vars": {"ansible_python_interpreter": sys.executable, **variables},
+        "tasks": [{"ansible.builtin.include_role": {"name": "object_storage", "tasks_from": tasks_from}}],
+    }]))
+    environment = {**os.environ, "ANSIBLE_ROLES_PATH": str(ROOT / "roles"),
+                   "ANSIBLE_LOCAL_TEMP": str(tmp_path / "local"), "ANSIBLE_REMOTE_TEMP": str(tmp_path / "remote"),
+                   "OBJECT_STORAGE_ROOT_USER": "fixture-user", "OBJECT_STORAGE_ROOT_PASSWORD": "fixture-only"}
+    environment.update(extra_env or {})
+    command = ["ansible-playbook", "-i", "localhost,", str(playbook)]
+    if check:
+        command.append("--check")
+    if start_at:
+        command.extend(["--start-at-task", start_at])
+    return subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=45)
+
+
+@pytest.mark.parametrize(
+    ("policy", "changed"),
+    [
+        ({"fixture-ro": {"Statement": [{"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetObject"],
+                                         "Resource": ["arn:aws:s3:::fixture/*", "arn:aws:s3:::fixture"]}]}}, False),
+        ({"fixture-ro": {"Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "s3:ListBucket"],
+                                         "Resource": ["arn:aws:s3:::fixture", "arn:aws:s3:::fixture/*"]},
+                                        {"Effect": "Allow", "Action": ["s3:DeleteObject"], "Resource": ["*"]}]}}, True),
+        ({"fixture-ro": {"Statement": []}}, True),
+        ({}, True),
+    ],
+    ids=["one-statement-reordered", "second-statement", "empty-statements", "no-policy"],
+)
+def test_policy_comparison_requires_exactly_one_statement(tmp_path, json_server, policy, changed):
+    json_server.payload = policy
+    netrc = tmp_path / "netrc"
+    netrc.write_text("machine 127.0.0.1 login fixture password fixture\n")
+    result = _run_role_task(tmp_path, "iam_provision_bucket_role.yml", {
+        "object_storage_endpoint": f"http://127.0.0.1:{json_server.server_port}",
+        "object_storage_region": "us-east-1", "object_storage_iam_bucket": "fixture",
+        "object_storage_iam_role": "ro", "object_storage_iam_netrc_path": str(netrc),
+        "object_storage_bucket_credentials": {"fixture": {"ro": {"access_key": "fixture", "secret_key": "fixture"}}},
+        "object_storage_iam_policy_actions": {"ro": ["s3:GetObject", "s3:ListBucket"]},
+    }, check=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    recap = re.search(r"changed=(\d+)", result.stdout)
+    assert recap and (int(recap.group(1)) > 0) is changed, result.stdout + result.stderr
