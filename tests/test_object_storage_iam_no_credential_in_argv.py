@@ -25,6 +25,10 @@ from role_task_support import _tasks_in
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = ROOT / "roles" / "object_storage"
 TASK_FILES = sorted((ROLE / "tasks").glob("*.yml"))
+CURL_TASK_FILES = (
+    ROLE / "tasks" / "iam_provision.yml",
+    ROLE / "tasks" / "iam_provision_bucket_role.yml",
+)
 
 # The root credential is a user:password pair used for RustFS's admin API.
 # object_storage_iam_secret_key is deliberately EXCLUDED: it travels in the
@@ -88,23 +92,22 @@ class NoCredentialInArgv(unittest.TestCase):
         )
 
     def test_the_four_admin_api_calls_use_netrc_file_not_dash_u(self):
-        path = ROLE / "tasks" / "iam_provision_bucket_role.yml"
-        tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
         curl_tasks = [
-            t
-            for t in tasks
-            if isinstance(t, dict)
-            and "ansible.builtin.command" in t
-            and "curl" in (t["ansible.builtin.command"].get("argv") or [])
+            (path, task)
+            for path in CURL_TASK_FILES
+            for task in yaml.safe_load(path.read_text(encoding="utf-8"))
+            if isinstance(task, dict)
+            and "ansible.builtin.command" in task
+            and "curl" in (task["ansible.builtin.command"].get("argv") or [])
         ]
         self.assertEqual(len(curl_tasks), 4, "expected exactly 4 curl admin-API calls")
-        for task in curl_tasks:
+        for path, task in curl_tasks:
             argv = task["ansible.builtin.command"]["argv"]
-            self.assertNotIn("-u", argv, f"{task['name']!r} still passes -u in argv")
+            self.assertNotIn("-u", argv, f"{path.name}:{task['name']!r} still passes -u in argv")
             self.assertIn(
                 "--netrc-file",
                 argv,
-                f"{task['name']!r} does not authenticate via --netrc-file",
+                f"{path.name}:{task['name']!r} does not authenticate via --netrc-file",
             )
 
 

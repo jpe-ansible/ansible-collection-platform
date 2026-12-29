@@ -57,44 +57,6 @@
     object_storage_iam_policy_name: "{{ object_storage_iam_bucket }}-{{ object_storage_iam_role }}"
     object_storage_iam_policy_json: "{{ lookup('template', 'rustfs-iam-policy.json.j2') }}"
 
-- name: Read the current canned policies for this bucket
-  ansible.builtin.command:
-    argv:
-      - curl
-      - -sS
-      - --connect-timeout
-      - "5"
-      - --max-time
-      - "30"
-      - --aws-sigv4
-      - "aws:amz:{{ object_storage_region }}:s3"
-      - --netrc-file
-      - "{{ object_storage_iam_netrc_path }}"
-      - -H
-      - "x-amz-content-sha256: UNSIGNED-PAYLOAD"
-      - -w
-      - "\n%{http_code}"
-      - "{{ object_storage_endpoint }}/rustfs/admin/v3/list-canned-policies?bucket={{ object_storage_iam_bucket }}"
-  register: object_storage_iam_list
-  check_mode: false
-  changed_when: false
-  no_log: true
-
-- name: Split the response body from its trailing HTTP status code
-  ansible.builtin.set_fact:
-    object_storage_iam_list_status: "{{ object_storage_iam_list.stdout_lines[-1] | default('') }}"
-    object_storage_iam_list_body: "{{ object_storage_iam_list.stdout_lines[:-1] | join('\n') }}"
-
-- name: Fail if the canned-policy listing did not succeed
-  ansible.builtin.assert:
-    that:
-      - object_storage_iam_list_status == '200'
-    fail_msg: >-
-      GET /rustfs/admin/v3/list-canned-policies?bucket={{ object_storage_iam_bucket }}
-      returned HTTP {{ object_storage_iam_list_status }}, not 200. Cannot
-      decide idempotently whether {{ object_storage_iam_policy_name }} exists.
-    quiet: true
-
 # A raw dict/list equality check against RustFS's own echoed copy can never
 # converge to "no diff", proven by running this task twice against a real
 # server: RustFS always adds its own bookkeeping fields we never send (a
@@ -108,7 +70,7 @@
 - name: Extract the policy statements before comparing
   ansible.builtin.set_fact:
     object_storage_iam_policy_existing_statements: >-
-      {{ (object_storage_iam_list_body | from_json)
+      {{ object_storage_iam_list_policies
          .get(object_storage_iam_policy_name, {}).get('Statement', []) | default([], true) }}
     object_storage_iam_policy_rendered_statements: >-
       {{ (object_storage_iam_policy_json | from_json).get('Statement', []) | default([], true) }}
