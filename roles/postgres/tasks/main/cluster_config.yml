@@ -79,10 +79,7 @@
           {{ [((postgres_running_preload.query_result | default([{}]))[0]
                 .shared_preload_libraries | default('')).split(',')
                | map('trim') | select | list,
-              postgres_extension_debs | dict2items
-               | selectattr('key', 'in', postgres_managed_databases_effective
-                            | map(attribute='extensions', default=[]) | sum(start=[]))
-               | map(attribute='value.preload') | list]
+              postgres_preload_needed]
              | flatten | unique | join(',') }}
       when:
         - >-
@@ -92,6 +89,21 @@
           | select('in', postgres_extension_debs)
           | list
           | length > 0
+      register: postgres_preload
+      # A value stored by an earlier converge counts as unchanged, so an allowed
+      # restart also runs while a needed library is not loaded yet.
+      changed_when: >-
+        postgres_preload is changed
+        or (postgres_allow_restart | bool
+            and postgres_preload_needed
+                | difference(postgres_running_preload.query_result[0].shared_preload_libraries.split(',') | map('trim'))
+                | length > 0)
+      vars:
+        postgres_preload_needed: >-
+          {{ postgres_extension_debs | dict2items
+             | selectattr('key', 'in', postgres_managed_databases_effective
+                          | map(attribute='extensions', default=[]) | sum(start=[]))
+             | map(attribute='value.preload') | list }}
       notify: Restart postgresql for preload libraries
 
 # Apply a pending restart NOW so the remote listener + scram are live before we
@@ -115,7 +127,6 @@
     argv: [ss, -H, -ltn, "sport = :{{ postgres_port }}"]
   register: postgres_bound_sockets
   changed_when: false
-  failed_when: false
   check_mode: false
 
 # ss prints the local address in column 4 (host:port). Anything bound to
@@ -151,7 +162,6 @@
     argv: [ss, -H, -ltn, "sport = :{{ postgres_port }}"]
   register: postgres_bound_sockets
   changed_when: false
-  failed_when: false
   check_mode: false
 
 - name: Fail when the cluster is still listening on loopback only

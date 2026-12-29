@@ -7,6 +7,7 @@ existing preload entry or an unpinned package fails here rather than on the live
 
 from pathlib import Path
 
+import pytest
 import yaml
 from jinja2 import Environment
 
@@ -26,7 +27,17 @@ def _env() -> Environment:
     env.filters["bool"] = bool
     env.filters["flatten"] = lambda lists: [item for sub in lists for item in sub]
     env.filters["dict2items"] = lambda d: [{"key": k, "value": v} for k, v in d.items()]
+    env.filters["difference"] = lambda left, right: [item for item in left if item not in set(right)]
+    env.tests["changed"] = lambda result: result["changed"]
     return env
+
+
+def _needed(databases: list) -> list:
+    expression = _preload_task()["vars"]["postgres_preload_needed"].strip()[2:-2]
+    return _env().compile_expression(expression)(
+        postgres_extension_debs=_defaults()["postgres_extension_debs"],
+        postgres_managed_databases_effective=databases,
+    )
 
 
 def _preload_task() -> dict:
@@ -55,18 +66,15 @@ def test_vchord_ships_as_a_pinned_release_deb_for_postgres_18():
 def test_preload_value_keeps_existing_entries_and_adds_vchord_once():
     expression = _preload_task()["community.postgresql.postgresql_alter_system"]["value"]
     template = _env().from_string(expression)
-    debs = _defaults()["postgres_extension_debs"]
     databases = [{"name": "immich", "extensions": ["vector", "vchord", "cube", "earthdistance"]}]
     rendered = template.render(
         postgres_running_preload={"query_result": [{"shared_preload_libraries": "pg_stat_statements"}]},
-        postgres_extension_debs=debs,
-        postgres_managed_databases_effective=databases,
+        postgres_preload_needed=_needed(databases),
     ).strip()
     assert rendered == "pg_stat_statements,vchord"
     again = template.render(
         postgres_running_preload={"query_result": [{"shared_preload_libraries": "pg_stat_statements, vchord"}]},
-        postgres_extension_debs=debs,
-        postgres_managed_databases_effective=databases,
+        postgres_preload_needed=_needed(databases),
     ).strip()
     assert again == "pg_stat_statements,vchord"
 
@@ -104,6 +112,32 @@ def test_preload_change_restarts_only_with_explicit_permission():
     assert allowed(True)
     assert not allowed(False)
     assert _load("roles/postgres/defaults/main/00-install-and-backup.yml")["postgres_allow_restart"] is False
+
+
+@pytest.mark.parametrize(
+    ("stored_now", "allowed", "running", "restart"),
+    [
+        (True, False, "", True),
+        (False, False, "", False),
+        (False, True, "pg_stat_statements", True),
+        (False, True, "pg_stat_statements, vchord", False),
+    ],
+)
+def test_a_library_stored_earlier_is_loaded_by_an_allowed_restart(stored_now, allowed, running, restart):
+    notified = _env().compile_expression(_preload_task()["changed_when"])(
+        postgres_preload={"changed": stored_now},
+        postgres_allow_restart=allowed,
+        postgres_preload_needed=_needed([{"name": "immich", "extensions": ["vchord"]}]),
+        postgres_running_preload={"query_result": [{"shared_preload_libraries": running}]},
+    )
+    assert notified is restart
+
+
+def test_an_unreadable_socket_list_never_restarts_the_cluster():
+    tasks = _load("roles/postgres/tasks/main/cluster_config.yml")
+    reads = [task for task in tasks if task.get("register") == "postgres_bound_sockets"]
+    assert len(reads) == 2
+    assert not [task["name"] for task in reads if "failed_when" in task]
 
 
 def test_preload_extensions_wait_until_the_library_is_loaded():
