@@ -19,6 +19,7 @@ ssh_ca_trust_lxc_exec_timeout: 60
 ssh_ca_trust_lxc_principals: {}
 
 ssh_ca_trust_manage_vms: true
+ssh_ca_trust_require_all_vms: false
 ssh_ca_trust_vm_principals: {}
 
 ssh_ca_trust_lxc_allow_users_extra: []

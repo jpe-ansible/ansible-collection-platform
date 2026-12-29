@@ -55,6 +55,10 @@ argument_specs:
         type: bool
         default: true
         description: "Push trust to running SSH-managed Debian VMs with a responsive guest agent."
+      ssh_ca_trust_require_all_vms:
+        type: bool
+        default: false
+        description: "Fail after the push when a running SSH-managed VM of the inventory did not qualify for it."
       ssh_ca_trust_vm_principals:
         type: dict
         default: {}
