@@ -1,0 +1,23 @@
+---
+- name: Require a managed database by that name
+  ansible.builtin.assert:
+    that: postgres_reset_database in (postgres_managed_databases_effective | map(attribute='name') | list)
+    fail_msg: "postgres_reset_database={{ postgres_reset_database }} is not a managed database."
+    quiet: true
+
+- name: Take a fresh dump on every member, each on its own disk
+  become: true
+  become_user: root
+  ansible.builtin.systemd:
+    name: pg-backup.service
+    state: started
+  delegate_to: "{{ item }}"
+  loop: "{{ groups[postgres_cluster_group] | default([inventory_hostname], true) }}"
+
+# Without `force`, a session that is still open stops the drop.
+- name: Drop the database
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ postgres_reset_database }}"
+    state: absent
