@@ -22,7 +22,16 @@ JOB = dict(name="fixture", source_host="source.example", source_dir="/data", arc
     {"archive_dir": "/data/../"}, {"archive_dir": ""},
 ])
 def test_job_requires_an_explicit_archive_and_source(change):
-    assert evaluate(TASKS[0]["ansible.builtin.assert"]["that"], item=JOB | change) == (change == {})
+    job = JOB | change
+    assert evaluate(TASKS[0]["ansible.builtin.assert"]["that"], item=job, postgres_standby_jobs=[job]) == (change == {})
+
+
+@pytest.mark.parametrize("archive_dir, accepted", [
+    ("/srv/other", True), ("/srv/archive", False), ("/srv//archive/", False),
+])
+def test_each_job_has_its_own_archive(archive_dir, accepted):
+    jobs = [JOB, JOB | {"name": "second", "archive_dir": archive_dir}]
+    assert evaluate(TASKS[0]["ansible.builtin.assert"]["that"], item=JOB, postgres_standby_jobs=jobs) == accepted
 
 
 @pytest.mark.parametrize("enabled, jobs, run, expected", [
