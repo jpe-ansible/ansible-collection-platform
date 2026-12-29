@@ -30,6 +30,7 @@
       {{ (object_storage_iam_bao_addr | length > 0)
          and (lookup('env', 'BAO_TOKEN') | length > 0)
          and (tofu_data is defined) }}
+  no_log: true
 
 - name: WARN -- per-bucket RustFS IAM is not configured, buckets stay on the root credential
   ansible.builtin.debug:
@@ -60,7 +61,6 @@
 
 - name: Seed each bucket's configured credentials through the shared task
   when: object_storage_iam_ready
-  no_log: true
   block:
     - name: Reset the per-bucket credential accumulator
       ansible.builtin.set_fact:
@@ -114,14 +114,26 @@
                    | rejectattr('iam_roles', 'defined')
                    | list | length > 0)) }}
 
+    - name: Check arrangement AppRole inputs without revealing their values
+      ansible.builtin.set_fact:
+        object_storage_iam_arrangement_role_id_missing: >-
+          {{ object_storage_iam_arrangement_role_id | default('', true) | length == 0 }}
+        object_storage_iam_arrangement_secret_id_missing: >-
+          {{ object_storage_iam_arrangement_secret_id | default('', true) | length == 0 }}
+      when: object_storage_iam_arrangement_required | bool
+      no_log: true
+
     - name: Require the AppRole that reads the secrets arrangement
       ansible.builtin.assert:
         that:
-          - object_storage_iam_arrangement_role_id | length > 0
-          - object_storage_iam_arrangement_secret_id | length > 0
+          - not object_storage_iam_arrangement_role_id_missing
+          - not object_storage_iam_arrangement_secret_id_missing
         fail_msg: >-
-          A selected bucket takes its credential path from the secrets arrangement,
-          and the arrangement reader AppRole credentials are missing from the environment.
+          Missing required input(s): {{
+            ['object_storage_iam_arrangement_role_id' if object_storage_iam_arrangement_role_id_missing else '',
+             'object_storage_iam_arrangement_secret_id' if object_storage_iam_arrangement_secret_id_missing else '']
+            | reject('equalto', '') | join(', ')
+          }}.
         quiet: true
       when: object_storage_iam_arrangement_required | bool
 
@@ -159,6 +171,7 @@
         label: "{{ object_storage_iam_bucket_config.name }}"
       vars:
         object_storage_iam_bucket: "{{ object_storage_iam_bucket_config.name }}"
+      no_log: true
 
 - name: Create the RustFS users and bucket-scoped policies (this host's admin API)
   ansible.builtin.include_tasks: iam_provision.yml

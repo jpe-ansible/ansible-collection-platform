@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, Thread
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,12 +39,16 @@ def json_server():
     server.server_close()
 
 
-def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=None, start_at=None, host="localhost"):
+def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=None, task_modules=None, host="localhost"):
     playbook = tmp_path / "play.yml"
+    tasks = ([task for parent in yaml.safe_load((ROOT / "roles/object_storage/tasks" / tasks_from).read_text())
+              for task in parent.get("block", [parent])
+              if any(module in task for module in task_modules)] if task_modules else
+             [{"ansible.builtin.include_role": {"name": "object_storage", "tasks_from": tasks_from}}])
     playbook.write_text(json.dumps([{
         "hosts": host, "connection": "local", "gather_facts": False,
         "vars": {"ansible_python_interpreter": sys.executable, **variables},
-        "tasks": [{"ansible.builtin.include_role": {"name": "object_storage", "tasks_from": tasks_from}}],
+        "tasks": tasks,
     }]))
     environment = {**os.environ, "ANSIBLE_ROLES_PATH": str(ROOT / "roles"),
                    "ANSIBLE_LOCAL_TEMP": str(tmp_path / "local"), "ANSIBLE_REMOTE_TEMP": str(tmp_path / "remote"),
@@ -52,8 +57,6 @@ def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=No
     command = ["ansible-playbook", "-i", f"{host},", str(playbook)]
     if check:
         command.append("--check")
-    if start_at:
-        command.extend(["--start-at-task", start_at])
     return subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=45)
 
 
@@ -196,3 +199,35 @@ def test_plain_url_sidecar_checksum_order_and_check_mode(tmp_path, artifact_serv
         assert uploads[1].endswith("s3://mirror/fixture/artifact.tgz")
     else:
         assert result.returncode != 0 and not log.exists(), output
+
+
+@pytest.mark.parametrize(
+    ("tasks_from", "task_modules", "variables", "extra_env", "message", "expected", "secret"),
+    [
+        ("iam.yml", ("ansible.builtin.set_fact", "ansible.builtin.assert"),
+         {"object_storage_iam_bao_addr": "http://127.0.0.1:1", "object_storage_iam_legacy_buckets": [],
+          "object_storage_iam_roles": ["ro"], "object_storage_default_buckets": [{"name": "fixture", "iam_roles": ["ro"]}],
+          "tofu_data": {"ingress": [{"name": "s3", "hostname": "s3-fixture", "sso": False}]},
+          "proxmox_domain": "example.test", "object_storage_iam_arrangement_role_id": "",
+          "object_storage_iam_arrangement_secret_id": "fixture-secret"},
+         {"BAO_TOKEN": "fixture-token"}, "Missing required input(s):",
+         "object_storage_iam_arrangement_role_id", "fixture-secret"),
+        ("offsite.yml", ("ansible.builtin.set_fact", "ansible.builtin.assert"),
+         {"object_storage_offsite_buckets": [], "object_storage_offsite_bao_addr": "",
+          "object_storage_offsite_bao_role_id": "", "object_storage_offsite_bao_secret_id": "fixture-secret"},
+         {}, "Missing required input(s):", "object_storage_offsite_bao_addr", "fixture-secret"),
+        ("offsite.yml", ("ansible.builtin.set_fact", "ansible.builtin.assert"),
+         {"object_storage_offsite_buckets": [], "object_storage_offsite_owner_managed": [],
+          "object_storage_offsite_bao_addr": "http://fixture", "object_storage_offsite_bao_role_id": "fixture-role",
+          "object_storage_offsite_bao_secret_id": "fixture-secret", "object_storage_offsite_secret_fields": ["RW_APP_KEY"],
+          "object_storage_offsite_secrets": {"results": [{"item": {"name": "fixture"},
+            "json": {"data": {"data": {"RW_KEY_ID": "fixture-secret", "RW_APP_KEY": ""}}}}]}},
+         {}, "Missing offsite credential field(s):", "fixture/RW_APP_KEY", "fixture-secret"),
+    ],
+)
+def test_credential_failures_name_missing_fields_only(
+    tmp_path, tasks_from, task_modules, variables, extra_env, message, expected, secret
+):
+    result = _run_role_task(tmp_path, tasks_from, variables, task_modules=task_modules, extra_env=extra_env)
+    output = result.stdout + result.stderr
+    assert result.returncode != 0 and message in output and expected in output and secret not in output, output

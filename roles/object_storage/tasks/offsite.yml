@@ -46,20 +46,30 @@
   loop_control:
     label: "{{ item.name }}"
 
+- name: Check offsite credential inputs without revealing their values
+  ansible.builtin.set_fact:
+    object_storage_offsite_addr_missing: >-
+      {{ object_storage_offsite_bao_addr | default('', true) | length == 0 }}
+    object_storage_offsite_role_id_missing: >-
+      {{ object_storage_offsite_bao_role_id | default('', true) | length == 0 }}
+    object_storage_offsite_secret_id_missing: >-
+      {{ object_storage_offsite_bao_secret_id | default('', true) | length == 0 }}
+  no_log: true
+
 - name: Assert the offsite credential inputs are present
   ansible.builtin.assert:
     that:
-      - object_storage_offsite_bao_addr | default('', true) | length > 0
-      - object_storage_offsite_bao_role_id | default('', true) | length > 0
-      - object_storage_offsite_bao_secret_id | default('', true) | length > 0
+      - not object_storage_offsite_addr_missing
+      - not object_storage_offsite_role_id_missing
+      - not object_storage_offsite_secret_id_missing
     fail_msg: >-
-      Offsite copies are enabled but the secrets-store address / role id /
-      secret id are missing. They come from the environment, so the usual
-      cause is a converge run outside the secrets wrapper. Load it and re-run,
-      or set object_storage_offsite_enabled to false — but note that with it
-      off, this guest holds the only copy of everything in the store.
+      Missing required input(s): {{
+        ['object_storage_offsite_bao_addr' if object_storage_offsite_addr_missing else '',
+         'object_storage_offsite_bao_role_id' if object_storage_offsite_role_id_missing else '',
+         'object_storage_offsite_bao_secret_id' if object_storage_offsite_secret_id_missing else '']
+        | reject('equalto', '') | join(', ')
+      }}.
     quiet: true
-  no_log: true
 
 # Install rclone. The aws CLI already present here cannot copy between two
 # different endpoints in one pass; it would have to stage the whole bucket on
@@ -148,19 +158,25 @@
 # Fail at converge time on a missing field rather than installing a timer that
 # refuses every run. A converge failure is visible; a copy job that quietly
 # never succeeds looks exactly like one that has nothing to do.
-- name: Assert each offsite credential is complete
-  ansible.builtin.assert:
-    that:
-      - item.0.json.data.data[item.1] | default('') | length > 0
-    fail_msg: >-
-      The offsite credential for bucket '{{ item.0.item.name }}' has no usable
-      '{{ item.1 }}'. That bucket would have no offsite copy.
-    quiet: true
+- name: Find missing offsite credential fields
+  ansible.builtin.set_fact:
+    object_storage_offsite_missing_fields: >-
+      {{ object_storage_offsite_missing_fields | default([])
+         + [item.0.item.name ~ '/' ~ item.1] }}
   loop: >-
     {{ object_storage_offsite_secrets.results
        | product(object_storage_offsite_secret_fields) | list }}
-  loop_control:
-    label: "{{ item.0.item.name }}/{{ item.1 }}"
+  when: item.0.json.data.data[item.1] | default('', true) | length == 0
+  no_log: true
+
+- name: Assert each offsite credential is complete
+  ansible.builtin.assert:
+    that:
+      - object_storage_offsite_missing_fields | default([]) | length == 0
+    fail_msg: >-
+      Missing offsite credential field(s):
+      {{ object_storage_offsite_missing_fields | default([]) | join(', ') }}.
+    quiet: true
   no_log: true
 
 - name: Deploy per-bucket offsite environment files
