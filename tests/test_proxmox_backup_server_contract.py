@@ -239,6 +239,28 @@ def test_empty_datastore_listing_is_retried(tmp_path):
     assert "stderr=creation rejected" in output and len(calls.read_text().splitlines()) == 3
 
 
+def test_acl_for_an_existing_role_stays_unchanged(tmp_path):
+    binary_dir = tmp_path / "bin"
+    binary_dir.mkdir()
+    changed = tmp_path / "changed"
+    stub = binary_dir / "proxmox-backup-manager"
+    stub.write_text('#!/bin/sh\ntouch "$PBS_ACL_CHANGED"\n')
+    stub.chmod(0o755)
+    entries = [
+        {"path": "/datastore/backup", "ugid": "pve@pbs!pve", "roleid": role, "propagate": True}
+        for role in ("DatastoreAudit", "DatastoreBackup")
+    ]
+    variables = {"proxmox_backup_server_acl_list": {"stdout": json.dumps(entries)},
+                 "proxmox_backup_server_acl_auth_id": "pve@pbs!pve",
+                 "proxmox_backup_server_datastore_name": "backup"}
+    results = [run_tasks(tmp_path, load_yaml(TASKS / "backup_identity_acl.yml"), variables,
+                         binary_dir, {"PBS_ACL_CHANGED": str(changed)}) for _ in range(2)]
+    assert all(result.returncode == 0 for result in results), "\n".join(
+        result.stdout + result.stderr for result in results
+    )
+    assert not changed.exists()
+
+
 class MaintenanceJobs(unittest.TestCase):
     def test_prune_retention_is_seven_four_six(self):
         defaults = load_yaml(ROLE / "defaults" / "main.yml")
