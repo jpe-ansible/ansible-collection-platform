@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - traefik, docker_engine - Read the installed version in check runs too.
+  - haproxy - Skip the steps that need a package when a check run only previews its installation.
+  - haproxy - Run the listener check with bash.

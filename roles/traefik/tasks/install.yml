@@ -6,6 +6,7 @@
 - name: Check installed Traefik version
   ansible.builtin.command: "{{ traefik_bin_path }} version"
   register: traefik_installed
+  check_mode: false
   changed_when: false
   failed_when: false
 
