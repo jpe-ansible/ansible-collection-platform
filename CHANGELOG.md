@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.26.0...v0.26.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **data_disk:** mount only over an empty directory or the declared disk ([#138](https://github.com/jpe-ansible/ansible-collection-platform/issues/138)) ([8cd82a4](https://github.com/jpe-ansible/ansible-collection-platform/commit/8cd82a49d2fddc27e40610bd235b6470467aae2b))
+* **object_storage:** compare whole policies and name missing inputs ([#139](https://github.com/jpe-ansible/ansible-collection-platform/issues/139)) ([629f002](https://github.com/jpe-ansible/ansible-collection-platform/commit/629f0022d9ee49fb82af5496bebad824d756dabf))
+
 ## [0.26.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.8...v0.26.0) (2026-12-29)
 
 
