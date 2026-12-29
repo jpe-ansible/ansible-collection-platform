@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - Restart started services when a supplied systemd unit changes.

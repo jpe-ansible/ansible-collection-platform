@@ -54,6 +54,7 @@
   loop: "{{ pve_host_systemd_units_contracts }}"
   loop_control:
     label: "{{ item.name }}"
+  register: pve_host_systemd_units_installed
   notify: Reload systemd unit definitions
   tags:
     - pve_host_systemd_units
@@ -67,9 +68,15 @@
   ansible.builtin.systemd:
     name: "{{ item.name }}"
     enabled: "{{ item.enabled | default(false) }}"
-    state: "{{ item.state | default('stopped') }}"
+    # A running service keeps its old definition until it restarts.
+    state: >-
+      {{ 'restarted'
+         if item.state | default('stopped') == 'started'
+         and pve_host_systemd_units_installed.results[pve_host_systemd_units_index].changed
+         else item.state | default('stopped') }}
   loop: "{{ pve_host_systemd_units_contracts }}"
   loop_control:
     label: "{{ item.name }}"
+    index_var: pve_host_systemd_units_index
   tags:
     - pve_host_systemd_units
