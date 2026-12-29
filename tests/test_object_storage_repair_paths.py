@@ -109,7 +109,9 @@ def test_bucket_policy_read_accepts_only_absent_responses(tmp_path, error, check
     binary_dir = tmp_path / "bin"
     binary_dir.mkdir()
     aws = binary_dir / "aws"
-    aws.write_text("#!/bin/sh\nif [ \"$4\" = get-bucket-policy ]; then printf 'An error occurred (%s) when calling the GetBucketPolicy operation: fixture-only\\n' \"$FIXTURE_ERROR\" >&2; exit 1; fi\nexit 0\n")
+    aws.write_text("#!/bin/sh\nif [ \"$4\" = get-bucket-policy ]; then\n"
+                   "printf 'An error occurred (%s) when calling the GetBucketPolicy operation: fixture-only\\n' \"$FIXTURE_ERROR\" >&2\n"
+                   "exit 1; fi\nexit 0\n")
     aws.chmod(0o755)
     config_dir = tmp_path / "config"
     config_dir.mkdir()
@@ -127,7 +129,8 @@ def test_policy_curl_calls_have_connection_and_total_timeouts(tmp_path):
     binary_dir = tmp_path / "bin"
     binary_dir.mkdir()
     curl = binary_dir / "curl"
-    curl.write_text('#!/bin/sh\nprintf "%s %s %s %s\\n" "$2" "$3" "$4" "$5" >> "$CURL_LOG"\ncase "$*" in *list-canned-policies*) printf "{}\\n200";; *) printf "\\n200";; esac\n')
+    curl.write_text('#!/bin/sh\nprintf "%s %s %s %s\\n" "$2" "$3" "$4" "$5" >> "$CURL_LOG"\n'
+                    'case "$*" in *list-canned-policies*) printf "{}\\n200";; *) printf "\\n200";; esac\n')
     curl.chmod(0o755)
     netrc = tmp_path / "netrc"
     netrc.write_text("machine 127.0.0.1 login fixture password fixture\n")
@@ -192,8 +195,9 @@ def test_plain_url_sidecar_checksum_order_and_check_mode(tmp_path, artifact_serv
     host = f"mirror-{tmp_path.name}"
     result = _run_role_task(tmp_path, "infra_mirrors.yml", {
         "object_storage_endpoint": "http://127.0.0.1:1",
-        "object_storage_infra_mirrors": [{"name": host, "bucket": "mirror", "key": "fixture/artifact.tgz",
-                                           "url": f"http://127.0.0.1:{artifact_server.server_port}/source.bin", "sidecar": "sha256"}],
+        "object_storage_infra_mirrors": [{
+            "name": host, "bucket": "mirror", "key": "fixture/artifact.tgz", "sidecar": "sha256",
+            "url": f"http://127.0.0.1:{artifact_server.server_port}/source.bin"}],
     }, check=check, host=host, extra_env={"PATH": f"{binary_dir}:{os.environ['PATH']}", "AWS_LOG": str(log)})
     output = result.stdout + result.stderr
     if check:
@@ -231,8 +235,9 @@ def test_plain_url_sidecar_checksum_order_and_check_mode(tmp_path, artifact_serv
          {"object_storage_offsite_buckets": [], "object_storage_offsite_owner_managed": [],
           "object_storage_offsite_bao_addr": "http://fixture", "object_storage_offsite_bao_role_id": "fixture-role",
           "object_storage_offsite_bao_secret_id": "fixture-secret", "object_storage_offsite_secret_fields": ["RW_APP_KEY"],
-          "object_storage_offsite_secrets": {"results": [{"item": {"name": "fixture"},
-            "json": {"data": {"data": {"RW_KEY_ID": "fixture-secret", "RW_APP_KEY": ""}}}}]}},
+          "object_storage_offsite_secrets": {"results": [{
+              "item": {"name": "fixture"},
+              "json": {"data": {"data": {"RW_KEY_ID": "fixture-secret", "RW_APP_KEY": ""}}}}]}},
          {}, "Missing offsite credential field(s):", "fixture/RW_APP_KEY", "fixture-secret"),
     ],
 )
@@ -265,7 +270,7 @@ def test_offsite_secret_reads_use_local_task_connection(tmp_path, json_server, v
         "object_storage_offsite_buckets": [{"name": "fixture", "secret_path": "secret/data/fixture"}],
         "ansible_become": True,
     }, extra_env={"ANSIBLE_COLLECTIONS_PATHS": str(vault_login_standin)},
-       task_modules=("community.hashi_vault.vault_login", "ansible.builtin.uri"), become=True, play_connection="ssh")
+        task_modules=("community.hashi_vault.vault_login", "ansible.builtin.uri"), become=True, play_connection="ssh")
     assert result.returncode == 0, result.stdout + result.stderr
     assert json_server.calls == [("GET", "/v1/secret/data/fixture", "fixture-token")]
 
