@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.1...v0.28.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **local_identities:** write each backup ingress key on its own line ([#151](https://github.com/jpe-ansible/ansible-collection-platform/issues/151)) ([3fa7426](https://github.com/jpe-ansible/ansible-collection-platform/commit/3fa7426ad99e3e37e1edbd0ad4f9a412e8c27585))
+* **syncoid:** report the declared jobs at the start of each run's log ([#152](https://github.com/jpe-ansible/ansible-collection-platform/issues/152)) ([5707e1d](https://github.com/jpe-ansible/ansible-collection-platform/commit/5707e1dcb61bfcda635fc6861e126d930cb67b14))
+
 ## [0.28.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.0...v0.28.1) (2026-12-29)
 
 
