@@ -11,11 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 TASKS = yaml.safe_load((ROOT / "roles/data_disk/tasks/main.yml").read_text())
 
 
-@pytest.mark.parametrize("has_file,point_dev,parent_dev,root_dev,source,reject", [
-    (False, 10, 10, 10, None, False), (True, 10, 10, 10, None, True),
-    (True, 20, 20, 10, None, True),
+@pytest.mark.parametrize("has_file,point_dev,parent_dev,root_dev,source,reject,trailing_slash", [
+    (False, 10, 10, 10, None, False, False), (True, 10, 10, 10, None, True, False),
+    (True, 20, 20, 10, None, True, False), (False, 20, 10, 10, "declared", False, True),
+    (False, 20, 10, 10, "other", True, False),
 ])
-def test_mount_guards(tmp_path, has_file, point_dev, parent_dev, root_dev, source, reject):
+def test_mount_guards(tmp_path, has_file, point_dev, parent_dev, root_dev, source, reject, trailing_slash):
     point = tmp_path / "mount"
     point.mkdir()
     if has_file:
@@ -26,7 +27,8 @@ def test_mount_guards(tmp_path, has_file, point_dev, parent_dev, root_dev, sourc
         target.touch()
         devices[name] = tmp_path / name
         devices[name].symlink_to(target)
-    values = {"data_disk_mount_point": str(point), "data_disk_device": str(devices["declared"]),
+    mount_point = str(point) + ("/" if trailing_slash else "")
+    values = {"data_disk_mount_point": mount_point, "data_disk_device": str(devices["declared"]),
               "data_disk_root_stat": {"stat": {"dev": root_dev}}, "data_disk_parent_stat": {"stat": {"dev": parent_dev}},
               "data_disk_mount_point_stat": {"stat": dict(exists=True, isdir=True, islnk=False, dev=point_dev)},
               "ansible_facts": {"mounts": [] if source is None else [{"mount": str(point), "device": str(devices[source])}]}}
@@ -38,3 +40,7 @@ def test_mount_guards(tmp_path, has_file, point_dev, parent_dev, root_dev, sourc
     result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], cwd=ROOT,
                             capture_output=True, text=True, timeout=60, check=False)
     assert (result.returncode != 0) == reject, result.stdout + result.stderr
+    if source == "declared":
+        second = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], cwd=ROOT,
+                                capture_output=True, text=True, timeout=60, check=False)
+        assert second.returncode == 0 and "changed=0" in second.stdout

@@ -20,7 +20,7 @@
 
 - name: Read the mount point parent directory
   ansible.builtin.stat:
-    path: "{{ data_disk_mount_point | dirname }}"
+    path: "{{ data_disk_mount_point | regex_replace('/+$', '') | dirname }}"
     follow: true
     get_checksum: false
   register: data_disk_parent_stat
@@ -63,6 +63,53 @@
       {{ data_disk_mount_point }} already contains data on its current filesystem.
       Move that data deliberately before mounting a separate disk there; this
       role will not hide or migrate existing files.
+
+- name: Gather mount facts when they were not collected by the play
+  ansible.builtin.setup:
+    gather_subset:
+      - hardware
+  when: ansible_facts.mounts is not defined
+
+- name: Find an existing mount at the data disk mount point
+  ansible.builtin.set_fact:
+    data_disk_mounted_mounts: >-
+      {{ ansible_facts.mounts
+         | selectattr('mount', 'equalto', data_disk_mount_point | regex_replace('/+$', ''))
+         | list }}
+
+- name: Resolve the declared data disk device
+  ansible.builtin.command:
+    argv:
+      - readlink
+      - -f
+      - --
+      - "{{ data_disk_device }}"
+  register: data_disk_device_resolved
+  changed_when: false
+  check_mode: false
+
+- name: Resolve the existing mount source
+  ansible.builtin.command:
+    argv:
+      - readlink
+      - -f
+      - --
+      - "{{ data_disk_mounted_mounts[0].device }}"
+  register: data_disk_mounted_source
+  changed_when: false
+  check_mode: false
+  when: data_disk_mounted_mounts | length == 1
+
+- name: Require an existing mount to use the declared data disk
+  ansible.builtin.assert:
+    that:
+      - >-
+        data_disk_mounted_mounts | length == 0
+        or (data_disk_mounted_mounts | length == 1
+            and data_disk_mounted_source.stdout == data_disk_device_resolved.stdout)
+    fail_msg: >-
+      {{ data_disk_mount_point }} is already mounted from a different device.
+      Refusing to change /etc/fstab.
 
 - name: Resolve the data disk selector
   ansible.builtin.stat:
