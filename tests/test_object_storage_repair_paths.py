@@ -66,17 +66,19 @@ def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=No
     command = ["ansible-playbook", "-i", f"{host},", str(playbook)]
     if check:
         command.append("--check")
-    return subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=45)
+    return subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=45, check=False)
 
 
 @pytest.mark.parametrize(
     ("policy", "changed"),
     [
-        ({"fixture-ro": {"Statement": [{"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetObject"],
-                                         "Resource": ["arn:aws:s3:::fixture/*", "arn:aws:s3:::fixture"]}]}}, False),
-        ({"fixture-ro": {"Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "s3:ListBucket"],
-                                         "Resource": ["arn:aws:s3:::fixture", "arn:aws:s3:::fixture/*"]},
-                                        {"Effect": "Allow", "Action": ["s3:DeleteObject"], "Resource": ["*"]}]}}, True),
+        ({"fixture-ro": {"Statement": [
+            {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetObject"],
+             "Resource": ["arn:aws:s3:::fixture/*", "arn:aws:s3:::fixture"]}]}}, False),
+        ({"fixture-ro": {"Statement": [
+            {"Effect": "Allow", "Action": ["s3:GetObject", "s3:ListBucket"],
+             "Resource": ["arn:aws:s3:::fixture", "arn:aws:s3:::fixture/*"]},
+            {"Effect": "Allow", "Action": ["s3:DeleteObject"], "Resource": ["*"]}]}}, True),
         ({"fixture-ro": {"Statement": []}}, True),
         ({}, True),
     ],
