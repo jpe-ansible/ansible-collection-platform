@@ -127,3 +127,20 @@ def test_policy_curl_calls_have_connection_and_total_timeouts(tmp_path):
     assert len(calls.read_text().splitlines()) == 4
     assert all({"--connect-timeout", "5", "--max-time", "30"} <= set(call.split())
                for call in calls.read_text().splitlines())
+
+
+def test_first_check_without_netrc_reports_the_provision_plan(tmp_path):
+    binary_dir = tmp_path / "bin"
+    binary_dir.mkdir()
+    curl = binary_dir / "curl"
+    curl.write_text('#!/bin/sh\ntouch "$CURL_CALLED"\n[ -f "$EXPECTED_NETRC" ] || exit 1\nprintf "{}\\n200"\n')
+    curl.chmod(0o755)
+    netrc = tmp_path / "missing-netrc"
+    marker = tmp_path / "curl-called"
+    result = _run_role_task(tmp_path, "iam_provision.yml", {
+        "object_storage_iam_netrc_path": str(netrc),
+        "object_storage_bucket_credentials": {"fixture": {"ro": {"access_key": "fixture", "secret_key": "fixture"}}},
+    }, check=True, extra_env={"PATH": f"{binary_dir}:{os.environ['PATH']}",
+                              "CURL_CALLED": str(marker), "EXPECTED_NETRC": str(netrc)})
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "would write the root netrc file" in result.stdout and not netrc.exists() and not marker.exists()
