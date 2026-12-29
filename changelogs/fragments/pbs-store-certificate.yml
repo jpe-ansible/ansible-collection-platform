@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - proxmox_backup_server - Check the certificate of the secret store.
