@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - traefik - Verify the release archive against the checksum file of its release.

@@ -18,6 +18,8 @@
       ansible.builtin.get_url:
         url: "{{ traefik_release_url }}"
         dest: "/tmp/traefik_v{{ traefik_version }}.tar.gz"
+        checksum: >-
+          sha256:{{ traefik_release_base }}/v{{ traefik_version }}/traefik_v{{ traefik_version }}_checksums.txt
         mode: "0644"
 
     - name: Extract the Traefik binary
