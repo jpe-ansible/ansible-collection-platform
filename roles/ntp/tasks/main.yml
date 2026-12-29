@@ -80,13 +80,10 @@
 - name: Set the chrony service state for this host type
   # On a host: run it. Inside a system container: stop, disable AND mask it.
   #
-  # Masking is not belt-and-braces here, it is the fix. chronyd cannot work in a
-  # container at all — the container shares the host kernel clock, so adjtimex()
-  # returns EPERM and the unit dies on every single start. Debian's chrony
-  # postinst enables and starts the unit at install time, which means merely
-  # *skipping* the enable task (what this did before) leaves the unit enabled and
-  # sitting in `failed` forever. Measured 2026-07-29: 35 of ~48 running
-  # containers estate-wide were in exactly that state.
+  # chronyd cannot work in a container: it shares the host kernel clock, so
+  # adjtimex() returns EPERM and the unit fails on every start. Debian's chrony
+  # postinst enables and starts the unit at install time, so skipping the
+  # enable task would leave it enabled and `failed`.
   #
   # Mask rather than just disable, because an apt upgrade of the chrony package
   # re-runs the postinst and would re-enable it.

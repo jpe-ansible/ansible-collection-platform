@@ -3,8 +3,7 @@
 systemd_restart_policy_services: []
 
 # Restart behavior on failure. Default "always": the managed services here are
-# queue/service workloads where a clean exit is still an outage (2026-07-20
-# hermes-gateway finding) — "on-failure" leaves a service that exits 0 sitting
+# queue/service workloads where a clean exit is still an outage — "on-failure" leaves a service that exits 0 sitting
 # dead. Override per-service via group_vars when a clean exit is genuinely terminal.
 systemd_restart_policy_restart: "always"
 
