@@ -64,6 +64,22 @@
       Move that data deliberately before mounting a separate disk there; this
       role will not hide or migrate existing files.
 
+- name: Resolve the data disk selector
+  ansible.builtin.stat:
+    path: "{{ data_disk_device }}"
+    follow: true
+    get_checksum: false
+  register: data_disk_device_stat
+
+- name: Require the selector to resolve to a block device
+  ansible.builtin.assert:
+    that:
+      - data_disk_device_stat.stat.exists
+      - data_disk_device_stat.stat.isblk | default(false)
+    fail_msg: >-
+      {{ data_disk_device }} does not resolve to a block device. Attach the
+      intended data disk and verify its stable selector before continuing.
+
 - name: Gather mount facts when they were not collected by the play
   ansible.builtin.setup:
     gather_subset:
@@ -110,22 +126,6 @@
     fail_msg: >-
       {{ data_disk_mount_point }} is already mounted from a different device.
       Refusing to change /etc/fstab.
-
-- name: Resolve the data disk selector
-  ansible.builtin.stat:
-    path: "{{ data_disk_device }}"
-    follow: true
-    get_checksum: false
-  register: data_disk_device_stat
-
-- name: Require the selector to resolve to a block device
-  ansible.builtin.assert:
-    that:
-      - data_disk_device_stat.stat.exists
-      - data_disk_device_stat.stat.isblk | default(false)
-    fail_msg: >-
-      {{ data_disk_device }} does not resolve to a block device. Attach the
-      intended data disk and verify its stable selector before continuing.
 
 - name: Read signatures from the data disk
   ansible.builtin.command:

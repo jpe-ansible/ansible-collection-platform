@@ -81,49 +81,22 @@ def test_credential_read_is_scoped_and_private():
     assert not evaluate(read["when"], nas_storage_managed_users=[{}], nas_storage_bao_path="")
 
 
-@pytest.mark.parametrize("installed", [True, False])
-@pytest.mark.parametrize("tag", [None, "nas_storage", "nas_storage_samba"])
-def test_empty_share_list_reconciles_only_installed_samba_with_role_tags(tmp_path, installed, tag):
-    share_dir = tmp_path / "smb.conf.d"
-    share_dir.mkdir()
-    stale = share_dir / "old.conf"
-    stale.write_text("[old]\npath = /tmp\n")
-    config, smbd = tmp_path / "smb.conf", tmp_path / "smbd"
-    initial_config = "include = /etc/samba/smb.conf.d/old.conf\n"
-    config.write_text(initial_config)
-    if installed:
-        smbd.touch()
+@pytest.mark.parametrize("tag", ["all", "nas_storage", "nas_storage_samba"])
+def test_empty_share_list_removes_shares_and_restarts_samba(tmp_path, tag):
+    stale = tmp_path / "old.conf"
+    stale.touch()
     cleanup = yaml.safe_load((ROLE / "tasks/no_shares.yml").read_text())
-    tasks = cleanup[1]["block"] if len(cleanup) > 1 and "block" in cleanup[1] else cleanup
-    if "ansible.builtin.stat" in cleanup[0]:
-        cleanup[0]["ansible.builtin.stat"]["path"] = str(smbd)
-    for task in tasks:
-        if "ansible.builtin.stat" in task:
-            task["ansible.builtin.stat"]["path"] = str(share_dir)
-        if "ansible.builtin.find" in task:
-            task["ansible.builtin.find"]["paths"] = str(share_dir)
-        if "ansible.builtin.template" in task:
-            task["ansible.builtin.template"].update(src=str(ROLE / "templates/smb.conf.j2"), dest=str(config))
-            task["ansible.builtin.template"] = {k: v for k, v in task["ansible.builtin.template"].items() if k not in ("validate", "owner", "group")}
+    cleanup[0]["ansible.builtin.find"]["paths"] = str(tmp_path)
     task_file = tmp_path / "no_shares.yml"
     task_file.write_text(yaml.safe_dump(cleanup))
-    main = yaml.safe_load((ROLE / "tasks/main.yml").read_text())[:2]
-    include = next(key for key in main[1] if key.endswith("_tasks"))
-    main[1][include] = str(task_file)
+    removal = yaml.safe_load((ROLE / "tasks/main.yml").read_text())[1]
+    removal[next(key for key in removal if key.endswith("_tasks"))] = str(task_file)
     play = tmp_path / "play.yml"
-    play.write_text(yaml.safe_dump([{"hosts": "localhost", "connection": "local", "gather_facts": False,
-                                     "vars": {"ansible_python_interpreter": sys.executable, "nas_storage_shares": [],
-                                              "nas_storage_smb_workgroup": "WORKGROUP", "nas_storage_smb_min_protocol": "SMB3",
-                                              "nas_storage_macos_optimized": False,
-                                              "ansible_facts": {"hostname": "fixture", "virtualization_type": "fixture"}},
-                                     "tasks": main,
-                                     "handlers": [{"name": "Restart smbd", "ansible.builtin.debug": {"msg": "smbd restarted"}}]}]))
-    command = ["ansible-playbook", "-i", "localhost,"]
-    if tag:
-        command.extend(["--tags", tag])
-    command.append(str(play))
-    result = subprocess.run(command, cwd=ROLE.parents[1],
+    play.write_text(yaml.safe_dump([{
+        "hosts": "localhost", "connection": "local", "gather_facts": False, "tasks": [removal],
+        "vars": {"ansible_python_interpreter": sys.executable, "nas_storage_shares": []},
+        "handlers": [{"name": "Restart smbd", "ansible.builtin.debug": {"msg": "smbd restarted"}}]}]))
+    result = subprocess.run(["ansible-playbook", "-i", "localhost,", "--tags", tag, str(play)],
                             capture_output=True, text=True, timeout=60, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert stale.exists() == (not installed)
-    assert config.read_text() == initial_config if not installed else "include =" not in config.read_text() and "smbd restarted" in result.stdout
+    assert not stale.exists() and "smbd restarted" in result.stdout

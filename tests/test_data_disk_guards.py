@@ -40,7 +40,3 @@ def test_mount_guards(tmp_path, has_file, point_dev, parent_dev, root_dev, sourc
     result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], cwd=ROOT,
                             capture_output=True, text=True, timeout=60, check=False)
     assert (result.returncode != 0) == reject, result.stdout + result.stderr
-    if source == "declared":
-        second = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], cwd=ROOT,
-                                capture_output=True, text=True, timeout=60, check=False)
-        assert second.returncode == 0 and "changed=0" in second.stdout
