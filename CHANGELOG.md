@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.8...v0.26.0) (2026-12-29)
+
+
+### Features
+
+* **guest_upgrade:** upgrade a Debian guest and check that it still serves ([#133](https://github.com/jpe-ansible/ansible-collection-platform/issues/133)) ([19fb0ab](https://github.com/jpe-ansible/ansible-collection-platform/commit/19fb0abbcf117a738c0b9ce7bdaa1249481a985f))
+
 ## [0.25.8](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.7...v0.25.8) (2026-12-29)
 
 
