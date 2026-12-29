@@ -25,6 +25,7 @@
     - name: Publish a version whose service does not start
       ansible.builtin.include_tasks: tasks/publish.yml
       vars:
+        # renovate: ignore - the number of a package that this scenario builds itself
         demo_version: 3
         demo_command: /bin/false
 
