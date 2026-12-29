@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+from ansible.parsing.dataloader import DataLoader
+from ansible.template import Templar, trust_as_template
 
 from role_task_support import evaluate
 
@@ -27,6 +29,14 @@ def test_ingress_requires_a_key_and_safe_ownership_target(key, directory, valid)
 def test_exclusive_ingress_keys_cannot_replace_root_access(user):
     assert not evaluate(TASKS[1]["ansible.builtin.assert"]["that"], local_identities_backup_ingress_user=user,
                         local_identities_backup_ingress_ssh_public_key="fixture", local_identities_backup_ingress_dir="")
+
+
+def test_each_ingress_key_gets_its_own_line():
+    task = next(task for task in TASKS if task["name"] == "Authorize the backup ingress key")
+    templar = Templar(loader=DataLoader(), variables=dict(
+        local_identities_backup_ingress_ssh_public_key="first",
+        local_identities_backup_ingress_sqlite_rsync_ssh_public_key="second"))
+    assert templar.template(trust_as_template(task["ansible.posix.authorized_key"]["key"])) == "first\nsecond"
 
 
 @pytest.mark.parametrize("path", ["db.sqlite", "app/db.sqlite", "../db.sqlite", "app/a/db.sqlite", "app/db", "app/db.sqlite\nkey"])
