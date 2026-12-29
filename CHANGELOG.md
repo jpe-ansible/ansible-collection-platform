@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.26.2...v0.27.0) (2026-12-29)
+
+
+### Features
+
+* **postgres:** reset one managed database on request ([#143](https://github.com/jpe-ansible/ansible-collection-platform/issues/143)) ([7274b87](https://github.com/jpe-ansible/ansible-collection-platform/commit/7274b871d6f11b2fa73f6b8cd713085b8faaf46c))
+
 ## [0.26.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.26.1...v0.26.2) (2026-12-29)
 
 
