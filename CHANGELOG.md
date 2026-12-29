@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.26.1...v0.26.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **proxmox_backup_server:** verify the release key of each suite ([#141](https://github.com/jpe-ansible/ansible-collection-platform/issues/141)) ([a99147a](https://github.com/jpe-ansible/ansible-collection-platform/commit/a99147a58f556d03ecbf246b3aaffa9f5dfe72a7))
+
 ## [0.26.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.26.0...v0.26.1) (2026-12-29)
 
 
