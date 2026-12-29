@@ -1,12 +1,14 @@
 """Run object-storage repair paths against local stand-ins."""
 
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -36,10 +38,10 @@ def json_server():
     server.server_close()
 
 
-def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=None, start_at=None):
+def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=None, start_at=None, host="localhost"):
     playbook = tmp_path / "play.yml"
     playbook.write_text(json.dumps([{
-        "hosts": "localhost", "connection": "local", "gather_facts": False,
+        "hosts": host, "connection": "local", "gather_facts": False,
         "vars": {"ansible_python_interpreter": sys.executable, **variables},
         "tasks": [{"ansible.builtin.include_role": {"name": "object_storage", "tasks_from": tasks_from}}],
     }]))
@@ -47,7 +49,7 @@ def _run_role_task(tmp_path, tasks_from, variables, *, check=False, extra_env=No
                    "ANSIBLE_LOCAL_TEMP": str(tmp_path / "local"), "ANSIBLE_REMOTE_TEMP": str(tmp_path / "remote"),
                    "OBJECT_STORAGE_ROOT_USER": "fixture-user", "OBJECT_STORAGE_ROOT_PASSWORD": "fixture-only"}
     environment.update(extra_env or {})
-    command = ["ansible-playbook", "-i", "localhost,", str(playbook)]
+    command = ["ansible-playbook", "-i", f"{host},", str(playbook)]
     if check:
         command.append("--check")
     if start_at:
@@ -144,3 +146,53 @@ def test_first_check_without_netrc_reports_the_provision_plan(tmp_path):
                               "CURL_CALLED": str(marker), "EXPECTED_NETRC": str(netrc)})
     assert result.returncode == 0, result.stdout + result.stderr
     assert "would write the root netrc file" in result.stdout and not netrc.exists() and not marker.exists()
+
+
+@pytest.fixture
+def artifact_server(tmp_path):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(tmp_path)))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server
+    server.shutdown()
+    thread.join(timeout=5)
+    server.server_close()
+
+
+def _aws_stub(tmp_path):
+    binary_dir, log = tmp_path / "bin", tmp_path / "uploads"
+    binary_dir.mkdir()
+    aws = binary_dir / "aws"
+    aws.write_text('#!/bin/sh\nif [ "$4" = head-object ]; then echo 404 >&2; exit 1; fi\nprintf "%s\\n" "$*" >> "$AWS_LOG"\n')
+    aws.chmod(0o755)
+    return binary_dir, log
+
+
+@pytest.mark.parametrize(("check", "valid_checksum"), [(False, True), (False, False), (True, True)])
+def test_plain_url_sidecar_checksum_order_and_check_mode(tmp_path, artifact_server, check, valid_checksum):
+    artifact = b"fixture artifact"
+    digest = hashlib.sha256(artifact).hexdigest() if valid_checksum else "0" * 64
+    (tmp_path / "source.bin").write_bytes(artifact)
+    (tmp_path / "source.bin.sha256").write_text(f"{digest}  source.bin\n")
+    binary_dir, log = _aws_stub(tmp_path)
+    host = f"mirror-{tmp_path.name}"
+    result = _run_role_task(tmp_path, "infra_mirrors.yml", {
+        "object_storage_endpoint": "http://127.0.0.1:1",
+        "object_storage_infra_mirrors": [{"name": host, "bucket": "mirror", "key": "fixture/artifact.tgz",
+                                           "url": f"http://127.0.0.1:{artifact_server.server_port}/source.bin", "sidecar": "sha256"}],
+    }, check=check, host=host, extra_env={"PATH": f"{binary_dir}:{os.environ['PATH']}", "AWS_LOG": str(log)})
+    output = result.stdout + result.stderr
+    if check:
+        assert result.returncode == 0 and f"would upload {host} to mirror/fixture/artifact.tgz.sha256" in output
+        assert f"would upload {host} to mirror/fixture/artifact.tgz" in output and not log.exists()
+        assert all(not Path(path).exists() for path in (f"/tmp/object-storage-mirror-{host}-{host}",
+                                                        f"/tmp/object-storage-mirror-{host}-{host}.sha256",
+                                                        f"/tmp/object-storage-mirror-{host}",
+                                                        f"/tmp/object-storage-mirror-{host}.sha256"))
+    elif valid_checksum:
+        uploads = log.read_text().splitlines()
+        assert result.returncode == 0, output
+        assert len(uploads) == 2 and uploads[0].endswith("s3://mirror/fixture/artifact.tgz.sha256")
+        assert uploads[1].endswith("s3://mirror/fixture/artifact.tgz")
+    else:
+        assert result.returncode != 0 and not log.exists(), output

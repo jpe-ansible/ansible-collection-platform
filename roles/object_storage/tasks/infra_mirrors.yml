@@ -72,8 +72,11 @@
          else item.item.url }}
     dest: "/tmp/object-storage-mirror-{{ inventory_hostname }}-{{ item.item.name }}"
     checksum: >-
-      {{ 'sha256:' ~ (object_storage_infra_pointer.results[idx].content | trim) ~ '.sha256'
-         if (item.item.sidecar | default('') == 'sha256' and item.item.pointer_url is defined)
+      {{ 'sha256:' ~ (
+           (object_storage_infra_pointer.results[idx].content | trim)
+           if item.item.pointer_url is defined
+           else item.item.url) ~ '.sha256'
+         if item.item.sidecar | default('') == 'sha256'
          else omit }}
     mode: "0644"
     force: true
@@ -87,7 +90,7 @@
   become: false
   vars:
     ansible_become: false
-  when: item.rc != 0
+  when: not ansible_check_mode and item.rc != 0
 
 # A `sidecar: sha256` entry stages its checksum file too, from the same
 # resolved URL (or the plain `url` with `.sha256` appended when there is no
@@ -112,7 +115,7 @@
   become: false
   vars:
     ansible_become: false
-  when: item.rc != 0 and item.item.sidecar | default('') == 'sha256'
+  when: not ansible_check_mode and item.rc != 0 and item.item.sidecar | default('') == 'sha256'
 
 # The vendor's sidecar lists ITS OWN resolved filename (e.g. a pointer's
 # per-build CDN name), not the key this mirror stores the tarball under.
@@ -133,7 +136,7 @@
   become: false
   vars:
     ansible_become: false
-  when: item.rc != 0 and item.item.sidecar | default('') == 'sha256'
+  when: not ansible_check_mode and item.rc != 0 and item.item.sidecar | default('') == 'sha256'
 
 - name: Push missing infra artifacts to target
   ansible.builtin.copy:
@@ -143,7 +146,7 @@
   loop: "{{ object_storage_infra_stat.results }}"
   loop_control:
     label: "{{ item.item.name }}"
-  when: item.rc != 0
+  when: not ansible_check_mode and item.rc != 0
 
 - name: Push missing infra sidecars to target
   ansible.builtin.copy:
@@ -153,32 +156,7 @@
   loop: "{{ object_storage_infra_stat.results }}"
   loop_control:
     label: "{{ item.item.name }}"
-  when: item.rc != 0 and item.item.sidecar | default('') == 'sha256'
-
-- name: Report upload missing infra artifacts to object storage (check mode)
-  ansible.builtin.debug:
-    msg: "Check mode: would upload {{ item.item.name }} to {{ item.item.bucket }}/{{ item.item.key }}"
-  loop: "{{ object_storage_infra_stat.results }}"
-  loop_control:
-    label: "{{ item.item.name }} -> {{ item.item.bucket }}/{{ item.item.key }}"
-  when:
-    - ansible_check_mode
-    - item.rc != 0
-  changed_when: true
-
-- name: Upload missing infra artifacts to object storage
-  ansible.builtin.command:
-    cmd: >-
-      aws --endpoint-url {{ object_storage_endpoint }} s3 cp
-      /tmp/object-storage-mirror-{{ item.item.name }}
-      s3://{{ item.item.bucket }}/{{ item.item.key }}
-  loop: "{{ object_storage_infra_stat.results }}"
-  loop_control:
-    label: "{{ item.item.name }} -> {{ item.item.bucket }}/{{ item.item.key }}"
-  environment: "{{ object_storage_aws_env }}"
-  when: item.rc != 0
-  changed_when: true
-  no_log: true
+  when: not ansible_check_mode and item.rc != 0 and item.item.sidecar | default('') == 'sha256'
 
 - name: Report upload missing infra sidecars to object storage (check mode)
   ansible.builtin.debug:
@@ -202,7 +180,32 @@
   loop_control:
     label: "{{ item.item.name }} -> {{ item.item.bucket }}/{{ item.item.key }}.sha256"
   environment: "{{ object_storage_aws_env }}"
-  when: item.rc != 0 and item.item.sidecar | default('') == 'sha256'
+  when: not ansible_check_mode and item.rc != 0 and item.item.sidecar | default('') == 'sha256'
+  changed_when: true
+  no_log: true
+
+- name: Report upload missing infra artifacts to object storage (check mode)
+  ansible.builtin.debug:
+    msg: "Check mode: would upload {{ item.item.name }} to {{ item.item.bucket }}/{{ item.item.key }}"
+  loop: "{{ object_storage_infra_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }} -> {{ item.item.bucket }}/{{ item.item.key }}"
+  when:
+    - ansible_check_mode
+    - item.rc != 0
+  changed_when: true
+
+- name: Upload missing infra artifacts to object storage
+  ansible.builtin.command:
+    cmd: >-
+      aws --endpoint-url {{ object_storage_endpoint }} s3 cp
+      /tmp/object-storage-mirror-{{ item.item.name }}
+      s3://{{ item.item.bucket }}/{{ item.item.key }}
+  loop: "{{ object_storage_infra_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }} -> {{ item.item.bucket }}/{{ item.item.key }}"
+  environment: "{{ object_storage_aws_env }}"
+  when: not ansible_check_mode and item.rc != 0
   changed_when: true
   no_log: true
 
@@ -213,7 +216,7 @@
   loop: "{{ object_storage_infra_stat.results }}"
   loop_control:
     label: "{{ item.item.name }}"
-  when: item.rc != 0
+  when: not ansible_check_mode and item.rc != 0
 
 - name: Remove sidecar staging files from target
   ansible.builtin.file:
@@ -222,7 +225,7 @@
   loop: "{{ object_storage_infra_stat.results }}"
   loop_control:
     label: "{{ item.item.name }}"
-  when: item.rc != 0 and item.item.sidecar | default('') == 'sha256'
+  when: not ansible_check_mode and item.rc != 0 and item.item.sidecar | default('') == 'sha256'
 
 - name: Remove staging files from controller
   ansible.builtin.file:
@@ -236,7 +239,7 @@
   become: false
   vars:
     ansible_become: false
-  when: item.rc != 0
+  when: not ansible_check_mode and item.rc != 0
 
 - name: Remove sidecar staging files from controller
   ansible.builtin.file:
@@ -250,4 +253,4 @@
   become: false
   vars:
     ansible_become: false
-  when: item.rc != 0 and item.item.sidecar | default('') == 'sha256'
+  when: not ansible_check_mode and item.rc != 0 and item.item.sidecar | default('') == 'sha256'
