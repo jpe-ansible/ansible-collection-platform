@@ -93,3 +93,46 @@
   ansible.builtin.assert:
     that:
       - postgres_connection_report.query_result | selectattr('client', 'eq', 'local') | list | length == 1
+
+- name: Refuse to reset a database the role does not manage
+  block:
+    - name: Attempt to reset the postgres database
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.postgres
+        tasks_from: main/roles_and_databases.yml
+      vars:
+        postgres_reset_database: postgres
+        postgres_managed_databases: "{{ drill_managed_databases }}"
+    - name: Fail if the name check let it through
+      ansible.builtin.fail:
+        msg: the managed-database check did not fire
+  rescue:
+    - name: Assert the name check is what refused
+      ansible.builtin.assert:
+        that:
+          - "'is not a managed database' in ansible_failed_result.msg"
+
+- name: Reset the nautobot database
+  ansible.builtin.include_role:
+    name: jacobpevans.platform.postgres
+    tasks_from: main/roles_and_databases.yml
+  vars:
+    postgres_reset_database: nautobot
+    postgres_managed_databases: "{{ drill_managed_databases }}"
+
+- name: Look for the probe table in the new database
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_query:
+    login_db: nautobot
+    query: >-
+      SELECT to_regclass('dr_probe') IS NULL AS gone, pg_get_userbyid(datdba) AS owner
+      FROM pg_database WHERE datname = 'nautobot'
+  register: postgres_reset_after
+  changed_when: false
+
+- name: Assert the database is empty and belongs to its role
+  ansible.builtin.assert:
+    that:
+      - postgres_reset_after.query_result[0].gone
+      - postgres_reset_after.query_result[0].owner == 'nautobot'
