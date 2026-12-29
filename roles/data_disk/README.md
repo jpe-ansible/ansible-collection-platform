@@ -5,7 +5,7 @@
 Format an explicitly approved, empty block device when needed, mount it through
 `/etc/fstab`, and make selected systemd units wait for the mount. The role
 refuses unstable kernel device names, existing partition tables, unexpected
-filesystems, and mount points that already contain data on the root filesystem.
+filesystems, and mount points that already contain data.
 It does not migrate or remove existing files.
 
 Formatting is disabled by default. Set `data_disk_allow_format: true` only

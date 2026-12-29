@@ -18,12 +18,12 @@
       must be an absolute non-root path, and systemd unit names must not contain
       path separators.
 
-- name: Read the root filesystem directory
+- name: Read the mount point parent directory
   ansible.builtin.stat:
-    path: /
+    path: "{{ data_disk_mount_point | dirname }}"
     follow: true
     get_checksum: false
-  register: data_disk_root_stat
+  register: data_disk_parent_stat
 
 - name: Read the mount point before changing the host
   ansible.builtin.stat:
@@ -41,7 +41,7 @@
       {{ data_disk_mount_point }} exists but is not a real directory. Refusing
       to replace it with a mount point.
 
-- name: Read entries already at the mount point on the root filesystem
+- name: Read entries already at the unmounted mount point
   ansible.builtin.find:
     paths: "{{ data_disk_mount_point }}"
     recurse: false
@@ -52,15 +52,15 @@
   when:
     - data_disk_mount_point_stat.stat.exists
     - data_disk_mount_point_stat.stat.isdir
-    - data_disk_mount_point_stat.stat.dev == data_disk_root_stat.stat.dev
+    - data_disk_mount_point_stat.stat.dev == data_disk_parent_stat.stat.dev
 
-- name: Refuse to cover data on the root filesystem
+- name: Refuse to cover data on the mount point's filesystem
   ansible.builtin.assert:
     that:
       - >-
         data_disk_mount_point_contents.matched | default(0) == 0
     fail_msg: >-
-      {{ data_disk_mount_point }} already contains data on the root filesystem.
+      {{ data_disk_mount_point }} already contains data on its current filesystem.
       Move that data deliberately before mounting a separate disk there; this
       role will not hide or migrate existing files.
 
