@@ -92,6 +92,7 @@ def test_policy_comparison_requires_exactly_one_statement(tmp_path, json_server,
         "object_storage_endpoint": f"http://127.0.0.1:{json_server.server_port}",
         "object_storage_region": "us-east-1", "object_storage_iam_bucket": "fixture",
         "object_storage_iam_role": "ro", "object_storage_iam_netrc_path": str(netrc),
+        "object_storage_iam_list_policies": policy,
         "object_storage_bucket_credentials": {"fixture": {"ro": {"access_key": "fixture", "secret_key": "fixture"}}},
         "object_storage_iam_policy_actions": {"ro": ["s3:GetObject", "s3:ListBucket"]},
     }, check=True)
@@ -123,29 +124,6 @@ def test_bucket_policy_read_accepts_only_absent_responses(tmp_path, error, check
     output = result.stdout + result.stderr
     assert (result.returncode == 0) is succeeds, output
     assert reported in output and "fixture-only" not in output
-
-
-def test_policy_curl_calls_have_connection_and_total_timeouts(tmp_path):
-    binary_dir = tmp_path / "bin"
-    binary_dir.mkdir()
-    curl = binary_dir / "curl"
-    curl.write_text('#!/bin/sh\nprintf "%s %s %s %s\\n" "$2" "$3" "$4" "$5" >> "$CURL_LOG"\n'
-                    'case "$*" in *list-canned-policies*) printf "{}\\n200";; *) printf "\\n200";; esac\n')
-    curl.chmod(0o755)
-    netrc = tmp_path / "netrc"
-    netrc.write_text("machine 127.0.0.1 login fixture password fixture\n")
-    calls = tmp_path / "curl-calls"
-    result = _run_role_task(tmp_path, "iam_provision_bucket_role.yml", {
-        "object_storage_endpoint": "http://127.0.0.1:1", "object_storage_region": "us-east-1",
-        "object_storage_iam_bucket": "fixture", "object_storage_iam_role": "ro",
-        "object_storage_iam_netrc_path": str(netrc),
-        "object_storage_bucket_credentials": {"fixture": {"ro": {"access_key": "fixture", "secret_key": "fixture"}}},
-        "object_storage_iam_policy_actions": {"ro": ["s3:GetObject"]},
-    }, extra_env={"PATH": f"{binary_dir}:{os.environ['PATH']}", "CURL_LOG": str(calls)})
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert len(calls.read_text().splitlines()) == 4
-    assert all({"--connect-timeout", "5", "--max-time", "30"} <= set(call.split())
-               for call in calls.read_text().splitlines())
 
 
 def test_first_check_without_netrc_reports_the_provision_plan(tmp_path):

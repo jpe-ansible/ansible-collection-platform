@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Read the RustFS canned-policy list once before provisioning bucket roles.

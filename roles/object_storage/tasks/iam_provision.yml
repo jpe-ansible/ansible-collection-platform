@@ -48,6 +48,62 @@
     - not object_storage_iam_netrc.stat.exists
   changed_when: true
 
+- name: Read the current canned policies before provisioning buckets
+  ansible.builtin.command:
+    argv:
+      - curl
+      - -sS
+      - --connect-timeout
+      - "5"
+      - --max-time
+      - "30"
+      - --aws-sigv4
+      - "aws:amz:{{ object_storage_region }}:s3"
+      - --netrc-file
+      - "{{ object_storage_iam_netrc_path }}"
+      - -H
+      - "x-amz-content-sha256: UNSIGNED-PAYLOAD"
+      - -w
+      - "\n%{http_code}"
+      - "{{ object_storage_endpoint }}/rustfs/admin/v3/list-canned-policies"
+  register: object_storage_iam_list
+  when:
+    - object_storage_bucket_credentials | length > 0
+    - not ansible_check_mode or object_storage_iam_netrc.stat.exists
+  check_mode: false
+  changed_when: false
+  no_log: true
+
+- name: Split the response body from its trailing HTTP status code
+  ansible.builtin.set_fact:
+    object_storage_iam_list_status: "{{ object_storage_iam_list.stdout_lines[-1] | default('') }}"
+    object_storage_iam_list_body: "{{ object_storage_iam_list.stdout_lines[:-1] | join('\n') }}"
+  when: object_storage_iam_list is not skipped
+
+- name: Fail if the canned-policy listing did not succeed
+  ansible.builtin.assert:
+    that:
+      - object_storage_iam_list_status == '200'
+    fail_msg: >-
+      GET /rustfs/admin/v3/list-canned-policies returned HTTP
+      {{ object_storage_iam_list_status }}, not 200. Cannot decide
+      idempotently whether the requested policies exist.
+    quiet: true
+  when: object_storage_iam_list is not skipped
+
+- name: Parse the current canned policies
+  ansible.builtin.set_fact:
+    object_storage_iam_list_policies: "{{ object_storage_iam_list_body | from_json }}"
+  when: object_storage_iam_list is not skipped
+
+- name: Fail if the canned-policy listing is not a JSON object
+  ansible.builtin.assert:
+    that:
+      - object_storage_iam_list_policies is mapping
+    fail_msg: The canned-policy listing did not return a JSON object.
+    quiet: true
+  when: object_storage_iam_list is not skipped
+
 # object_storage_iam_netrc_path is a role default (defaults/main/00-core.yml,
 # next to object_storage_config_dir it derives from) -- already in scope for
 # iam_provision_bucket.yml and iam_provision_bucket_role.yml below without
