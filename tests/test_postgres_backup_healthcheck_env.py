@@ -50,20 +50,23 @@ def test_backup_script_reads_healthcheck_from_environment_file(tmp_path):
     holders = [path.name for path in tmp_path.glob("pg-backup.*") if URL in path.read_text()]
     assert holders == ["pg-backup.env"]
     assert (tmp_path / "pg-backup.env").stat().st_mode & 0o777 == 0o600
-    assert "EnvironmentFile=/etc/pg-backup.env" in (tmp_path / "pg-backup.service").read_text()
+    assert "EnvironmentFile=-/etc/pg-backup.env" in (tmp_path / "pg-backup.service").read_text()
 
     curl = tmp_path / "bin/curl"
     curl.parent.mkdir()
-    curl.write_text('#!/bin/sh\nfor last do :; done\necho "$last" >> "$CURL_LOG"\n')
+    curl.write_text('#!/bin/sh\necho "$*" >> "$CURL_LOG"\nfor last do :; done\ncat "$last" >> "$CURL_LOG"\n')
     curl.chmod(0o755)
     log = tmp_path / "curl.log"
     path = f"{curl.parent}{os.pathsep}{os.environ['PATH']}"
     script = f'set -a; . "$1"; exec bash "{tmp_path}/pg-backup.sh"'
-    for env_file, pings in (("/dev/null", []), (str(tmp_path / "pg-backup.env"), [URL])):
+    for env_file, pings in (("/dev/null", []), (str(tmp_path / "pg-backup.env"), [f'url = "{URL}"'])):
         run = subprocess.run(
             ["bash", "-c", script, "run", env_file],
             env={"PATH": path, "CURL_LOG": str(log)},
             capture_output=True, text=True, check=False, timeout=60,
         )
         assert run.returncode == 0, run.stdout + run.stderr
-        assert (log.read_text().splitlines() if log.exists() else []) == pings
+        # The first line holds the arguments of curl, the second the file it reads.
+        lines = log.read_text().splitlines() if log.exists() else []
+        assert lines[1:] == pings
+        assert not any(URL in line for line in lines[:1])

@@ -13,7 +13,7 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 # "<url>" pinged on exit 0, "<url>/fail" on any other exit. Empty URL = no-op,
 # so this stays inert on hosts where no check has been provisioned.
 HC="${POSTGRES_BACKUP_HEALTHCHECK_URL:-}"
-ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$1" >/dev/null 2>&1 || true; }
+ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null -K <(printf 'url = "%s"\n' "$1") >/dev/null 2>&1 || true; }
 on_exit() {
   local rc=$?
   if [ "$rc" -eq 0 ]; then ping_hc "$HC"; else ping_hc "$HC/fail"; fi

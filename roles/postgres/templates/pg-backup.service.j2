@@ -8,7 +8,7 @@ Wants=postgresql@{{ postgres_cluster_version }}-{{ postgres_cluster_name }}.serv
 Type=oneshot
 User=postgres
 Group=postgres
-EnvironmentFile=/etc/pg-backup.env
+EnvironmentFile=-/etc/pg-backup.env
 ExecStart=/usr/local/bin/pg-backup.sh
 # Backups are local disk I/O; never let a slow dump wedge the timer forever.
 TimeoutStartSec=3600
