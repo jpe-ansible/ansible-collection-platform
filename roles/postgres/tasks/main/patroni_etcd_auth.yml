@@ -1,6 +1,5 @@
 ---
-# Split out of patroni_etcd.yml (2026-09-26, token-limits gate) -- included
-# only on the first cluster member; see the calling task's own comment for
+# Included only on the first cluster member; see the calling task's own comment for
 # why. Everything below runs unauthenticated on purpose (see "Enable etcd
 # auth" at the bottom): this whole file only ever executes before that last
 # task has run anywhere in the cluster.
