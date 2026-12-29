@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - Refuse data disk mounts over directory contents and require the declared device for existing mounts.
+  - Reconcile empty Samba share lists and apply ``nas_storage`` role tags to cleanup tasks.

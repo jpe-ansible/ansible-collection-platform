@@ -82,18 +82,22 @@ def test_credential_read_is_scoped_and_private():
 
 
 @pytest.mark.parametrize("installed", [True, False])
-def test_empty_share_list_reconciles_only_installed_samba(tmp_path, installed):
+@pytest.mark.parametrize("tag", [None, "nas_storage", "nas_storage_samba"])
+def test_empty_share_list_reconciles_only_installed_samba_with_role_tags(tmp_path, installed, tag):
     share_dir = tmp_path / "smb.conf.d"
     share_dir.mkdir()
     stale = share_dir / "old.conf"
     stale.write_text("[old]\npath = /tmp\n")
     config, smbd = tmp_path / "smb.conf", tmp_path / "smbd"
-    config.write_text("existing config\n")
+    initial_config = "include = /etc/samba/smb.conf.d/old.conf\n"
+    config.write_text(initial_config)
     if installed:
         smbd.touch()
     cleanup = yaml.safe_load((ROLE / "tasks/no_shares.yml").read_text())
-    cleanup[0]["ansible.builtin.stat"]["path"] = str(smbd)
-    for task in cleanup[1]["block"]:
+    tasks = cleanup[1]["block"] if len(cleanup) > 1 and "block" in cleanup[1] else cleanup
+    if "ansible.builtin.stat" in cleanup[0]:
+        cleanup[0]["ansible.builtin.stat"]["path"] = str(smbd)
+    for task in tasks:
         if "ansible.builtin.stat" in task:
             task["ansible.builtin.stat"]["path"] = str(share_dir)
         if "ansible.builtin.find" in task:
@@ -114,8 +118,12 @@ def test_empty_share_list_reconciles_only_installed_samba(tmp_path, installed):
                                               "ansible_facts": {"hostname": "fixture", "virtualization_type": "fixture"}},
                                      "tasks": main,
                                      "handlers": [{"name": "Restart smbd", "ansible.builtin.debug": {"msg": "smbd restarted"}}]}]))
-    result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], cwd=ROLE.parents[1],
+    command = ["ansible-playbook", "-i", "localhost,"]
+    if tag:
+        command.extend(["--tags", tag])
+    command.append(str(play))
+    result = subprocess.run(command, cwd=ROLE.parents[1],
                             capture_output=True, text=True, timeout=60, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert stale.exists() == (not installed)
-    assert config.read_text() == "existing config\n" if not installed else "include =" not in config.read_text() and "smbd restarted" in result.stdout
+    assert config.read_text() == initial_config if not installed else "include =" not in config.read_text() and "smbd restarted" in result.stdout
