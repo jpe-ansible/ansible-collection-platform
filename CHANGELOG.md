@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.4](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.3...v0.25.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **galaxy:** ship only the files of the collection ([#115](https://github.com/jpe-ansible/ansible-collection-platform/issues/115)) ([e6de3df](https://github.com/jpe-ansible/ansible-collection-platform/commit/e6de3df11fb66eae9f1a8c4bd83b0b35f1fb1266))
+
 ## [0.25.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.2...v0.25.3) (2026-12-29)
 
 
