@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.7](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.6...v0.25.7) (2026-12-29)
+
+
+### Bug Fixes
+
+* **postgres:** load a stored preload library with the next allowed restart ([#128](https://github.com/jpe-ansible/ansible-collection-platform/issues/128)) ([bd870b8](https://github.com/jpe-ansible/ansible-collection-platform/commit/bd870b8fdee536da61d47ba2bd4636e2377009ba))
+
 ## [0.25.6](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.5...v0.25.6) (2026-12-29)
 
 
