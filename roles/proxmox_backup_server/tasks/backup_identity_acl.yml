@@ -6,6 +6,7 @@
           | selectattr('path', 'equalto',
               '/datastore/' ~ proxmox_backup_server_datastore_name)
           | selectattr('ugid', 'equalto', proxmox_backup_server_acl_auth_id)
+          | selectattr('roleid', 'equalto', 'DatastoreBackup')
           | list | first) | default({}) }}
 
 - name: Set the PBS datastore backup ACL when it differs

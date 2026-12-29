@@ -4,12 +4,19 @@ Static checks read the role's task files and defaults. The status
 collector checks live in test_proxmox_backup_server_status.py.
 """
 
+import hashlib
+import json
+import os
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/proxmox_backup_server"
+ROOT = ROLE.parents[1]
 TASKS = ROLE / "tasks"
 TEMPLATES = ROLE / "templates"
 
@@ -54,6 +61,24 @@ def all_tasks():
 
 def tasks_by_name():
     return {task["name"]: task for filename, task in all_tasks() if task.get("name")}
+
+
+def run_tasks(tmp_path, tasks, variables, binary_dir, extra_env):
+    playbook = tmp_path / "play.yml"
+    playbook.write_text(yaml.safe_dump([{
+        "hosts": "localhost", "connection": "local", "gather_facts": False,
+        "vars": {"ansible_python_interpreter": sys.executable, **variables}, "tasks": tasks,
+    }]))
+    env = {
+        **os.environ, "PATH": f"{binary_dir}:{os.environ['PATH']}",
+        "ANSIBLE_HOME": str(tmp_path / "ansible"),
+        "ANSIBLE_LOCAL_TEMP": str(tmp_path / "local"),
+        "ANSIBLE_REMOTE_TEMP": str(tmp_path / "remote"), **extra_env,
+    }
+    return subprocess.run(
+        ["ansible-playbook", "-i", "localhost,", str(playbook)], cwd=ROOT, env=env,
+        capture_output=True, text=True, check=False, timeout=60,
+    )
 
 
 class SecretHandling(unittest.TestCase):
@@ -186,6 +211,75 @@ class DatastoreMode(unittest.TestCase):
         self.assertEqual(len(recheck), 1)
         self.assertIn("until", recheck[0])
         self.assertEqual(recheck[0]["retries"], "{{ proxmox_backup_server_datastore_create_retries }}")
+
+
+def test_empty_datastore_listing_is_retried(tmp_path):
+    declaration = next(
+        task for task in load_yaml(TASKS / "main.yml")
+        if task.get("name") == "Declare the datastore"
+    )
+    binary_dir = tmp_path / "bin"
+    binary_dir.mkdir()
+    calls = tmp_path / "calls"
+    stub = binary_dir / "proxmox-backup-manager"
+    stub.write_text(
+        "#!/bin/sh\n"
+        'if [ "$2" = create ]; then printf "creation rejected\\n" >&2; exit 17; fi\n'
+        'if [ "$2" = list ]; then printf "list\\n" >> "$PBS_LIST_CALLS"; fi\n'
+    )
+    stub.chmod(0o755)
+    result = run_tasks(
+        tmp_path, [declaration], {"proxmox_backup_server_datastore_list": {"stdout": "[]"},
+                                  "proxmox_backup_server_datastore_name": "backup",
+                                  "proxmox_backup_server_datastore_path": "/srv/backup",
+                                  "proxmox_backup_server_datastore_create_retries": 2,
+                                  "proxmox_backup_server_datastore_create_delay": 0},
+        binary_dir, {"PBS_LIST_CALLS": str(calls)},
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode != 0 and "Datastore creation failed." in output, output
+    assert "stderr=creation rejected" in output and len(calls.read_text().splitlines()) == 3
+
+
+def test_acl_for_an_existing_role_stays_unchanged(tmp_path):
+    binary_dir = tmp_path / "bin"
+    binary_dir.mkdir()
+    changed = tmp_path / "changed"
+    stub = binary_dir / "proxmox-backup-manager"
+    stub.write_text('#!/bin/sh\ntouch "$PBS_ACL_CHANGED"\n')
+    stub.chmod(0o755)
+    entries = [
+        {"path": "/datastore/backup", "ugid": "pve@pbs!pve", "roleid": role, "propagate": True}
+        for role in ("DatastoreAudit", "DatastoreBackup")
+    ]
+    variables = {"proxmox_backup_server_acl_list": {"stdout": json.dumps(entries)},
+                 "proxmox_backup_server_acl_auth_id": "pve@pbs!pve",
+                 "proxmox_backup_server_datastore_name": "backup"}
+    results = [run_tasks(tmp_path, load_yaml(TASKS / "backup_identity_acl.yml"), variables,
+                         binary_dir, {"PBS_ACL_CHANGED": str(changed)}) for run in range(2)]
+    assert all(result.returncode == 0 for result in results), "\n".join(
+        result.stdout + result.stderr for result in results
+    )
+    assert not changed.exists()
+
+
+@pytest.mark.parametrize(("suite", "served", "accepted"), [
+    ("trixie", b"new key", True), ("trixie", b"another key", False), ("forky", b"new key", False),
+])
+def test_release_key_is_verified_and_follows_the_suite(tmp_path, suite, served, accepted):
+    source, installed = tmp_path / "served.gpg", tmp_path / "installed.gpg"
+    source.write_bytes(served)
+    installed.write_bytes(b"old key")
+    tasks = [task for task in load_yaml(TASKS / "main.yml")
+             if "ansible.builtin.get_url" in task or "release_key_sha256" in str(task.get("ansible.builtin.assert"))]
+    result = run_tasks(tmp_path, tasks, {
+        "proxmox_backup_server_release_key_url": source.as_uri(),
+        "proxmox_backup_server_keyring_path": str(installed),
+        "proxmox_backup_server_release_key_sha256": {"trixie": hashlib.sha256(b"new key").hexdigest()},
+        "proxmox_backup_server_repo_suite": suite,
+    }, tmp_path, {})
+    assert (result.returncode == 0) is accepted, result.stdout + result.stderr
+    assert installed.read_bytes() == (b"new key" if accepted else b"old key")
 
 
 class MaintenanceJobs(unittest.TestCase):
