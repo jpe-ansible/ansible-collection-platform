@@ -1,0 +1,4 @@
+---
+bugfixes:
+  - postgres - Load a stored preload library with the next restart that postgres_allow_restart permits.
+  - postgres - Fail when the bound sockets cannot be read instead of restarting the cluster.
