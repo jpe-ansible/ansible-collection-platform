@@ -122,7 +122,8 @@
       ansible.builtin.assert:
         that:
           - syncoid_replicate_run.stdout_lines[0] == 'rc=1'
-          - syslog_lines | length == 3
+          - syslog_lines | length == 4
+          - syslog_lines[0] == '-t syncoid-replicate -p daemon.info -- declared=source-files,source-logs'
           - failed_lines | length == 1
           - >-
             failed_lines[0] is match("^-t syncoid-replicate -p daemon[.]err -- job=source-files "
