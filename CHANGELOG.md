@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.27.1...v0.28.0) (2026-12-29)
+
+
+### Features
+
+* **ssh_ca_trust:** let a caller require trust on every running VM ([#147](https://github.com/jpe-ansible/ansible-collection-platform/issues/147)) ([49bd7b1](https://github.com/jpe-ansible/ansible-collection-platform/commit/49bd7b1b68a8692265ad2b84bf31cc238fed6ff3))
+
 ## [0.27.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.27.0...v0.27.1) (2026-12-29)
 
 
