@@ -1,0 +1,4 @@
+---
+bugfixes:
+  - postgres - give a ``pg_dump`` backup its final name only after ``pg_restore`` has read all of it.
+  - postgres - remove the old dumps of a database only after a new one passed, and dump the others when one fails.
