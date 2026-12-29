@@ -7,6 +7,8 @@ import yaml
 from ansible.parsing.dataloader import DataLoader
 from ansible.template import Templar, trust_as_template
 
+from role_task_support import evaluate
+
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/ntp"
 
@@ -41,3 +43,12 @@ def test_chrony_sources(options, gateway, expected):
     template = (ROLE / "templates/chrony.conf.j2").read_text()
     rendered = Templar(loader=DataLoader(), variables=variables).template(trust_as_template(template))
     assert [line for line in rendered.splitlines() if line.startswith(("server ", "pool "))] == expected
+
+
+@pytest.mark.parametrize("serve, cidrs, accepted", [
+    (False, [], True), (True, ["192.0.2.0/24"], True), (True, [], False),
+])
+def test_a_time_server_names_its_clients(serve, cidrs, accepted):
+    tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
+    checks = tasks[0]["ansible.builtin.assert"]["that"]
+    assert evaluate(checks, ntp_serve=serve, ntp_allow_cidrs=cidrs) == accepted

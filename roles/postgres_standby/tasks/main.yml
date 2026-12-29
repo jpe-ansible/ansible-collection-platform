@@ -8,6 +8,10 @@
       - item.archive_dir | default('') is match('^/[A-Za-z0-9_][A-Za-z0-9_./ -]*\\Z')
       - "'..' not in item.archive_dir.split('/')"
       - "'..' not in item.source_dir.split('/')"
+      # The mirror deletes every dump that its own source does not have.
+      - >-
+        postgres_standby_jobs | map(attribute='archive_dir') | map('normpath')
+        | select('equalto', item.archive_dir | normpath) | list | length == 1
   loop: "{{ postgres_standby_jobs }}"
   when: postgres_standby_enabled
   tags: [postgres_standby]

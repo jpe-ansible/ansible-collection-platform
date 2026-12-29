@@ -11,6 +11,26 @@
     fail_msg: restic_backup_name must be set; it prefixes the units and the config directory.
     quiet: true
 
+# The unit passes the name to a shell.
+- name: Require a plain database name
+  ansible.builtin.assert:
+    that:
+      - restic_backup_db_name is match('^([A-Za-z0-9_][A-Za-z0-9_.-]*)?\\Z')
+    fail_msg: >-
+      restic_backup_db_name may hold only letters, digits, dots, underscores
+      and hyphens, and may not start with a dot or a hyphen.
+    quiet: true
+
+- name: Require the target and the key pair of each enabled repository
+  ansible.builtin.assert:
+    that:
+      - >-
+        restic_backup_repositories | selectattr('enabled')
+        | map(attribute=item, default='') | reject | list | length == 0
+    fail_msg: "Every enabled entry of restic_backup_repositories needs {{ item }}."
+    quiet: true
+  loop: [endpoint, bucket, access_key_id, secret_access_key]
+
 - name: Debug why no restic repository is configured
   ansible.builtin.debug:
     msg: >-
