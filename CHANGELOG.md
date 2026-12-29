@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.25.8](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.7...v0.25.8) (2026-12-29)
+
+
+### Bug Fixes
+
+* **postgres:** keep a dump only after it was read in full ([#131](https://github.com/jpe-ansible/ansible-collection-platform/issues/131)) ([a54713c](https://github.com/jpe-ansible/ansible-collection-platform/commit/a54713cabb05a7f6aff29fb249dd4365db7249d8))
+* **postgres:** write the replication password on a running standby ([#132](https://github.com/jpe-ansible/ansible-collection-platform/issues/132)) ([912cd9b](https://github.com/jpe-ansible/ansible-collection-platform/commit/912cd9bf4540be27856dd6f6d83dbeeff0200632))
+* **sqlite_backup:** keep a copy only after its integrity check ([#130](https://github.com/jpe-ansible/ansible-collection-platform/issues/130)) ([9e0bc71](https://github.com/jpe-ansible/ansible-collection-platform/commit/9e0bc716b7cecdc2ae8320999a135a9234f2825b))
+
 ## [0.25.7](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.6...v0.25.7) (2026-12-29)
 
 
