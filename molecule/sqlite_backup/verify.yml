@@ -18,6 +18,7 @@
       ansible.builtin.find:
         paths: "{{ sqlite_backup_test_dest }}"
         file_type: file
+        recurse: true
       register: sqlite_backup_produced
 
     # Asserted as a SET of database names, not a file count. The scenario
@@ -25,16 +26,17 @@
     # than once and each run adds a timestamped copy. A count encoded "the role
     # ran exactly once" and fails on the second — while the property worth
     # guarding is WHICH databases were copied, which the count never stated.
-    - name: Assert exactly the two databases were backed up
+    - name: Assert exactly the four databases were backed up
       vars:
         sqlite_backup_names: >-
-          {{ sqlite_backup_produced.files | map(attribute='path') | map('basename') | list }}
+          {{ sqlite_backup_produced.files | map(attribute='path')
+             | map('relpath', sqlite_backup_test_dest) | list }}
         sqlite_backup_dbs: >-
           {{ sqlite_backup_names | map('regex_replace', '-[0-9]{8}T[0-9]{6}Z$', '')
              | unique | sort | list }}
       ansible.builtin.assert:
         that:
-          - sqlite_backup_dbs == ['app.db', 'nested.sqlite3']
+          - sqlite_backup_dbs == ['app.db', 'db/app.db', 'db/nested.sqlite3', 'db/other.sqlite']
           # The non-database file must not be copied, and no partial may survive.
           - sqlite_backup_names | select('search', 'config\.xml') | list | length == 0
           - sqlite_backup_names | select('search', '\.partial$') | list | length == 0
@@ -46,7 +48,7 @@
       ansible.builtin.set_fact:
         sqlite_backup_app_copy: >-
           {{ (sqlite_backup_produced.files | map(attribute='path')
-              | select('search', '/app\.db-') | list | first) }}
+              | select('search', '/\.backups/app\.db-') | list | first) }}
 
     # The row was committed with a WAL journal active. A plain file copy can
     # omit exactly this; the online backup API folds the WAL in.
@@ -98,4 +100,59 @@
         fail_msg: >-
           The backup ran once during the converge but the timer is
           '{{ sqlite_backup_timer.stdout | trim }}' — it would never run again.
+        quiet: true
+
+    # A row that breaks a constraint stands in for damage: SQLite copies it, and
+    # the check names it with exit code 0.
+    - name: Damage one database
+      ansible.builtin.command:
+        argv:
+          - sqlite3
+          - "{{ sqlite_backup_test_dir }}/db/nested.sqlite3"
+          - >-
+            CREATE TABLE c (v INTEGER CHECK (v > 0));
+            PRAGMA ignore_check_constraints=ON;
+            INSERT INTO c VALUES (0);
+      changed_when: true
+
+    - name: Add a copy older than the retention time for a sound and for the damaged database
+      ansible.builtin.file:
+        path: "{{ sqlite_backup_test_dest }}/{{ item }}-20200101T000000Z"
+        state: touch
+        mode: "0600"
+        modification_time: "202001010000.00"
+      loop: [app.db, db/nested.sqlite3]
+
+    - name: Run the job with the damaged database
+      ansible.builtin.command:
+        argv: [/usr/local/bin/sqlite-backup.sh]
+      register: sqlite_backup_damaged_run
+      changed_when: true
+      failed_when: false
+
+    - name: List the copies after the run
+      ansible.builtin.find:
+        paths: "{{ sqlite_backup_test_dest }}"
+        file_type: file
+        recurse: true
+      register: sqlite_backup_after
+
+    - name: Assert the job failed and kept every copy of the damaged database
+      vars:
+        sqlite_backup_before_names: >-
+          {{ sqlite_backup_produced.files | map(attribute='path')
+             | map('relpath', sqlite_backup_test_dest) | list }}
+        sqlite_backup_after_names: >-
+          {{ sqlite_backup_after.files | map(attribute='path')
+             | map('relpath', sqlite_backup_test_dest) | list }}
+      ansible.builtin.assert:
+        that:
+          - sqlite_backup_damaged_run.rc == 1
+          - "'app.db-20200101T000000Z' not in sqlite_backup_after_names"
+          - >-
+            sqlite_backup_after_names | select('match', 'db/nested') | sort
+            == (sqlite_backup_before_names | select('match', 'db/nested') | list
+                + ['db/nested.sqlite3-20200101T000000Z']) | sort
+          - sqlite_backup_after_names | select('search', 'partial') | list | length == 0
+        fail_msg: "rc {{ sqlite_backup_damaged_run.rc }}, copies {{ sqlite_backup_after_names }}"
         quiet: true

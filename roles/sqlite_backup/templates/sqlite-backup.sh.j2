@@ -3,8 +3,9 @@
 #
 # Online-consistent SQLite backups. For each configured directory, every
 # matching database is copied with SQLite's own `.backup` command into a
-# subdirectory of that same directory, then backups older than the retention
-# window are pruned.
+# subdirectory of that same directory, under the database's own relative path.
+# Copies of a database older than the retention window are pruned only after a
+# new copy of that database passed its check.
 #
 # `.backup` (not `cp`): it takes the database's own read lock and folds the WAL
 # in, so the output is transactionally complete. Copying the file directly while
@@ -39,25 +40,28 @@ trap on_exit EXIT
 
 backup_one() {
   src="$1"
-  dest_dir="$2"
   base="$(basename "$src")"
+  dest_dir="$(dirname "$2/${src#"$DIR"/}")"
   dest="${dest_dir}/${base}-${STAMP}"
+  partial="${dest_dir}/${base}.partial"
 
   # Write to a temp name and rename on success, so an interrupted run never
-  # leaves a truncated file that looks like a usable backup.
-  if sqlite3 "$src" ".backup '${dest}.partial'" 2>/dev/null; then
-    # Prove the copy is a readable database before promoting it. A .backup that
-    # exits 0 having produced an unopenable file is the failure this catches.
-    if sqlite3 "${dest}.partial" "PRAGMA quick_check;" >/dev/null 2>&1; then
-      mv -f "${dest}.partial" "$dest"
+  # leaves a truncated file that looks like a usable backup. The name is the
+  # same in each run, so the next run removes what an interrupted one left.
+  mkdir -p "$dest_dir"
+  rm -f "$partial"*
+  if sqlite3 "$src" ".backup '${partial}'" 2>/dev/null; then
+    # sqlite3 exits 0 when the check finds damage; only the text "ok" is a pass.
+    if [ "$(sqlite3 "$partial" "PRAGMA integrity_check;" 2>&1)" = "ok" ] && mv -f "$partial" "$dest"; then
       log "backed up ${src}"
-      return 0
+      find "$dest_dir" -maxdepth 1 -type f -name "${base}-????????T??????Z" -mtime "+${RETENTION_DAYS}" -delete
+      return
     fi
     log "INTEGRITY CHECK FAILED for ${src} — discarding"
   else
     log "BACKUP FAILED for ${src}"
   fi
-  rm -f "${dest}.partial"
+  rm -f "$partial"*
   return 1
 }
 
@@ -80,7 +84,6 @@ if [ -d "$DIR" ]; then
     log "NO DATABASES MATCHED in ${DIR}"
     FAILED=1
   fi
-  find "$DEST" -maxdepth 1 -type f -mtime "+${RETENTION_DAYS}" -delete
 else
   log "MISSING DIRECTORY ${DIR}"
   FAILED=1

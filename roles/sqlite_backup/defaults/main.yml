@@ -23,7 +23,7 @@ sqlite_backup_packages:
   - sqlite3
 
 # Directories to scan for SQLite databases. Each entry is a path on the guest;
-# every *.db / *.sqlite3 file directly inside it (see sqlite_backup_patterns) is
+# every *.db / *.sqlite / *.sqlite3 file directly inside it (see sqlite_backup_patterns) is
 # backed up. Directories, not filenames: the exact database filenames are the
 # app's business and change across versions, and a hard-coded name that an
 # upgrade renames would leave the converge green while backing up nothing.
@@ -34,6 +34,7 @@ sqlite_backup_dirs: []
 # folds their contents into the output file.
 sqlite_backup_patterns:
   - "*.db"
+  - "*.sqlite"
   - "*.sqlite3"
 
 # How deep under each configured directory to look. 2 rather than 1 because
@@ -56,7 +57,8 @@ sqlite_backup_randomized_delay_sec: 900
 # that may be down at its window.
 sqlite_backup_persistent: true
 
-# Keep this many days of backups locally. Deeper history comes from the
+# Keep this many days of backups locally. A database's old copies go only after
+# a new copy of it passed its check. Deeper history comes from the
 # dataset's own snapshot retention, not from piling copies up here.
 sqlite_backup_retention_days: 7
 
