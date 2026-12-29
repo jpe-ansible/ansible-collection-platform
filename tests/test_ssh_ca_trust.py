@@ -119,3 +119,15 @@ def test_vm_signing_requires_a_node_supplied_name_and_controller_token(name, tok
 def test_vm_files_need_a_recognized_state_before_replacement(marker):
     assert evaluate(tasks("vm_file")[1]["ansible.builtin.assert"]["that"],
                     ssh_ca_trust_vm_file_read={"stdout": '{"out-data": "' + marker + '"}'}) == marker.startswith(("PRESENT:", "MISSING"))
+
+
+@pytest.mark.parametrize("covered, complete", [(["101", "102"], True), (["101"], False)])
+def test_a_required_vm_without_trust_fails_the_run(covered, complete):
+    check = tasks("vm")[-1]
+    missing = check["vars"]["ssh_ca_trust_vm_missing"].strip().removeprefix("{{").removesuffix("}}")
+    assert evaluate(
+        check["ansible.builtin.assert"]["that"].replace("ssh_ca_trust_vm_missing", f"({missing})"),
+        ssh_ca_trust_vm_running={"stdout_lines": ["101", "102", "900"]},
+        ssh_ca_trust_vm_inventory_ids=["101", "102", "103"],
+        ssh_ca_trust_vm_covered=covered,
+    ) == complete

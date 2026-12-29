@@ -106,7 +106,6 @@
       or (ssh_ca_trust_vm_guest_exec.stdout | from_json).get('exitcode', 1) | int != 0
 
 - name: Push CA trust into an eligible Debian VM
-  ansible.builtin.include_tasks: vm_push.yml
   when:
     - ssh_ca_trust_vm_osinfo | length > 0
     - ssh_ca_trust_vm_osinfo['kernel-release'] | default('') | length > 0
@@ -114,3 +113,10 @@
     - ssh_ca_trust_vm_guest_exec.rc is defined
     - ssh_ca_trust_vm_guest_exec.rc == 0
     - (ssh_ca_trust_vm_guest_exec.stdout | from_json).get('exitcode', 1) | int == 0
+  block:
+    - name: Push the trust files
+      ansible.builtin.include_tasks: vm_push.yml
+
+    - name: Record the VM as covered
+      ansible.builtin.set_fact:
+        ssh_ca_trust_vm_covered: "{{ ssh_ca_trust_vm_covered + [ssh_ca_trust_vm_id] }}"

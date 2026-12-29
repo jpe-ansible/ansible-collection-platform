@@ -22,6 +22,7 @@ validate container SSH settings and update eligible Debian VMs through the guest
 | `ssh_ca_trust_lxc_exec_timeout` | `60` | Positive timeout in seconds for each container operation. |
 | `ssh_ca_trust_lxc_principals` | `{}` | Login map required for container management. |
 | `ssh_ca_trust_manage_vms` | `true` | Push trust to running SSH-managed Debian VMs with a responsive guest agent. |
+| `ssh_ca_trust_require_all_vms` | `false` | Fail after the push when a running SSH-managed VM did not qualify for it. |
 | `ssh_ca_trust_vm_principals` | `{}` | Login map required for VM management. |
 | `ssh_ca_trust_lxc_allow_users_extra` | `[]` | Extra logins permitted by the container AllowUsers directive. |
 | `ssh_ca_trust_host_admin_user` | `""` | Dedicated login required for container principal grants and revocation. |

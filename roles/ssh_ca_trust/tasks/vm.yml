@@ -20,9 +20,26 @@
   changed_when: false
   check_mode: false
 
+- name: Start with no covered VM
+  ansible.builtin.set_fact:
+    ssh_ca_trust_vm_covered: []
+
 - name: Check eligibility and push CA trust into each inventoried SSH-reached VM
   ansible.builtin.include_tasks: vm_guest.yml
   loop: "{{ ssh_ca_trust_vm_running.stdout_lines | intersect(ssh_ca_trust_vm_inventory_ids) }}"
   loop_control:
     loop_var: ssh_ca_trust_vm_id
     label: "{{ ssh_ca_trust_vm_id }}"
+
+- name: Require trust on every running VM of the inventory
+  ansible.builtin.assert:
+    that: ssh_ca_trust_vm_missing | length == 0
+    fail_msg: >-
+      These VMs did not qualify for the CA trust: {{ ssh_ca_trust_vm_missing | join(', ') }}.
+      The skip messages above say why.
+    quiet: true
+  vars:
+    ssh_ca_trust_vm_missing: >-
+      {{ ssh_ca_trust_vm_running.stdout_lines | intersect(ssh_ca_trust_vm_inventory_ids)
+         | difference(ssh_ca_trust_vm_covered) }}
+  when: ssh_ca_trust_require_all_vms | bool
