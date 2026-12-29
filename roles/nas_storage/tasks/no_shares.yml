@@ -1,14 +1,38 @@
 ---
-- name: Find leftover Samba share configurations
-  ansible.builtin.find:
-    paths: /etc/samba/smb.conf.d
-    patterns: "*.conf"
-  register: nas_storage_leftover_share_files
+- name: Check for the Samba daemon
+  ansible.builtin.stat:
+    path: /usr/sbin/smbd
+  register: nas_storage_smbd
 
-- name: Remove leftover Samba share configurations
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ nas_storage_leftover_share_files.files }}"
-  loop_control:
-    label: "{{ item.path }}"
+- name: Reconcile Samba when no shares are declared
+  when: nas_storage_smbd.stat.exists
+  block:
+    - name: Check for the Samba share configuration directory
+      ansible.builtin.stat:
+        path: /etc/samba/smb.conf.d
+      register: nas_storage_share_dir
+
+    - name: Find leftover Samba share configurations
+      ansible.builtin.find:
+        paths: /etc/samba/smb.conf.d
+        patterns: "*.conf"
+      register: nas_storage_leftover_share_files
+      when: nas_storage_share_dir.stat.isdir | default(false)
+
+    - name: Remove leftover Samba share configurations
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ nas_storage_leftover_share_files.files | default([]) }}"
+      loop_control:
+        label: "{{ item.path }}"
+      notify: Restart smbd
+    - name: Template Samba configuration without shares
+      ansible.builtin.template:
+        src: smb.conf.j2
+        dest: /etc/samba/smb.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: "{{ nas_storage_smb_validate_cmd }}"
+      notify: Restart smbd
