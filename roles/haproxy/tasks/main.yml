@@ -29,6 +29,7 @@
     backup: true
     mode: '0644'
   changed_when: false
+  when: not (ansible_check_mode and haproxy_package_install is changed)
 
 - name: Deploy HAProxy configuration (TCP syslog and optional HTTP/HTTPS reverse proxy)
   ansible.builtin.template:
@@ -204,6 +205,8 @@
       ss -ulnH "sport = :$p" | grep -q . || missing=$((missing + 1))
     done
     echo "$missing"
+  args:
+    executable: /bin/bash
   register: haproxy_nginx_udp_missing
   changed_when: false
 
@@ -229,6 +232,6 @@
   until: haproxy_nginx_udp_port_check.rc == 0
   when: >-
     not ansible_check_mode or
-    haproxy_nginx_status.status.ActiveState == 'active'
+    (haproxy_nginx_status is not skipped and haproxy_nginx_status.status.ActiveState == 'active')
   args:
     executable: /bin/bash
