@@ -240,8 +240,10 @@
          | map(attribute='name') | list)
       until: >-
         proxmox_backup_server_datastore_name in
-        (proxmox_backup_server_datastore_recheck.stdout | default('[]') | from_json
+        (proxmox_backup_server_datastore_recheck.stdout | default('[]', true) | from_json
          | map(attribute='name') | list)
+        or (proxmox_backup_server_datastore_recheck.attempts | default(0) | int)
+        > (proxmox_backup_server_datastore_create_retries | int)
       retries: "{{ proxmox_backup_server_datastore_create_retries }}"
       delay: "{{ proxmox_backup_server_datastore_create_delay }}"
 
@@ -257,7 +259,8 @@
           stdout={{ proxmox_backup_server_create.stdout }},
           stderr={{ proxmox_backup_server_create.stderr }}.
       vars:
-        declared: "{{ proxmox_backup_server_datastore_recheck.stdout | from_json }}"
+        declared: >-
+          {{ proxmox_backup_server_datastore_recheck.stdout | default('[]', true) | from_json }}
       when: >-
         not ansible_check_mode or
         proxmox_backup_server_datastore_name in

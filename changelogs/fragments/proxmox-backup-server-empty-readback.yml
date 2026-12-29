@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - proxmox_backup_server - Retry empty datastore read-backs and report creation results after the retry budget.
