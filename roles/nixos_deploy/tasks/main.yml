@@ -22,6 +22,8 @@
          '--target-host', nixos_deploy_target]
         + nixos_deploy_extra_args
       }}
+  # nixos-rebuild opens its own ssh connections, which know nothing of the login Ansible uses.
+  environment: "{{ {'NIX_SSHOPTS': nixos_deploy_ssh_options} if nixos_deploy_ssh_options | length > 0 else {} }}"
   delegate_to: localhost
   become: false
   vars:

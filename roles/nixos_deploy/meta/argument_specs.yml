@@ -36,6 +36,11 @@ argument_specs:
         default: []
         description:
           - Additional arguments passed to nixos-rebuild.
+      nixos_deploy_ssh_options:
+        type: str
+        description:
+          - Options for the ssh connections of nixos-rebuild, passed as NIX_SSHOPTS.
+          - Defaults to the private key of the guest and the value of ANSIBLE_SSH_COMMON_ARGS. Empty passes nothing.
       nixos_deploy_timeout:
         type: int
         default: 840
