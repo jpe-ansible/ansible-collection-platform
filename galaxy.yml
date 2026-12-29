@@ -10,14 +10,13 @@ license:
   - Apache-2.0
 # Exact versions are pinned in requirements.yml, which Renovate maintains.
 dependencies:
-  ansible.posix: "*"
-  ansible.windows: "*"
-  community.general: "*"
-  community.hashi_vault: "*"
-  community.postgresql: "*"
-  community.proxmox: "*"
+  ansible.posix: ">=2.2.2"
+  ansible.windows: ">=3.10.0"
+  community.general: ">=14.1.0"
+  community.hashi_vault: ">=7.1.0"
+  community.postgresql: ">=5.1.5"
+  community.proxmox: ">=2.1.0"
 tags:
-  - ansible
   - infrastructure
 repository: https://github.com/jpe-ansible/ansible-collection-platform
 documentation: https://github.com/jpe-ansible/ansible-collection-platform
@@ -30,6 +29,7 @@ build_ignore:
   - .gitleaksignore
   - .worktrees
   - .direnv
+  - .config
   - .github
   - .envrc
   - .ansible
@@ -46,3 +46,6 @@ build_ignore:
   - molecule
   - tests
   - docs
+  - .gitignore
+  - VERSION
+  - requirements*
