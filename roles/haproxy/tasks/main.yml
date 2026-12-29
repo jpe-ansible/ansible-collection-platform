@@ -27,7 +27,7 @@
     dest: "{{ haproxy_config_file }}.backup"
     remote_src: true
     backup: true
-    mode: '0644'
+    mode: '0600'
   changed_when: false
   when: not (ansible_check_mode and haproxy_package_install is changed)
 
@@ -37,11 +37,30 @@
     dest: "{{ haproxy_config_file }}"
     owner: root
     group: root
-    mode: '0644'
+    mode: '0600'
     backup: true
     validate: haproxy -f %s -c
   notify: Reload haproxy
   no_log: true  # rendered config contains haproxy_stats_password
+
+- name: Find HAProxy configuration backups
+  ansible.builtin.find:
+    paths: "{{ haproxy_config_file | dirname }}"
+    patterns:
+      - "{{ haproxy_config_file | basename }}.backup"
+      - "{{ haproxy_config_file | basename }}.*~"
+      - "{{ haproxy_config_file | basename }}.backup.*~"
+  register: haproxy_config_backups
+
+- name: Protect HAProxy configuration backups
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: root
+    mode: '0600'
+  loop: "{{ haproxy_config_backups.files }}"
+  loop_control:
+    label: "{{ item.path }}"
 
 - name: Deploy Nginx main configuration
   ansible.builtin.template:
