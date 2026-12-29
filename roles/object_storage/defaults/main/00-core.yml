@@ -237,32 +237,6 @@ object_storage_default_buckets:
 # bucket whose writer manages its own retention by deleting objects.
 object_storage_noncurrent_expiration_days: 3650
 
-# Infrastructure artifact mirrors. Roles on egress-restricted LXCs cannot reach
-# public CDNs, so the controller (unrestricted egress) stages each artifact and
-# uploads it into the anonymous-read bucket for local pulls. Existing objects
-# are left alone so manual retention decisions are not clobbered on re-runs
-# (the head-object check in tasks/main.yml short-circuits before any of this
-# runs).
-#
-# Each entry takes a plain `url` (used as-is, e.g. a fixed release asset) OR
-# `pointer_url` (a URL whose fetched, trimmed body IS the real download URL --
-# for a source with no stable per-version URL, like Cribl's CDN). A
-# `pointer_url` entry also declares `version`: the pinned version string that
-# MUST appear in the resolved pointer content, so a pin that lags the
-# resolver's current release fails loudly instead of silently mirroring the
-# wrong build (that resolver only exposes a build identifier for its CURRENT
-# release -- there is no way to ask it for an older one).
-#
-# `sidecar: sha256` additionally stages `<resolved url>.sha256` and uploads it
-# at `<key>.sha256`, and checksums the main download against it. Omit both
-# `pointer_url` and `sidecar` for a plain fixed-URL, unchecksummed mirror
-# (unchanged from before this was added).
-object_storage_infra_mirrors:
-  - name: cribl
-    description: Cribl Edge/Stream tarball, versioned to the org-wide cribl_version pin
-    bucket: splunk-addons
-    key: "infra/cribl-{{ cribl_version }}-linux-x64.tgz"
-    url: >-
-      https://cdn.cribl.io/dl/{{ cribl_version.split('-')[0] }}/cribl-{{
-      cribl_version }}-linux-x64.tgz
-    sidecar: sha256
+# Optional artifact mirrors. Entries use a fixed `url` or `pointer_url`, and
+# can opt into SHA256 sidecar verification with `sidecar: sha256`. See README.
+object_storage_infra_mirrors: []

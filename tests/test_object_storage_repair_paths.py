@@ -266,3 +266,15 @@ def test_offsite_secret_reads_use_local_task_connection(tmp_path, json_server, v
        task_modules=("community.hashi_vault.vault_login", "ansible.builtin.uri"), become=True, play_connection="ssh")
     assert result.returncode == 0, result.stdout + result.stderr
     assert json_server.calls == [("GET", "/v1/secret/data/fixture", "fixture-token")]
+
+
+def test_empty_infra_mirror_default_skips_local_upload_check(tmp_path):
+    binary_dir, log = tmp_path / "bin", tmp_path / "aws-calls"
+    binary_dir.mkdir()
+    aws = binary_dir / "aws"
+    aws.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$AWS_LOG"\nexit 0\n')
+    aws.chmod(0o755)
+    result = _run_role_task(tmp_path, "infra_mirrors.yml", {"cribl_version": "fixture-version"}, host="fixture",
+                            extra_env={"PATH": f"{binary_dir}:{os.environ['PATH']}", "AWS_LOG": str(log)})
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not log.exists()

@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - object_storage - Compare complete policies and safely report policy-read failures.
+  - object_storage - Bound admin requests and allow an initial check without the netrc file.
+  - object_storage - Verify and publish mirror sidecars first, and keep mirrors opt-in.
+  - object_storage - Report missing credential inputs safely and run delegated reads locally.
