@@ -13,6 +13,15 @@
         group: postgres
         mode: "0750"
 
+    - name: Deploy the pg_dump backup environment file
+      ansible.builtin.template:
+        src: pg-backup.env.j2
+        dest: /etc/pg-backup.env
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
     - name: Deploy the pg_dump backup script
       ansible.builtin.template:
         src: pg-backup.sh.j2
