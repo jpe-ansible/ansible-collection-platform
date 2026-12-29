@@ -78,10 +78,26 @@
         dest: "{{ keepalived_config_file }}"
         owner: root
         group: root
-        mode: "0644"
+        mode: "0600"
         backup: true
         validate: "{{ 'keepalived -t -f %s' if keepalived_manage_services | bool else omit }}"
       notify: Restart keepalived
+
+    - name: Find keepalived configuration backups
+      ansible.builtin.find:
+        paths: "{{ keepalived_config_file | dirname }}"
+        patterns: "{{ keepalived_config_file | basename }}.*~"
+      register: keepalived_config_backups
+
+    - name: Protect keepalived configuration backups
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ keepalived_config_backups.files }}"
+      loop_control:
+        label: "{{ item.path }}"
 
     - name: Enable + start keepalived
       ansible.builtin.systemd:
