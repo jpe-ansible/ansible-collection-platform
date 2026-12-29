@@ -12,7 +12,7 @@ def test_policy_list_is_requested_once_for_four_bucket_role_pairs(tmp_path):
     binary_dir.mkdir()
     curl = binary_dir / "curl"
     curl.write_text(
-        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CURL_LOG"\n'
+        '#!/bin/sh\necho $* >> "$CURL_LOG"\n'  # unquoted: the line break in -w becomes a space, one line per call
         'case "$*" in *list-canned-policies*) printf "{}\\n200";; *) printf "\\n200";; esac\n'
     )
     curl.chmod(0o755)
@@ -64,7 +64,7 @@ def test_failed_or_unreadable_policy_list_stops_before_pair_writes(tmp_path, res
     binary_dir = tmp_path / "bin"
     binary_dir.mkdir()
     curl = binary_dir / "curl"
-    curl.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "$CURL_LOG"\n{response}\nexit {exit_code}\n')
+    curl.write_text(f'#!/bin/sh\necho $* >> "$CURL_LOG"\n{response}\nexit {exit_code}\n')
     curl.chmod(0o755)
     netrc = tmp_path / "netrc"
     netrc.write_text("machine 127.0.0.1 login fixture password fixture\n")
