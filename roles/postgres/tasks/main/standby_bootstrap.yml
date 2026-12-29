@@ -1,10 +1,10 @@
 ---
 # =============================================================================
 # Phase 2b: Standby bootstrap (streaming replication, issue #138)
-# Only a replication standby with no standby.signal yet. Reinitializes PGDATA
-# from a fresh pg_basebackup of the primary, then the cluster comes back up in
-# standby mode (pg_basebackup --write-recovery-conf drops standby.signal +
-# primary_conninfo). Idempotent: once standby.signal exists this is skipped.
+# Writes the replication password on each standby. A standby with no
+# standby.signal yet also gets its PGDATA reinitialized from a fresh
+# pg_basebackup of the primary, then the cluster comes back up in standby mode
+# (pg_basebackup --write-recovery-conf drops standby.signal + primary_conninfo).
 # Converge the PRIMARY first so its replication role + slot exist — a stray
 # out-of-order run cannot corrupt data: the basebackup lands in a temp dir and
 # only replaces PGDATA on success, and the interlock below refuses to touch a
@@ -19,6 +19,21 @@
       ansible.builtin.stat:
         path: "{{ postgres_data_dir }}/standby.signal"
       register: postgres_standby_signal
+
+    # The standby reads this file at each connect, so a running standby takes a
+    # new password without a restart.
+    - name: Write the replicator .pgpass for the postgres user
+      ansible.builtin.copy:
+        # `>` folds the split back to one line and keeps a single trailing
+        # newline; the fold-space lands inside `{{ ... }}` so it is inert.
+        dest: /var/lib/postgresql/.pgpass
+        content: >
+          {{ postgres_primary_fqdn }}:{{ postgres_port }}:replication:{{ postgres_replication_user
+          }}:{{ postgres_replication_password }}
+        owner: postgres
+        group: postgres
+        mode: "0600"
+      no_log: true
 
     - name: Reinitialize PGDATA as a streaming standby
       when: not postgres_standby_signal.stat.exists
@@ -35,19 +50,6 @@
           when:
             - postgres_existing_data_version.stat.exists
             - not (postgres_standby_reinit | bool)
-
-        - name: Write the replicator .pgpass for the postgres user
-          ansible.builtin.copy:
-            # `>` folds the split back to one line and keeps a single trailing
-            # newline; the fold-space lands inside `{{ ... }}` so it is inert.
-            dest: /var/lib/postgresql/.pgpass
-            content: >
-              {{ postgres_primary_fqdn }}:{{ postgres_port }}:replication:{{ postgres_replication_user
-              }}:{{ postgres_replication_password }}
-            owner: postgres
-            group: postgres
-            mode: "0600"
-          no_log: true
 
         - name: Verify the primary is reachable before touching PGDATA
           ansible.builtin.command:
