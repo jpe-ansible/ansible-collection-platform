@@ -96,6 +96,7 @@ and never prints them.
 | `proxmox_backup_server_repo_component` | `pbs-no-subscription` | Repository component |
 | `proxmox_backup_server_repo_suite` | host release codename | Repository suite |
 | `proxmox_backup_server_release_key_url` | vendor URL | Archive signing key |
+| `proxmox_backup_server_release_key_sha256` | bookworm, trixie | SHA256 of the key file for each suite |
 | `proxmox_backup_server_keyring_path` | `/etc/apt/keyrings/proxmox-release.gpg` | Where the key lands |
 | `proxmox_backup_server_user` / `_group` | `backup` | Datastore directory owner |
 

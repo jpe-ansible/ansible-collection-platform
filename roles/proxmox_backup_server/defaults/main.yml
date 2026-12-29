@@ -23,6 +23,10 @@ proxmox_backup_server_repo_suite: "{{ ansible_facts['distribution_release'] | de
 # carries the codename, so it follows the suite above.
 proxmox_backup_server_release_key_url: >-
   https://enterprise.proxmox.com/debian/proxmox-release-{{ proxmox_backup_server_repo_suite }}.gpg
+# SHA256 of that key file for each suite. A suite without an entry stops the role.
+proxmox_backup_server_release_key_sha256:
+  bookworm: 13a87cec79f2d05f40f125629e4b509080a5c0286608bea273e36be9809ecaba
+  trixie: 1bcd2d5bab556076c9ea756a84fe2b7445b13f4ef6e97b2e412b68778377ba6d
 proxmox_backup_server_keyring_path: /etc/apt/keyrings/proxmox-release.gpg
 
 # Datastore. Both are required and deliberately have no default: the path is a

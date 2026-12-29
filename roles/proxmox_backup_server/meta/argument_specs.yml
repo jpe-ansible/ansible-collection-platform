@@ -39,6 +39,11 @@ argument_specs:
         description:
           - URL of the per-release archive signing key the role downloads; the
             role builds it from the configured repository suite.
+      proxmox_backup_server_release_key_sha256:
+        type: dict
+        description:
+          - SHA256 of the signing key file for each repository suite; a suite
+            without an entry stops the role.
       proxmox_backup_server_keyring_path:
         type: path
         default: /etc/apt/keyrings/proxmox-release.gpg

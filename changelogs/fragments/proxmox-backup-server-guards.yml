@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - proxmox_backup_server - verify the release key against a SHA256 for the suite, also after a Debian upgrade.
+  - proxmox_backup_server - read an empty datastore list as empty, and choose the datastore ACL by its role.
+  - proxmox_backup_server - end the data protection status service after 300 seconds.

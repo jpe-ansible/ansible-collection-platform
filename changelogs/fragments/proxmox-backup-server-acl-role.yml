@@ -1,3 +1,0 @@
----
-bugfixes:
-  - proxmox_backup_server - Match datastore ACL read-back to DatastoreBackup before reconciling.
