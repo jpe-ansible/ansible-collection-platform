@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.25.5](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.4...v0.25.5) (2026-12-29)
+
+
+### Bug Fixes
+
+* read the installed state in check runs ([#117](https://github.com/jpe-ansible/ansible-collection-platform/issues/117)) ([3af3450](https://github.com/jpe-ansible/ansible-collection-platform/commit/3af345034ec5a9fb41310e564e7f70175643e4f6))
+* require complete backup and time server inputs ([#118](https://github.com/jpe-ansible/ansible-collection-platform/issues/118)) ([336ca1a](https://github.com/jpe-ansible/ansible-collection-platform/commit/336ca1aa6f059216bfe752965fceae175150488b))
+* **traefik:** verify the release archive against its published checksum ([#119](https://github.com/jpe-ansible/ansible-collection-platform/issues/119)) ([75a414d](https://github.com/jpe-ansible/ansible-collection-platform/commit/75a414d94807ddb188c90720ecbbe85e5814ce92))
+
 ## [0.25.4](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.25.3...v0.25.4) (2026-12-29)
 
 
