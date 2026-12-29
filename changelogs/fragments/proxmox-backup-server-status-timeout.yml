@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - proxmox_backup_server - Bound the status service startup time to five minutes.

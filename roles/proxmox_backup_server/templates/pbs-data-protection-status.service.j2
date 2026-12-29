@@ -4,4 +4,5 @@ After=proxmox-backup.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=300
 ExecStart=/usr/local/sbin/pbs-data-protection-status

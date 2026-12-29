@@ -4,6 +4,7 @@ The status collector template is rendered and run against a stub
 proxmox-backup-manager on PATH, which needs bash and GNU date.
 """
 
+import configparser
 import json
 import os
 import shlex
@@ -191,6 +192,14 @@ class StatusCollector(unittest.TestCase):
         self.assertEqual(by_job["garbage-collection-backup"], ["fail", "-1"])
         self.assertEqual(by_job["verify-pve-backups-verify"], ["fail", "-1"])
         self.assertNotIn("no task matched job=prune-pve-backups-prune", stderr)
+
+    def test_service_template_bounds_oneshot_startup(self):
+        rendered = Environment().from_string(
+            (TEMPLATES / "pbs-data-protection-status.service.j2").read_text()
+        ).render()
+        unit = configparser.ConfigParser()
+        unit.read_string(rendered)
+        self.assertEqual(unit.getint("Service", "TimeoutStartSec"), 300)
 
 
 if __name__ == "__main__":
