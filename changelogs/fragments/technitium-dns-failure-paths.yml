@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - technitium_dns - Fail when the API refuses a read or configuration write.
+  - technitium_dns - Fail when a readable SOA serial is not returned.
+  - technitium_dns - Exit nonzero when the API refuses a health check record write.

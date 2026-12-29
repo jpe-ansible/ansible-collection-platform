@@ -98,9 +98,11 @@
   register: technitium_dns_split_horizon_records
   check_mode: false
   changed_when: false
+  failed_when: technitium_dns_split_horizon_records.json.status | default('') != "ok"
   when:
     - technitium_dns_role == 'primary'
     - technitium_dns_ingress_target_ip | length > 0
+    - not ansible_check_mode or technitium_dns_live_zone_type | default('') | length > 0
   no_log: true
 
 - name: Build Split Horizon A-record deletions

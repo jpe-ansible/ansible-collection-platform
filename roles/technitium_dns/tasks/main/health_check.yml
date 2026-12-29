@@ -7,10 +7,12 @@
     return_content: true
     timeout: "{{ technitium_dns_api_timeout }}"
   register: technitium_dns_final_zones
+  check_mode: false
   changed_when: false
   failed_when: >-
+    technitium_dns_final_zones.json.status | default('') != "ok" or
     technitium_dns_zone not in
-    (technitium_dns_final_zones.json.response.zones | default([]) | map(attribute='name') | list)
+      (technitium_dns_final_zones.json.response.zones | default([]) | map(attribute='name') | list)
   when: technitium_dns_apply | bool
   no_log: true
 
@@ -83,6 +85,7 @@
     - technitium_dns_apply | bool
     - technitium_dns_role == 'secondary'
     - technitium_dns_peer_primary_serial | default(0) | int > 0
+    - technitium_dns_soa_serial is defined
 
 # Health-checked apex: reconcile the round-robin to nodes that actually answer.
 # Primary only — secondaries get the result by zone transfer, and two reconcilers

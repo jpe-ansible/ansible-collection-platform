@@ -18,7 +18,6 @@
   retries: 5
   delay: 2
   changed_when: false
-  failed_when: false
   when:
     - technitium_dns_apply | bool
     - not ansible_check_mode or technitium_dns_live_zone_type | default('') | length > 0
@@ -29,5 +28,7 @@
     technitium_dns_soa_serial: >-
       {{ (technitium_dns_soa_read.json.response.records | default([]))
          | selectattr('type', 'equalto', 'SOA')
-         | map(attribute='rData.serial') | first | default(0) | int }}
-  when: technitium_dns_apply | bool
+         | map(attribute='rData.serial') | first | int }}
+  when:
+    - technitium_dns_apply | bool
+    - technitium_dns_soa_read is not skipped

@@ -81,6 +81,7 @@ def test_only_records_that_differ_are_written(server, tmp_path):
     values.write_text(yaml.safe_dump({
         "technitium_dns_api_url": f"http://127.0.0.1:{port}", "technitium_dns_api_token": "fixture",
         "technitium_dns_host": "192.0.2.53", "technitium_dns_role": "primary", "technitium_dns_apply": True,
+        "technitium_dns_live_zone_type": "Primary",
         "technitium_dns_zone": ZONE, "technitium_dns_ingress_domain": ZONE, "technitium_dns_apex_domain": PARENT,
         "technitium_dns_ingress_target_ip": INGRESS, "technitium_dns_ingress_fallback_ip": "",
         "technitium_dns_secondary_ips": [], "technitium_dns_query_log_enabled": False,
