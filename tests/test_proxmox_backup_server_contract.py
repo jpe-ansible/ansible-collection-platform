@@ -256,7 +256,7 @@ def test_acl_for_an_existing_role_stays_unchanged(tmp_path):
                  "proxmox_backup_server_acl_auth_id": "pve@pbs!pve",
                  "proxmox_backup_server_datastore_name": "backup"}
     results = [run_tasks(tmp_path, load_yaml(TASKS / "backup_identity_acl.yml"), variables,
-                         binary_dir, {"PBS_ACL_CHANGED": str(changed)}) for _ in range(2)]
+                         binary_dir, {"PBS_ACL_CHANGED": str(changed)}) for run in range(2)]
     assert all(result.returncode == 0 for result in results), "\n".join(
         result.stdout + result.stderr for result in results
     )
