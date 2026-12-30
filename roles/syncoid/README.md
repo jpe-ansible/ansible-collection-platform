@@ -11,7 +11,8 @@ Use a trusted account and supply only trusted command options.
 Dataset removal includes snapshots and refuses children. Snapshot removal never recurses or accepts autosnap or `__base__` names.
 Abort only explicitly named receives with a saved token. Missing objects are ignored, unexpected lookup errors stop the run.
 Check mode reads state without aborting or destroying.
-When `syncoid_replica_root` is set, the role also reads datasets below that root and fails on leaves not covered by a job, retirement entry or keep entry. Leave the root empty to skip this check.
+When `syncoid_replica_root` is set, the role reads the datasets below it. It fails on a leaf that no job, retirement entry
+or keep entry covers. A dataset below the target of a recursive job counts as covered, even when its source is gone.
 
 The restore check clones the latest snapshot read-only, verifies a nonempty bucket directory and cleans up on exit.
 Reserve the dataset name ending in `-restore-check` next to the source. A stale clone there is destroyed before a new test.
