@@ -66,5 +66,6 @@ sanoid_replica_datasets: {}
 sanoid_rpool_guest_monthly: 0
 sanoid_replica_default_class: ""
 sanoid_replica_templates: {}
+sanoid_replica_additional_roots: []
 
 sanoid_replica_pools: []

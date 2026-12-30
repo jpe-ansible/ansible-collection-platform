@@ -39,12 +39,17 @@
       - sanoid_replica_job_targets | length > 0
       - sanoid_replica_pools | length > 0
       - sanoid_replica_pools | reject('match', '^[A-Za-z][A-Za-z0-9_.:-]*\\Z') | list | length == 0
+      - sanoid_replica_additional_roots | reject('match', '^[^@*\\s/]+(?:/[^@*\\s/]+)*\\Z') | list | length == 0
+      - sanoid_replica_additional_roots | select('search', '[.][.]|(^|/)[.](/|$)') | list | length == 0
       - >-
         sanoid_replica_job_targets
         | reject('match', '^(' ~ (sanoid_replica_pools | map('regex_escape') | join('|')) ~ ')/replica/[^@*\\s]+\\Z')
+        | reject('match', '^(' ~ (sanoid_replica_additional_roots | map('regex_escape') | join('|')) ~ ')/[^@*\\s]+\\Z')
         | list | length == 0
       - sanoid_replica_job_targets | select('search', '[.][.]|//') | list | length == 0
-    fail_msg: Replica retention requires literal targets under the replica subtree of a declared pool.
+    fail_msg: >-
+      Replica retention requires literal targets under a declared pool's replica subtree or an additional root.
+      Supplied targets: {{ sanoid_replica_job_targets | join(', ') }}.
   vars:
     sanoid_replica_job_targets: "{{ syncoid_jobs | default([]) | map(attribute='target') | list }}"
   when: sanoid_replica_retention_enabled
