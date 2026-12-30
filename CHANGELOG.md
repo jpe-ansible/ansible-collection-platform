@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.30.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.29.0...v0.30.0) (2026-12-30)
+
+
+### Features
+
+* **baseline:** add a monitoring-only form ([#160](https://github.com/jpe-ansible/ansible-collection-platform/issues/160)) ([46e3dfd](https://github.com/jpe-ansible/ansible-collection-platform/commit/46e3dfdd0fa2ca147e0798d122c53909ee7a7776))
+* **baseline:** add a monitoring-only form for hosts with their own service rules ([46e3dfd](https://github.com/jpe-ansible/ansible-collection-platform/commit/46e3dfdd0fa2ca147e0798d122c53909ee7a7776))
+
 ## [0.29.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.3...v0.29.0) (2026-12-30)
 
 
