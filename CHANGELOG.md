@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.2...v0.28.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** take ansible.utils from its git source ([#154](https://github.com/jpe-ansible/ansible-collection-platform/issues/154)) ([61b4c21](https://github.com/jpe-ansible/ansible-collection-platform/commit/61b4c213b191813b26898dcd42556eb63225f554))
+* **syncoid:** read the replicated guests before the job list is rendered ([#155](https://github.com/jpe-ansible/ansible-collection-platform/issues/155)) ([d7ef3d4](https://github.com/jpe-ansible/ansible-collection-platform/commit/d7ef3d4bd60c973b6bb8d3d5de8062b573da4f40))
+
 ## [0.28.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.1...v0.28.2) (2026-12-29)
 
 
