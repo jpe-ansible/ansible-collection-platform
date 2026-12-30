@@ -1,8 +1,9 @@
 ---
 # What every managed Linux guest gets: package caches, time, metrics, log
 # forwarding and restart policies. The importing playbook names its own guests
-# in `baseline_hosts` and loads `tofu_data` on localhost first. Contract: see
-# README.md.
+# in `baseline_hosts` and loads `tofu_data` on localhost first. A host with
+# `baseline_monitoring_only: true` gets time, metrics and log forwarding, nothing
+# that touches its services. Contract: see README.md.
 
 - name: Configure the guest baseline
   hosts: "{{ baseline_hosts }}"
@@ -28,7 +29,9 @@
     # First, so every later package comes through the cache. A cache host itself
     # sets `baseline_apt_cache: false`.
     - role: dryvist.homelab.apt_cache_client
-      when: baseline_apt_cache | default(true)
+      when:
+        - baseline_apt_cache | default(true)
+        - not (baseline_monitoring_only | default(false))
       tags: apt_proxy
     - role: jacobpevans.platform.ntp
       tags: ntp
@@ -38,13 +41,17 @@
       tags: syslog_forwarder
     # A failed log forwarder sends a notification.
     - role: jacobpevans.observability.ntfy_unit_failure
+      when: not (baseline_monitoring_only | default(false))
       vars:
         ntfy_unit_failure_services: [rsyslog]
       tags: ntfy_unit_failure
     - role: jacobpevans.platform.log_policy
+      when: not (baseline_monitoring_only | default(false))
       tags: log_policy
     - role: jacobpevans.platform.systemd_restart_policy
-      when: systemd_restart_policy_services | default([]) | length > 0
+      when:
+        - systemd_restart_policy_services | default([]) | length > 0
+        - not (baseline_monitoring_only | default(false))
       tags: restart-policy
   tasks:
     - name: Check whether Docker is installed
@@ -58,5 +65,7 @@
       ansible.builtin.import_role:
         name: jacobpevans.platform.docker_engine
         tasks_from: daemon_json
-      when: docker_daemon_dockerd.stat.exists
+      when:
+        - docker_daemon_dockerd.stat.exists
+        - not (baseline_monitoring_only | default(false))
       tags: registry_mirror

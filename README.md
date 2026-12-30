@@ -103,7 +103,9 @@ importer's `group_vars`, for example `systemd_restart_policy_services`. Each
 part has its own tag. The importer also installs
 `jacobpevans.observability`, which holds three of the roles, and
 `dryvist.homelab`, which holds the apt cache client. A host that is itself an
-apt cache sets `baseline_apt_cache: false`.
+apt cache sets `baseline_apt_cache: false`. A host with
+`baseline_monitoring_only: true` gets time, metrics and log forwarding only: no
+package cache, failure notice, log or restart policy and no Docker setting.
 
 ## Support and contributing
 
