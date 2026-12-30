@@ -73,10 +73,7 @@ argument_specs:
       syncoid_enabled:
         type: bool
         description: "Enable discovery in the Syncoid role."
-      syncoid_jobs:
-        type: list
-        elements: dict
-        description: "Jobs providing target, options and optional class."
+      # syncoid_jobs is evaluated after pvesr guest discovery; targets are checked when retention is enabled.
       syncoid_default_options:
         type: str
         description: "Default job flags for recursion detection."

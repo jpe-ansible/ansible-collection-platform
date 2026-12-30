@@ -72,6 +72,29 @@ def test_discovery_does_not_assume_an_empty_replication_list_on_error():
     assert not evaluate(tasks("pvesr_guests")[1]["ansible.builtin.assert"]["that"], syncoid_pvesr_jobs_raw={"rc": 1})
 
 
+@pytest.mark.parametrize("role", ["sanoid", "syncoid"])
+def test_jobs_can_use_guest_ids_discovered_by_the_role(role):
+    role_path = ROLE.parent / role
+    role_tasks = yaml.safe_load((role_path / "tasks/main.yml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((role_path / "meta/argument_specs.yml").read_text(encoding="utf-8"))
+    options = spec["argument_specs"]["main"]["options"]
+    assert "syncoid_jobs" not in options
+    if role == "syncoid":
+        assert role_tasks[0]["ansible.builtin.import_tasks"] == "pvesr_guests.yml"
+    else:
+        assert role_tasks[0]["ansible.builtin.include_role"]["tasks_from"] == "pvesr_guests.yml"
+
+    expression = (
+        "{{ [{'name': 'guest-' ~ (syncoid_pvesr_guest_ids[0] | string), "
+        "'source': 'source:pool/guest-' ~ (syncoid_pvesr_guest_ids[0] | string), "
+        "'target': 'tank/replica/guest-' ~ (syncoid_pvesr_guest_ids[0] | string)}] }}"
+    )
+    jobs = Templar(loader=DataLoader(), variables={"syncoid_pvesr_guest_ids": [101]}).template(
+        trust_as_template(expression)
+    )
+    assert jobs == [{"name": "guest-101", "source": "source:pool/guest-101", "target": "tank/replica/guest-101"}]
+
+
 @pytest.mark.parametrize("change", [{"name": ""}, {"source": ""}, {"target": ""}, {"target": "tank/../volume"}, {"source": REPLICA}])
 def test_incomplete_or_self_targeting_job_is_refused(change):
     job = dict(name="fixture", source="remote:tank/source", target=REPLICA)

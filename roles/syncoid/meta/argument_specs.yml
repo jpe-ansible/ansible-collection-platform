@@ -65,13 +65,7 @@ argument_specs:
         type: str
         default: "--recursive --no-sync-snap --quiet"
         description: "Options for jobs without overrides."
-      syncoid_jobs:
-        type: list
-        elements: dict
-        default: []
-        description: >-
-          Each job supplies name, source and target.
-          Optional fields are options, schedule and sanoid_replica_class.
+      # syncoid_jobs is validated by the role after pvesr guest discovery.
       syncoid_restore_check_enabled:
         type: bool
         default: false
