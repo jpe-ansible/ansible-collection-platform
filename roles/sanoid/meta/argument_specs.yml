@@ -51,6 +51,11 @@ argument_specs:
         elements: str
         default: []
         description: "Permitted pools when replica retention is enabled."
+      sanoid_replica_additional_roots:
+        type: list
+        elements: str
+        default: []
+        description: "Additional literal roots for replica targets."
       sanoid_replica_default_class:
         type: str
         default: ""

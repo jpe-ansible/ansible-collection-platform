@@ -5,7 +5,9 @@
 Supply a dataset map keyed by ZFS path. Each value selects a template with `use_template` and can enable recursion.
 Matching guest disks use the shorter guest policy unless assigned scratch. Scratch disables snapshots and pruning.
 Replica retention discovers active cluster replication jobs before evaluating the caller's Syncoid targets.
-Declare the permitted pools, default class and replica templates. A job can override the class with `sanoid_replica_class`.
+Declare the permitted pools, optional additional target roots, default class and replica templates.
+Additional roots allow targets below a literal path and default to none. A job can override the class with
+`sanoid_replica_class`.
 Only recursive jobs receive recursive retention. Review the rendered policy before enabling automatic pruning.
 
 ## Variables
@@ -24,6 +26,7 @@ Only recursive jobs receive recursive retention. Review the rendered policy befo
 | `sanoid_rpool_guest_monthly` | `0` | Monthly snapshots to retain for guest disks. |
 | `sanoid_replica_retention_enabled` | `false` | Apply policies to replication targets. |
 | `sanoid_replica_pools` | `[]` | Permitted pools when replica retention is enabled. |
+| `sanoid_replica_additional_roots` | `[]` | Additional literal roots for permitted replica targets. |
 | `sanoid_replica_default_class` | `""` | Class to use when a job omits one. |
 | `sanoid_replica_templates` | `{}` | Policies keyed by replica_ and class name. |
 | `sanoid_replica_datasets` | `{}` | Initial replica assignments. |
