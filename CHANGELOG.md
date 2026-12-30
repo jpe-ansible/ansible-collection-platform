@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.29.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.3...v0.29.0) (2026-12-30)
+
+
+### Features
+
+* **sanoid:** accept a declared replica target outside the pool subtree ([#157](https://github.com/jpe-ansible/ansible-collection-platform/issues/157)) ([bb0e494](https://github.com/jpe-ansible/ansible-collection-platform/commit/bb0e4949f1dd821059e09d1048aa55275312b0b6))
+* **syncoid:** report replicas that no job declares ([#158](https://github.com/jpe-ansible/ansible-collection-platform/issues/158)) ([26ded1f](https://github.com/jpe-ansible/ansible-collection-platform/commit/26ded1fbb76993c8a869f090d5c2281357ae2043))
+
 ## [0.28.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.28.2...v0.28.3) (2026-12-30)
 
 
