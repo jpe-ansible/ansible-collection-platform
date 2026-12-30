@@ -109,11 +109,20 @@ argument_specs:
         type: str
         default: ""
         description: "Required pool for retirement and receive cleanup."
+      syncoid_replica_root:
+        type: str
+        default: ""
+        description: "Replica root to check for undeclared datasets."
       syncoid_retired_replica_datasets:
         type: list
         elements: str
         default: []
         description: "Exact replica leaves to destroy with snapshots."
+      syncoid_kept_replica_datasets:
+        type: list
+        elements: str
+        default: []
+        description: "Replica datasets to keep without a job, including descendants."
       syncoid_retired_replica_snapshots:
         type: list
         elements: str

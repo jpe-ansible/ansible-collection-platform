@@ -11,6 +11,7 @@ Use a trusted account and supply only trusted command options.
 Dataset removal includes snapshots and refuses children. Snapshot removal never recurses or accepts autosnap or `__base__` names.
 Abort only explicitly named receives with a saved token. Missing objects are ignored, unexpected lookup errors stop the run.
 Check mode reads state without aborting or destroying.
+When `syncoid_replica_root` is set, the role also reads datasets below that root and fails on leaves not covered by a job, retirement entry or keep entry. Leave the root empty to skip this check.
 
 The restore check clones the latest snapshot read-only, verifies a nonempty bucket directory and cleans up on exit.
 Reserve the dataset name ending in `-restore-check` next to the source. A stale clone there is destroyed before a new test.
@@ -46,7 +47,9 @@ Reserve the dataset name ending in `-restore-check` next to the source. A stale 
 | `syncoid_restore_check_logger` | `logger` | Syslog command. |
 | `syncoid_restore_check_wants` | `derived` | Effective restore scheduling condition. |
 | `syncoid_replica_pool` | `""` | Required pool for retirement and receive cleanup. |
+| `syncoid_replica_root` | `""` | Replica root to check for undeclared datasets. |
 | `syncoid_retired_replica_datasets` | `[]` | Exact replica leaves to destroy with snapshots. |
+| `syncoid_kept_replica_datasets` | `[]` | Replica datasets to keep without a job, including descendants. |
 | `syncoid_retired_replica_snapshots` | `[]` | Exact non-autosnap snapshots to destroy. |
 | `syncoid_aborted_replica_receives` | `[]` | Exact datasets whose saved receives should be aborted. |
 

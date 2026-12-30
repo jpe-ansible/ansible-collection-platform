@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import jinja2
 import pytest
 import yaml
 from ansible.parsing.dataloader import DataLoader
@@ -10,6 +11,7 @@ from role_task_support import evaluate
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/syncoid"
 TASKS = yaml.safe_load((ROLE / "tasks/main.yml").read_text(encoding="utf-8"))
+UNDECLARED_TASKS = yaml.safe_load((ROLE / "tasks/undeclared_datasets.yml").read_text(encoding="utf-8"))
 
 
 REPLICA = "tank/replica/source/volume"
@@ -29,8 +31,8 @@ def tasks(name):
 def test_only_named_objects_in_the_selected_pool(action, path):
     value = path + "@manual" if action == "retired_snapshots" else path
     rules = tasks(action)[0]["ansible.builtin.assert"]["that"]
-    assert evaluate(rules, item=value, syncoid_replica_pool="tank") == (path in (REPLICA, "tank/replica/source"))
-    assert not evaluate(rules, item=value, syncoid_replica_pool="")
+    assert evaluate(rules, item=value, syncoid_replica_pool="tank", syncoid_jobs=[]) == (path in (REPLICA, "tank/replica/source"))
+    assert not evaluate(rules, item=value, syncoid_replica_pool="", syncoid_jobs=[])
 
 
 @pytest.mark.parametrize("suffix", ["", "@autosnap_2026-11-01_00:00:01_daily", "@__base__", "@a*b", "@a b", "@a@b",
@@ -61,7 +63,7 @@ def test_retirement_is_opt_in_and_receives_are_processed_before_snapshots():
     for key in ("retired_replica_datasets", "retired_replica_snapshots", "aborted_replica_receives"):
         assert defaults["syncoid_" + key] == []
     imports = {step["ansible.builtin.import_tasks"]: step["tags"] for step in TASKS if "ansible.builtin.import_tasks" in step}
-    assert list(imports)[-3:] == [key + ".yml" for key in FILES]
+    assert list(imports)[-4:-1] == [key + ".yml" for key in FILES]
     for action in FILES[1:]:
         tag = "syncoid_" + action
         assert imports[action + ".yml"] == ["syncoid", tag]
@@ -107,3 +109,57 @@ def test_incomplete_or_self_targeting_job_is_refused(change):
 def test_restore_requires_a_literal_target(dataset, bucket, depth):
     assert evaluate(TASKS[2]["ansible.builtin.assert"]["that"], syncoid_restore_check_dataset=dataset,
                     syncoid_restore_check_bucket=bucket, syncoid_restore_check_search_depth=depth) == (dataset == REPLICA and bucket == "test" and depth == 5)
+
+
+def test_undeclared_replica_fails_with_its_name():
+    root = "tank/replica"
+    undeclared = "tank/replica/unclaimed"
+    check = UNDECLARED_TASKS[1]
+    declared = yaml.safe_load(jinja2.Template(check["vars"]["syncoid_declared_replicas"]).render(
+        syncoid_jobs=[], syncoid_retired_replica_datasets=[], syncoid_kept_replica_datasets=[]
+    ))
+    names = yaml.safe_load(jinja2.Template(check["vars"]["syncoid_undeclared_replicas"]).render(
+        syncoid_replica_root=root, syncoid_declared_replicas=declared,
+        syncoid_replica_datasets={"stdout_lines": [root, undeclared]},
+    ))
+    message = jinja2.Template(check["ansible.builtin.assert"]["fail_msg"]).render(syncoid_undeclared_replicas=names)
+    assert not evaluate(check["ansible.builtin.assert"]["that"], syncoid_undeclared_replicas=names)
+    assert undeclared in message
+
+
+def test_declared_retired_and_kept_replica_subtrees_pass():
+    root = "tank/replica"
+    job, retired, kept = (f"{root}/{name}" for name in ("job", "retired", "kept"))
+    check = UNDECLARED_TASKS[1]
+    jobs = [{"target": job}]
+    retired_datasets = [retired]
+    kept_datasets = [kept]
+    declared = yaml.safe_load(jinja2.Template(check["vars"]["syncoid_declared_replicas"]).render(
+        syncoid_jobs=jobs, syncoid_retired_replica_datasets=retired_datasets,
+        syncoid_kept_replica_datasets=kept_datasets,
+    ))
+    names = yaml.safe_load(jinja2.Template(check["vars"]["syncoid_undeclared_replicas"]).render(
+        syncoid_replica_root=root, syncoid_declared_replicas=declared,
+        syncoid_replica_datasets={"stdout_lines": [root, job, job + "/child", retired, retired + "/child", kept, kept + "/child"]},
+    ))
+    assert evaluate(check["ansible.builtin.assert"]["that"], syncoid_undeclared_replicas=names)
+    imports = [step["ansible.builtin.import_tasks"] for step in TASKS if "ansible.builtin.import_tasks" in step]
+    assert imports.index("undeclared_datasets.yml") > imports.index("pvesr_guests.yml")
+
+
+def test_empty_replica_root_skips_the_read_and_assertion():
+    defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text(encoding="utf-8"))
+    assert defaults["syncoid_replica_root"] == ""
+    assert defaults["syncoid_kept_replica_datasets"] == []
+    variables = {"syncoid_enabled": True, "syncoid_replica_root": "", "ansible_facts": {"virtualization_type": "kvm"}}
+    assert not evaluate(UNDECLARED_TASKS[0]["when"], **variables)
+    assert not evaluate(UNDECLARED_TASKS[1]["when"], **variables)
+
+
+def test_retirement_refuses_an_active_target_before_destroying_anything():
+    retirement = tasks("retired_datasets")
+    check = retirement[0]
+    assert not evaluate(check["ansible.builtin.assert"]["that"], item=REPLICA, syncoid_replica_pool="tank",
+                        syncoid_jobs=[{"target": REPLICA}])
+    assert check["name"].startswith("Refuse")
+    assert retirement[1]["name"] == "Destroy each present retired replica dataset"

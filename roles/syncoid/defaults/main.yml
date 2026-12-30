@@ -42,3 +42,7 @@ syncoid_retired_replica_snapshots: []
 syncoid_aborted_replica_receives: []
 
 syncoid_replica_pool: ""
+
+syncoid_replica_root: ""
+# Replicas without a job that stay, each with everything under it.
+syncoid_kept_replica_datasets: []

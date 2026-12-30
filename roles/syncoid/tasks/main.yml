@@ -276,3 +276,8 @@
   notify: Reload systemd daemon
   tags:
     - syncoid
+
+- name: Refuse replicas that nothing declares
+  ansible.builtin.import_tasks: undeclared_datasets.yml
+  tags:
+    - syncoid
