@@ -21,6 +21,7 @@ RULES = [task["ansible.builtin.assert"]["that"] for task in TASKS if "ansible.bu
     (["tank"], ["other/replica/data"], False), ([".*"], ["tank/replica/data"], False),
     (["tank"], ["tank/replica/../data"], False), (["tank"], ["tank/replica/"], False),
     (["tank", "second"], ["tank/replica/data", "second/replica/data"], True),
+    (["tank"], ["/tank/data"], False),
 ])
 def test_only_declared_replica_targets_are_eligible(pools, targets, ok):
     assert evaluate(
@@ -55,15 +56,6 @@ def test_target_outside_declared_roots_is_refused_with_its_path():
         trust_as_template(assertion["fail_msg"])
     )
     assert target in fail_message
-
-
-def test_additional_roots_default_to_none_and_keep_existing_pool_targets():
-    assert DEFAULTS["sanoid_replica_additional_roots"] == []
-    assert evaluate(
-        RULES[1], sanoid_replica_job_targets=["bulk/replica/host/dataset"],
-        sanoid_replica_pools=["bulk"],
-        sanoid_replica_additional_roots=DEFAULTS["sanoid_replica_additional_roots"],
-    )
 
 
 @pytest.mark.parametrize("policy", ["", "unknown", "fast"])

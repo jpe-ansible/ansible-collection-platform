@@ -43,8 +43,10 @@
       - sanoid_replica_additional_roots | select('search', '[.][.]|(^|/)[.](/|$)') | list | length == 0
       - >-
         sanoid_replica_job_targets
-        | reject('match', '^(' ~ (sanoid_replica_pools | map('regex_escape') | join('|')) ~ ')/replica/[^@*\\s]+\\Z')
-        | reject('match', '^(' ~ (sanoid_replica_additional_roots | map('regex_escape') | join('|')) ~ ')/[^@*\\s]+\\Z')
+        | reject('match', '^('
+                          ~ (sanoid_replica_pools | map('regex_replace', '$', '/replica') | list
+                             + sanoid_replica_additional_roots) | map('regex_escape') | join('|')
+                          ~ ')/[^@*\\s]+\\Z')
         | list | length == 0
       - sanoid_replica_job_targets | select('search', '[.][.]|//') | list | length == 0
     fail_msg: >-
