@@ -12,10 +12,11 @@
       - "'..' not in item"
       - "'//' not in item and not item.endswith('/')"
       - item is not search('\\s')
+      - item not in (syncoid_jobs | map(attribute='target') | list)
     fail_msg: >-
       syncoid_retired_replica_datasets entries must be literal dataset paths
       under <pool>/replica/ with no wildcard, no snapshot marker, no '..' and no
-      whitespace; refused: {{ item | quote }}
+      whitespace, and never the target of a declared job; refused: {{ item | quote }}
     quiet: true
   loop: "{{ syncoid_retired_replica_datasets }}"
   when: syncoid_enabled
