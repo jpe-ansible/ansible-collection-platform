@@ -1,6 +1,9 @@
 ---
 - name: Prefer selected backports on Debian
-  when: ansible_facts['distribution'] == 'Debian'
+  # A test release has no version number and no backports suite.
+  when:
+    - ansible_facts['distribution'] == 'Debian'
+    - ansible_facts['distribution_major_version'] is match('^[0-9]+$')
   block:
     - name: Require plain Debian source package names
       ansible.builtin.assert:

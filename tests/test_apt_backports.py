@@ -12,8 +12,9 @@ CHECK, SOURCES, PIN, REMOVE = TASK["block"]
 
 
 def test_pin_follows_the_guest_release():
-    assert evaluate(TASK["when"], ansible_facts={"distribution": "Debian"})
-    assert not evaluate(TASK["when"], ansible_facts={"distribution": "Ubuntu"})
+    assert evaluate(TASK["when"], ansible_facts={"distribution": "Debian", "distribution_major_version": "13"})
+    assert not evaluate(TASK["when"], ansible_facts={"distribution": "Debian", "distribution_major_version": "suite/sid"})
+    assert not evaluate(TASK["when"], ansible_facts={"distribution": "Ubuntu", "distribution_major_version": "24"})
     pin = jinja2.Template(PIN["ansible.builtin.copy"]["content"])
     assert pin.render(apt_backports_packages=["git", "foo-bar"], ansible_facts={"distribution_release": "suite"}) == (
         "Package: src:git src:foo-bar\nPin: release n=suite-backports\nPin-Priority: 500"

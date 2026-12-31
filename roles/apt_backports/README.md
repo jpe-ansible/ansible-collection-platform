@@ -1,8 +1,9 @@
 # apt_backports
 
-On Debian, prefer the guest's own backports suite for every binary built from a
-listed source package. At priority 500 the newer version wins against stable.
-Other backports keep priority 100. The role installs and upgrades nothing.
+On a released Debian, prefer the guest's own backports suite for every binary
+of the guest's architecture that is built from a listed source package. At
+priority 500 the newer version wins against stable. Other backports keep
+priority 100. The role installs and upgrades nothing.
 `guest_upgrade` refreshes the package lists and runs `unattended-upgrade` with
 `origin=*` to upgrade installed packages.
 
