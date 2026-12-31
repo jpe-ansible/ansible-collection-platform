@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.30.2...v0.31.0) (2026-12-31)
+
+
+### Features
+
+* **baseline:** prefer Debian backports for selected packages ([#162](https://github.com/jpe-ansible/ansible-collection-platform/issues/162)) ([6e03063](https://github.com/jpe-ansible/ansible-collection-platform/commit/6e030637d1a2f7aa05916407df93ac4eed719ba0))
+
 ## [0.30.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.30.1...v0.30.2) (2026-12-31)
 
 
