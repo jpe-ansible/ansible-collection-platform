@@ -7,7 +7,7 @@ mkdir -p "$LOG_DIR"
 log="$LOG_DIR/$(date +%Y-%m-%d).log"
 
 say()     { echo "=== $(date +%H:%M:%S) $* ===" >>"$log"; }
-ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$1" >/dev/null 2>&1 || true; }
+ping_hc() { [ -n "$HC" ] && curl -fsS -m 10 --retry 3 -o /dev/null -K <(printf 'url = "%s"\n' "$1") >/dev/null 2>&1 || true; }
 
 newest_per_db() {
   ls -t "$1"/*.dump 2>/dev/null | awk '{

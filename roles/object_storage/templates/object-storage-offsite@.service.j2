@@ -30,7 +30,7 @@ ExecStart={{ object_storage_install_dir }}/rclone copy \
 # `$$` keeps systemd from expanding the variable itself, so the shell reads it
 # from the environment file — an unset value stays an empty string the `test`
 # can see, rather than a word systemd already substituted away.
-ExecStartPost=-/bin/sh -c 'test -n "$${OFFSITE_HEALTHCHECK_URL}" && exec curl -fsS -m 10 "$${OFFSITE_HEALTHCHECK_URL}"'
+ExecStartPost=-/bin/sh -c 'test -n "$${OFFSITE_HEALTHCHECK_URL}" && printf "url = \\\"%%s\\\"\\n" "$${OFFSITE_HEALTHCHECK_URL}" | exec curl -fsS -m 10 -K -'
 TimeoutStartSec={{ object_storage_offsite_timeout }}
 # The copy is background work; it must never starve the store it reads from.
 Nice=10

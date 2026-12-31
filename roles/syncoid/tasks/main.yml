@@ -65,13 +65,21 @@
   tags:
     - syncoid
 
+- name: Read the primary group of the replication user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ syncoid_user }}"
+  when: syncoid_enabled
+  tags:
+    - syncoid
+
 - name: Deploy syncoid replication wrapper
   ansible.builtin.template:
     src: syncoid-replicate.sh.j2
     dest: /usr/local/bin/syncoid-replicate.sh
     owner: root
-    group: root
-    mode: "{{ '0700' if syncoid_user == 'root' and (syncoid_healthcheck_url or syncoid_healthcheck_urls) else '0755' }}"
+    group: "{{ ansible_facts.getent_passwd[syncoid_user][2] }}"
+    mode: "{{ '0750' if syncoid_healthcheck_url or syncoid_healthcheck_urls else '0755' }}"
   no_log: true
   when: syncoid_enabled
   tags:
