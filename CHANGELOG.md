@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.30.0...v0.30.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **postgres:** create the drill database like a managed one ([#163](https://github.com/jpe-ansible/ansible-collection-platform/issues/163)) ([8aaa582](https://github.com/jpe-ansible/ansible-collection-platform/commit/8aaa5824ab5ab0077772bde7da6bfb0eb82339a3))
+
 ## [0.30.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.29.0...v0.30.0) (2026-12-30)
 
 
