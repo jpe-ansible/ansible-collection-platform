@@ -22,7 +22,6 @@
     method: GET
     headers:
       X-Vault-Token: "{{ lookup('env', 'BAO_TOKEN') }}"
-    validate_certs: false
     status_code:
       - 200
       - 404
@@ -260,7 +259,6 @@
     body_format: json
     body:
       data: "{{ proxmox_backup_server_bao_merged_data }}"
-    validate_certs: false
     status_code:
       - 200
       - 204
@@ -279,7 +277,6 @@
     method: GET
     headers:
       X-Vault-Token: "{{ lookup('env', 'BAO_TOKEN') }}"
-    validate_certs: false
     status_code:
       - 200
   register: proxmox_backup_server_bao_readback

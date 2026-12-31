@@ -93,6 +93,13 @@ class SecretHandling(unittest.TestCase):
                     self.assertIs(task.get("no_log"), True)
         self.assertGreater(checked, 5)
 
+    def test_calls_with_the_store_token_check_the_certificate(self):
+        calls = [task["ansible.builtin.uri"] for _name, task in all_tasks() if "ansible.builtin.uri" in task]
+        with_token = [call for call in calls if "X-Vault-Token" in call.get("headers", {})]
+        self.assertGreater(len(with_token), 2)
+        for call in with_token:
+            self.assertIs(call.get("validate_certs", True), True)
+
     def test_asserts_stay_visible(self):
         for name, task in all_tasks():
             if "ansible.builtin.assert" in task:
