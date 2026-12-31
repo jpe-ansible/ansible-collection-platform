@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.31.1...v0.31.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **proxmox_backup_server:** check the certificate of the secret store ([#137](https://github.com/jpe-ansible/ansible-collection-platform/issues/137)) ([759170c](https://github.com/jpe-ansible/ansible-collection-platform/commit/759170c1c540274a4fe8ff4cb5fe56ef26aedcd4))
+
 ## [0.31.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.31.0...v0.31.1) (2026-12-31)
 
 
