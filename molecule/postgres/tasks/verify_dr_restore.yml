@@ -7,7 +7,8 @@
   become_user: postgres
   community.postgresql.postgresql_query:
     login_db: nautobot
-    query: CREATE TABLE IF NOT EXISTS dr_probe AS SELECT generate_series(1, 25) AS n
+    # One character, two bytes: it only fits a database that counts characters.
+    query: CREATE TABLE IF NOT EXISTS dr_probe AS SELECT generate_series(1, 25) AS n, 'é'::varchar(1) AS letter
 
 - name: Refuse to restore over the live database
   block:

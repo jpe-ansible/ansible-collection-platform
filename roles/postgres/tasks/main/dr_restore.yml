@@ -69,6 +69,12 @@
       become_user: postgres
       community.postgresql.postgresql_db:
         name: "{{ postgres_dr_restore_db }}"
+        # The same as a managed database (roles_and_databases.yml): in the
+        # cluster's own SQL_ASCII a varchar limit counts bytes.
+        encoding: UTF-8
+        template: template0
+        lc_collate: C.UTF-8
+        lc_ctype: C.UTF-8
         state: present
 
     - name: Restore the dump (clean, if-exists)
