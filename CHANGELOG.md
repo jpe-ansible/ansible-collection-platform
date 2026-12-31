@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.30.1...v0.30.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **postgres:** let a restore drill pass for an app in use ([#165](https://github.com/jpe-ansible/ansible-collection-platform/issues/165)) ([db16064](https://github.com/jpe-ansible/ansible-collection-platform/commit/db16064de1c3eac39bddd81f2e45e8e67b76ebc9))
+
 ## [0.30.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.30.0...v0.30.1) (2026-12-31)
 
 
