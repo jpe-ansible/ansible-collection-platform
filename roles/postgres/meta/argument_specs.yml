@@ -136,6 +136,10 @@ argument_specs:
         type: list
         elements: str
         description: Tables whose content is compared between the source and the restored database.
+      postgres_dr_restore_uncounted_tables:
+        type: list
+        elements: str
+        description: Tables (schema.name) whose row counts are not compared, because a running app writes them.
       postgres_reset_database:
         type: str
         description: One managed database to dump, drop and create again, empty, in this run only.

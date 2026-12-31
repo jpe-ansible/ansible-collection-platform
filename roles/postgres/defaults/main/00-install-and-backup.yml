@@ -157,8 +157,8 @@ postgres_standby_pull_pubkeys: ""
 # `never,dr_restore` — runs only on explicit invocation). `_dump` is a
 # CONTROLLER-side path (fetched from the replicated archive or the Tier-2
 # cloud copy); `_db` is the database to restore into — point it at a scratch
-# database for the mandatory restore drill. `_db` must not be a managed
-# database: --clean would drop its live schema, so the run refuses.
+# database for the mandatory restore drill. `_db` must not exist yet:
+# --clean would drop its live schema, so the run refuses.
 # `_source_db` instead restores the newest on-host dump of that database (the
 # dump never leaves the guest): a fresh backup runs first, then the per-table
 # row counts of source and restored database are compared and must match.
@@ -171,6 +171,9 @@ postgres_dr_restore_drop_after: false
 # With `_source_db`: tables (name or schema.name) whose content hash must also
 # match between source and restored database.
 postgres_dr_restore_checksum_tables: []
+# With `_source_db`: tables (schema.name) that a running app writes all the
+# time, such as public.sessions. Their row counts are not compared.
+postgres_dr_restore_uncounted_tables: []
 
 # Name of one managed database to dump, drop and create again, empty. Stop its
 # app first. Pass it for a single run (`--tags postgres_roles -e ...`); a value

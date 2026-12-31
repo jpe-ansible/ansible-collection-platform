@@ -2,13 +2,23 @@
 # DR restore drill body (docs/DATABASE_DR_STANDARD.md in ansible-proxmox).
 # pitr_and_dr.yml imports this under never/dr_restore and the var gate; it has
 # no tags or gate of its own so a molecule play can include it directly.
-- name: Refuse to restore over a managed database
+- name: Look for the restore target on the server
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_query:
+    login_db: postgres
+    query: SELECT 1 FROM pg_database WHERE datname = %s
+    positional_args: ["{{ postgres_dr_restore_db }}"]
+  register: postgres_dr_restore_target
+  changed_when: false
+
+- name: Refuse to restore over an existing database
   ansible.builtin.assert:
     that:
-      - postgres_dr_restore_db not in (postgres_managed_databases_effective | map(attribute='name') | list)
+      - postgres_dr_restore_target.rowcount == 0
     fail_msg: >-
-      postgres_dr_restore_db={{ postgres_dr_restore_db }} is a managed database;
-      pg_restore --clean would drop its live schema. Restore into a scratch name.
+      postgres_dr_restore_db={{ postgres_dr_restore_db }} is an existing database;
+      pg_restore --clean would drop its live schema. Restore into a new name.
     quiet: true
 
 - name: Require exactly one dump source
@@ -117,14 +127,17 @@
       when: postgres_dr_restore_source_db | length > 0
       ansible.builtin.assert:
         that:
-          - postgres_dr_restore_counts.results[0].query_result | length > 0
-          - postgres_dr_restore_counts.results[0].query_result == postgres_dr_restore_counts.results[1].query_result
+          - counts[0] | length > 0
+          - counts[0] == counts[1]
         fail_msg: >-
           Row counts of {{ postgres_dr_restore_db }} differ from
           {{ postgres_dr_restore_source_db }}; rerun with -v for both result sets.
         success_msg: >-
-          {{ postgres_dr_restore_counts.results[0].query_result | length }} tables,
-          row counts identical.
+          {{ counts[0] | length }} tables, row counts identical.
+      vars:
+        counts: >-
+          {{ postgres_dr_restore_counts.results | map(attribute='query_result')
+             | map('rejectattr', 'tbl', 'in', postgres_dr_restore_uncounted_tables) | map('list') | list }}
 
     # The standard's second check: a content hash of each key table, so a restore
     # that kept the row counts but altered values still fails.
