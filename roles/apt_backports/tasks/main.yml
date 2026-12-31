@@ -1,0 +1,43 @@
+---
+- name: Prefer selected backports on Debian
+  when: ansible_facts['distribution'] == 'Debian'
+  block:
+    - name: Require plain Debian source package names
+      ansible.builtin.assert:
+        that:
+          - item is string
+          - item is match('^[a-z0-9][a-z0-9+.-]+$')
+          - item == item | trim
+      loop: "{{ apt_backports_packages }}"
+
+    - name: Enable the backports suite for this release
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/debian-backports.sources
+        content: |
+          Types: deb
+          URIs: http://deb.debian.org/debian
+          Suites: {{ ansible_facts['distribution_release'] }}-backports
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"
+      when: apt_backports_packages | length > 0
+
+    - name: Give binaries from the selected sources the same priority as stable
+      ansible.builtin.copy:
+        dest: /etc/apt/preferences.d/backports.pref
+        content: |
+          Package: src:{{ apt_backports_packages | join(' src:') }}
+          Pin: release n={{ ansible_facts['distribution_release'] }}-backports
+          Pin-Priority: 500
+        owner: root
+        group: root
+        mode: "0644"
+      when: apt_backports_packages | length > 0
+
+    - name: Remove the preference when no source packages are selected
+      ansible.builtin.file:
+        path: /etc/apt/preferences.d/backports.pref
+        state: absent
+      when: apt_backports_packages | length == 0

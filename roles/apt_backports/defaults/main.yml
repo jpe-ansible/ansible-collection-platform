@@ -1,0 +1,3 @@
+---
+# Debian source packages whose binaries follow the guest's backports suite.
+apt_backports_packages: [git]

@@ -7,6 +7,28 @@
     - ../../roles/crash_diagnostics/defaults/main.yml
 
   tasks:
+    - name: Refresh package lists with the backports suite enabled
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: Read the candidate and version table for each package
+      ansible.builtin.command: apt-cache policy {{ item }}
+      environment: {LC_ALL: C}
+      loop: [git, curl]
+      register: package_policy
+      changed_when: false
+
+    - name: Verify the git candidate comes from backports and curl from stable
+      ansible.builtin.assert:
+        that:
+          - >-
+            item.stdout is search('(?m)^ +(?:[*]{3} )?' ~ (candidate | regex_escape)
+            ~ ' +500\s+\d+ \S+ ' ~ ansible_facts['distribution_release']
+            ~ ('-backports' if item.item == 'git' else '(-security|-updates)?') ~ '/main ')
+      vars:
+        candidate: "{{ item.stdout.split('Candidate: ')[1].split()[0] }}"
+      loop: "{{ package_policy.results }}"
+
     - name: Verify sysctl and resource limit files and directory
       ansible.builtin.stat:
         path: "{{ item }}"

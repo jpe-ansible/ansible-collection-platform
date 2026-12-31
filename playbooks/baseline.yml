@@ -33,6 +33,9 @@
         - baseline_apt_cache | default(true)
         - not (baseline_monitoring_only | default(false))
       tags: apt_proxy
+    - role: jacobpevans.platform.apt_backports
+      when: not (baseline_monitoring_only | default(false))
+      tags: apt_backports
     - role: jacobpevans.platform.ntp
       tags: ntp
     - role: jacobpevans.observability.node_exporter

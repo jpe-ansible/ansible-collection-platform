@@ -34,6 +34,7 @@ jobs:
       # Scenarios that cover roles of another name.
       molecule_scenario_filters: |
         os_baseline:
+          - 'roles/apt_backports/**'
           - 'roles/crash_diagnostics/**'
           - 'roles/kernel_tuning/**'
           - 'roles/ulimits/**'

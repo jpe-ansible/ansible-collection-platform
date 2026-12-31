@@ -1,0 +1,13 @@
+---
+argument_specs:
+  main:
+    short_description: Prefer Debian backports for selected source packages.
+    description:
+      - Set apt preferences for all binaries built from each listed source.
+    options:
+      apt_backports_packages:
+        type: list
+        elements: str
+        default: [git]
+        description:
+          - Debian source package names. An empty list removes the preference.
