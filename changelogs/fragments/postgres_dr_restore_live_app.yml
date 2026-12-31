@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - postgres - ``postgres_dr_restore_uncounted_tables`` leaves tables that a running app writes all the time out of the
+    row count comparison of a restore drill.
+bugfixes:
+  - postgres - a restore drill refuses every database that exists on the server as its target.
