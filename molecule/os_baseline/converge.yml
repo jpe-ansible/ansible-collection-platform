@@ -10,6 +10,11 @@
         update_cache: true
         cache_valid_time: 3600
 
+    - name: Include apt_backports role
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.apt_backports
+      tags: [apt_backports]
+
     - name: Include kernel_tuning role
       ansible.builtin.include_role:
         name: jacobpevans.platform.kernel_tuning

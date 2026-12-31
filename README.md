@@ -37,6 +37,7 @@ Ansible collection for base platform services. Galaxy name: `jacobpevans.platfor
 | [systemd_restart_policy](roles/systemd_restart_policy/README.md) | Configure systemd restart policies | not declared |
 | [apt_recovery](roles/apt_recovery/README.md) | Recover interrupted apt operations | not declared |
 | [apt_pinned_package](roles/apt_pinned_package/README.md) | Install a package at its declared version | not declared |
+| [apt_backports](roles/apt_backports/README.md) | Prefer backports for selected source packages | Debian stable |
 | [guest_upgrade](roles/guest_upgrade/README.md) | Upgrade Debian packages and check that the guest still serves | Debian 12, Debian 13 |
 | [windows_baseline](roles/windows_baseline/README.md) | Configure Windows baseline settings | not declared |
 | [vdi_local_routes](roles/vdi_local_routes/README.md) | Configure local VDI routes | not declared |
@@ -103,9 +104,11 @@ importer's `group_vars`, for example `systemd_restart_policy_services`. Each
 part has its own tag. The importer also installs
 `jacobpevans.observability`, which holds three of the roles, and
 `dryvist.homelab`, which holds the apt cache client. A host that is itself an
-apt cache sets `baseline_apt_cache: false`. A host with
-`baseline_monitoring_only: true` gets time, metrics and log forwarding only: no
-package cache, failure notice, log or restart policy and no Docker setting.
+apt cache sets `baseline_apt_cache: false`. After the cache client, `apt_backports`
+sets the Debian backports preference for `apt_backports_packages` (default `[git]`).
+A host with `baseline_monitoring_only: true` gets only time, metrics and log
+forwarding. It skips the package cache, backports preference, failure notice,
+log and restart policies and Docker settings.
 
 ## Support and contributing
 
