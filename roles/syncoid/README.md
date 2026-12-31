@@ -21,7 +21,7 @@ Reserve the dataset name ending in `-restore-check` next to the source. A stale 
 | --- | --- | --- |
 | `syncoid_enabled` | `true` | Manage replication. |
 | `syncoid_package` | `sanoid` | Package providing Syncoid. |
-| `syncoid_user` | `root` | Replication cron account. Its group of the same name can read the wrapper. |
+| `syncoid_user` | `root` | Replication cron account. Its primary group can read the wrapper. |
 | `syncoid_log_dir` | `/var/log/syncoid` | Daily log and lock directory. |
 | `syncoid_cron_hour` | `2` | Default group hour. |
 | `syncoid_cron_minute` | `17` | Default group minute. |

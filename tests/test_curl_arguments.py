@@ -8,6 +8,7 @@ CREDENTIAL_ARGUMENT = re.compile(
     r"""|(-d|--data\S*)[ =]"[^"]*(pass|secret|token)[^"]*\$"""
     r"""|^(?!.*<\(printf).*[?&]token=\$"""
     r"""|curl(?: -\S+| \d+| /dev/null)+ "\$"""
+    r"""|^(?!.*url = ).*curl .*"\$\{?\w*URL"""
     r"""|/api/push/\$""",
     re.IGNORECASE,
 )

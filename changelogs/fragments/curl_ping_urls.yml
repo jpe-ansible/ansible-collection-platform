@@ -2,4 +2,4 @@
 bugfixes:
   - object_storage, postgres_standby, sqlite_backup, sqlite_standby, syncoid - pass health-check URLs to curl through
     its config input.
-  - syncoid - let only root and the group of ``syncoid_user`` read a wrapper that holds a health-check URL.
+  - syncoid - let only root and the primary group of ``syncoid_user`` read a wrapper that holds a health-check URL.
