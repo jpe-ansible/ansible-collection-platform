@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.31.0...v0.31.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **curl_urls:** pass ping addresses through curl's config input ([#135](https://github.com/jpe-ansible/ansible-collection-platform/issues/135)) ([bbc9285](https://github.com/jpe-ansible/ansible-collection-platform/commit/bbc928501bbe9c5833275bd300d54b7e17a2e8ee))
+
 ## [0.31.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.30.2...v0.31.0) (2026-12-31)
 
 
