@@ -23,9 +23,11 @@
         that:
           - >-
             item.stdout is search('(?m)^ +(?:[*]{3} )?' ~ (candidate | regex_escape)
-            ~ ' +500\s+\d+ \S+ ' ~ ansible_facts['distribution_release']
-            ~ ('-backports' if item.item == 'git' else '(-security|-updates)?') ~ '/main ')
+            ~ ' +500\s+\d+ \S+ '
+            ~ (release ~ '-backports' if item.item == 'git' else '(stable|' ~ release ~ ')(-security|-updates)?')
+            ~ '/main ')
       vars:
+        release: "{{ ansible_facts['distribution_release'] }}"
         candidate: "{{ item.stdout.split('Candidate: ')[1].split()[0] }}"
       loop: "{{ package_policy.results }}"
 
