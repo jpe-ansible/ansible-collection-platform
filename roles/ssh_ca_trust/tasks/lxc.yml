@@ -23,13 +23,12 @@
 
 - name: Read each running container's ostype from its pct config
   ansible.builtin.command:
-    # The first match of a file is its live section; snapshot sections follow it.
+    # The live section of a file ends at the first bracket; snapshot sections follow it.
     argv: >-
-      {{ ['grep', '--with-filename', '--max-count=1', '^ostype:']
+      {{ ['awk', '/^[[]/{nextfile} /^ostype:/{print FILENAME ":" tolower($0); nextfile}']
          + ssh_ca_trust_lxc_running | map('regex_replace', '^(.*)$', '/etc/pve/lxc/\1.conf') | list }}
   register: ssh_ca_trust_lxc_ostype_raw
   changed_when: false
-  failed_when: ssh_ca_trust_lxc_ostype_raw.rc > 1
   check_mode: false
   when: ssh_ca_trust_lxc_running | length > 0
 
