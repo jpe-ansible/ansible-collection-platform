@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.31.2...v0.32.0) (2027-01-01)
+
+
+### Features
+
+* **object_storage:** push the store's metrics over OTLP ([#170](https://github.com/jpe-ansible/ansible-collection-platform/issues/170)) ([bc47da2](https://github.com/jpe-ansible/ansible-collection-platform/commit/bc47da2647d3005926171bf96ecf56938d08ae1a))
+
 ## [0.31.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.31.1...v0.31.2) (2026-12-31)
 
 
