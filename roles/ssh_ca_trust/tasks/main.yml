@@ -281,6 +281,24 @@
     - not ansible_check_mode
   tags: [ssh_ca_trust]
 
+- name: Read the service states of a container
+  ansible.builtin.service_facts:
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ansible_facts.virtualization_type == 'lxc'
+  tags: [ssh_ca_trust]
+
+- name: Report a container whose SSH server does not run
+  ansible.builtin.debug:
+    msg: The SSH server of this container is stopped. The role leaves it stopped.
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ansible_facts.virtualization_type == 'lxc'
+    - >-
+      ansible_facts.services.values() | selectattr('name', 'in', ['ssh.service', 'sshd.service'])
+      | selectattr('state', 'equalto', 'running') | list | length == 0
+  tags: [ssh_ca_trust]
+
 - name: Report a NixOS container whose sshd does not use the trust yet
   ansible.builtin.debug:
     msg: The trust files are in place, but the Nix configuration of sshd does not use them or names other logins.

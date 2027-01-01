@@ -167,7 +167,7 @@ def test_a_required_vm_without_trust_fails_the_run(covered, complete):
     ("lxc", "Debian", "running", True), ("lxc", "Debian", "stopped", False), ("lxc", "NixOS", "running", True),
 ])
 def test_a_reload_never_starts_sshd_in_a_container(kind, distribution, state, reloads):
-    reload = yaml.safe_load((ROLE / "handlers/main.yml").read_text(encoding="utf-8"))[1]
+    reload = yaml.safe_load((ROLE / "handlers/main.yml").read_text(encoding="utf-8"))[0]
     service = "sshd" if distribution == "NixOS" else "ssh"
     facts = {"virtualization_type": kind, "distribution": distribution,
              "services": {f"{service}.service": {"state": state}} if state else {}}
