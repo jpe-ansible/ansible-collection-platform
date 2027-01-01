@@ -42,7 +42,7 @@
 # Without `zone` the API answers from the closest zone: the one with this name.
 - name: Read existing DHCP guest conditional-forwarder records
   vars:
-    _zones: "{{ technitium_dns_conditional_forwarder_zones | intersect(technitium_dns_existing_zones) }}"
+    _zones: "{{ technitium_dns_conditional_forwarder_zones | intersect(technitium_dns_existing_zones) | sort }}"
     _urls: >-
       {{ [technitium_dns_api_url ~ '/api/zones/records/get?token=' ~ technitium_dns_api_token ~ '&domain=']
          | product(_zones) | map('join') | list }}

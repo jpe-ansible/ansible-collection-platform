@@ -42,11 +42,12 @@ def test_the_apex_domain_joins_the_zones_only_when_enabled_and_named(variables, 
 
 
 def test_forwarder_tasks_drive_off_the_combined_zone_list(variables):
+    variables["technitium_dns_dhcp_guest_fqdns"] = ["guest40.example.net", "guest41.example.net"]
     zones = _render("technitium_dns_conditional_forwarder_zones", variables)
     variables = dict(
         variables,
         technitium_dns_conditional_forwarder_zones=zones,
-        technitium_dns_existing_zones=["example.net"],
+        technitium_dns_existing_zones=["example.net", "guest41.example.net"],
         technitium_dns_apply=True,
     )
     protect = _find(DNS_FORWARDERS, "Protect existing DHCP guest DNS zones")
@@ -55,7 +56,8 @@ def test_forwarder_tasks_drive_off_the_combined_zone_list(variables):
     api = {"technitium_dns_api_url": "http://192.0.2.53:5380", "technitium_dns_api_token": "t0k"}
     own = {key: trust_as_template(value) for key, value in reader["vars"].items()}
     assert _render(own["_urls"], variables | api | own, wrap=False) == [
-        "http://192.0.2.53:5380/api/zones/records/get?token=t0k&domain=example.net"]
+        f"http://192.0.2.53:5380/api/zones/records/get?token=t0k&domain={zone}"
+        for zone in ("example.net", "guest41.example.net")]
     creator = _find(DNS_FORWARDERS, "Create missing DHCP guest conditional-forwarder zones")
     assert _render(creator["loop"], variables, wrap=False) == ["guest40.example.net"]
     gated = [
