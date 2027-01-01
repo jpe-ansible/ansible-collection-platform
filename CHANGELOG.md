@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.0...v0.32.1) (2027-01-01)
+
+
+### Performance
+
+* **ssh_ca_trust:** push the trust into a container with one pct exec ([#172](https://github.com/jpe-ansible/ansible-collection-platform/issues/172)) ([dce73b4](https://github.com/jpe-ansible/ansible-collection-platform/commit/dce73b430ab0ac63be9f3d064c3bb36ada3ad0f3))
+
 ## [0.32.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.31.2...v0.32.0) (2027-01-01)
 
 
