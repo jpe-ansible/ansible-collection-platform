@@ -1,0 +1,4 @@
+---
+bugfixes:
+  - sqlite_backup role - let check mode pass on a host that does not have the timer yet
+    (https://github.com/jpe-ansible/ansible-collection-platform/pull/174).
