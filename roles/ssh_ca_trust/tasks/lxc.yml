@@ -37,9 +37,8 @@
   ansible.builtin.set_fact:
     ssh_ca_trust_lxc_nixos: >-
       {{ ssh_ca_trust_lxc_nixos | default({}) | combine(dict(ssh_ca_trust_lxc_ostype_raw.stdout_lines | default([])
-         | map('regex_replace', '^/etc/pve/lxc/(.*)\.conf:ostype:.*$', '\1')
-         | zip(ssh_ca_trust_lxc_ostype_raw.stdout_lines | default([]) | map('regex_search', 'ostype:\s*nixos\s*$')
-               | map('default', '', true) | map('length') | map('bool')))) }}
+         | select('search', ':ostype:\s*nixos\s*$')
+         | map('regex_replace', '^/etc/pve/lxc/(.*)\.conf:.*$', '\1') | product([true]))) }}
 
 - name: Select tagged administrative guests from the published inventory
   ansible.builtin.set_fact:
