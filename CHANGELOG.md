@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.1...v0.32.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **sqlite_backup:** let a trial run pass on a new host ([#174](https://github.com/jpe-ansible/ansible-collection-platform/issues/174)) ([ac543c6](https://github.com/jpe-ansible/ansible-collection-platform/commit/ac543c6df96cbd9bb8110924c8d7f8fdb2afaffc))
+
 ## [0.32.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.0...v0.32.1) (2027-01-01)
 
 
