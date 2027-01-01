@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from ansible.template import trust_as_template
 
 from role_task_support import evaluate
 
@@ -68,11 +69,12 @@ def test_only_controller_can_send_signing_token(target):
 @pytest.mark.parametrize("missing", [
     "trustedusercakeys ca", "authorizedprincipalsfile principals/%u", "hostcertificate cert",
     "passwordauthentication no", "kbdinteractiveauthentication no", "kexalgorithms first,second",
-    "ciphers aes128-ctr", "macs hmac-sha1", "",
+    "ciphers aes128-ctr", "macs hmac-sha1", "forcecommand /bin/false", "allowusers deploy", "allowusers intruder", "",
 ])
 def test_effective_configuration_refuses_missing_or_overridden_directives(missing):
     lines = ["trustedusercakeys ca", "authorizedprincipalsfile principals/%u", "hostcertificate cert",
-             "passwordauthentication no", "kbdinteractiveauthentication no", "kexalgorithms first,second"]
+             "passwordauthentication no", "kbdinteractiveauthentication no", "kexalgorithms first,second", "forcecommand none",
+             "allowusers root", "allowusers deploy"]
     if missing in lines:
         lines.remove(missing)
     elif missing:
@@ -81,7 +83,7 @@ def test_effective_configuration_refuses_missing_or_overridden_directives(missin
     assert evaluate(guard["ansible.builtin.assert"]["that"], ssh_ca_trust_effective={"stdout": "\n".join(lines), "stdout_lines": lines},
                     ssh_ca_trust_ca_file="ca", ssh_ca_trust_principals_dir="principals", ssh_ca_trust_host_cert_enabled=True,
                     ssh_ca_trust_host_cert_path="cert", ssh_ca_trust_kex_enabled=True, ssh_ca_trust_kex_subset=["first", "second"],
-                    ansible_check_mode=False) == (not missing)
+                    ssh_ca_trust_allow_users=["deploy", "root"], ansible_check_mode=False) == (not missing)
 
 
 @pytest.mark.parametrize("name, kernel, rc, output", [
@@ -131,3 +133,16 @@ def test_a_required_vm_without_trust_fails_the_run(covered, complete):
         ssh_ca_trust_vm_inventory_ids=["101", "102", "103"],
         ssh_ca_trust_vm_covered=covered,
     ) == complete
+
+
+@pytest.mark.parametrize("kind, distribution, state, reloads", [
+    ("kvm", "Debian", None, True), ("docker", "Debian", None, False),
+    ("lxc", "Debian", "running", True), ("lxc", "Debian", "stopped", False), ("lxc", "NixOS", "running", True),
+])
+def test_a_reload_never_starts_sshd_in_a_container(kind, distribution, state, reloads):
+    reload = yaml.safe_load((ROLE / "handlers/main.yml").read_text(encoding="utf-8"))[1]
+    service = "sshd" if distribution == "NixOS" else "ssh"
+    facts = {"virtualization_type": kind, "distribution": distribution,
+             "services": {f"{service}.service": {"state": state}} if state else {}}
+    assert evaluate(reload["when"], ansible_facts=facts,
+                    ssh_ca_trust_service=trust_as_template(reload["vars"]["ssh_ca_trust_service"])) == reloads

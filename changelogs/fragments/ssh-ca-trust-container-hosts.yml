@@ -1,0 +1,8 @@
+---
+minor_changes:
+  - >-
+    ssh_ca_trust - a play can target containers directly, for example over ``community.proxmox.proxmox_pct_remote``
+    (https://github.com/jpe-ansible/ansible-collection-platform/pull/177).
+  - >-
+    ssh_ca_trust - ``ssh_ca_trust_allow_users`` sets the AllowUsers directive
+    (https://github.com/jpe-ansible/ansible-collection-platform/pull/177).

@@ -13,6 +13,7 @@ ssh_ca_trust_extra_ca_keys: []
 ssh_ca_trust_recovery_home: /root
 
 ssh_ca_trust_principals: {}
+ssh_ca_trust_allow_users: []
 
 ssh_ca_trust_manage_lxc: true
 ssh_ca_trust_lxc_exec_timeout: 60
