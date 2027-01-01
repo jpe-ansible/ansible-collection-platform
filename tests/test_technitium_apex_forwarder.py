@@ -52,7 +52,10 @@ def test_forwarder_tasks_drive_off_the_combined_zone_list(variables):
     protect = _find(DNS_FORWARDERS, "Protect existing DHCP guest DNS zones")
     assert _render(protect["loop"], variables, wrap=False) == zones
     reader = _find(DNS_FORWARDERS, "Read existing DHCP guest conditional-forwarder records")
-    assert _render(reader["loop"], variables, wrap=False) == ["example.net"]
+    api = {"technitium_dns_api_url": "http://192.0.2.53:5380", "technitium_dns_api_token": "t0k"}
+    own = {key: trust_as_template(value) for key, value in reader["vars"].items()}
+    assert _render(own["_urls"], variables | api | own, wrap=False) == [
+        "http://192.0.2.53:5380/api/zones/records/get?token=t0k&domain=example.net"]
     creator = _find(DNS_FORWARDERS, "Create missing DHCP guest conditional-forwarder zones")
     assert _render(creator["loop"], variables, wrap=False) == ["guest40.example.net"]
     gated = [

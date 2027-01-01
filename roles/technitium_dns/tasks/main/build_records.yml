@@ -1,4 +1,9 @@
 ---
+# The loops below read this map for each guest; its default renders the whole inventory.
+- name: Render the map of published guests once
+  ansible.builtin.set_fact:
+    technitium_dns_guests: "{{ technitium_dns_guests }}"
+
 - name: Build A records from inventory
   # Only guests with a declared address (network/critical tier) get a record.
   # Leased guests are skipped: their address is held by the DHCP lease and the
@@ -32,15 +37,9 @@
 - name: Build DHCP guest FQDNs for conditional forwarding
   ansible.builtin.set_fact:
     technitium_dns_dhcp_guest_fqdns: >-
-      {{ (technitium_dns_dhcp_guest_fqdns | default([]) + [technitium_dns_guests[item].container_ip])
-         | unique | list }}
-  loop: "{{ technitium_dns_guests | list }}"
-  when:
-    - technitium_dns_guests[item].container_ip is defined
-    - technitium_dns_guests[item].container_ip | default('') | length > 0
-    - (technitium_dns_guests[item].container_ip | default('')) is not match('^\d{1,3}(\.\d{1,3}){3}$')
-  loop_control:
-    label: DHCP guest
+      {{ (technitium_dns_dhcp_guest_fqdns | default([])
+          + (technitium_dns_guests.values() | map(attribute='container_ip', default='') | select
+             | reject('match', '^\d{1,3}(\.\d{1,3}){3}$') | list)) | unique | list }}
 
 - name: Reset inventory-name CNAME records
   ansible.builtin.set_fact:
