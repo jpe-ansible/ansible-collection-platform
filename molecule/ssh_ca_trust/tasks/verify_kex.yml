@@ -121,6 +121,7 @@
     ssh_ca_trust_enabled: true
     ansible_facts:
       virtualization_type: kvm
+      distribution: Debian
 
 - name: Assert disabled KEX management leaves the directive out
   vars:

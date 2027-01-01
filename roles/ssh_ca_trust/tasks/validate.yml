@@ -1,0 +1,67 @@
+---
+- name: Assert the pinned CA fingerprint and OpenBao address are present
+  ansible.builtin.assert:
+    that:
+      - ssh_ca_trust_ca_fingerprint | length > 0
+      - ssh_ca_trust_bao_addr | trim | length > 0
+      - ssh_ca_trust_rollout_enabled | bool
+      - ssh_ca_trust_mount | trim | length > 0
+      - ssh_ca_trust_principals | length > 0
+      - not ssh_ca_trust_manage_vms or ssh_ca_trust_vm_principals | length > 0
+      - not ssh_ca_trust_manage_lxc or ssh_ca_trust_lxc_principals | length > 0
+      - not ssh_ca_trust_manage_lxc or ssh_ca_trust_lxc_exec_timeout | int > 0
+      - >-
+        not ssh_ca_trust_manage_lxc or
+        (ssh_ca_trust_host_admin_user | length > 0
+         and ssh_ca_trust_host_admin_user not in ssh_ca_trust_lxc_principals
+         and ssh_ca_trust_host_admin_user != 'root')
+      - >-
+        (ssh_ca_trust_allow_users
+         + ([ssh_ca_trust_host_admin_user] if ssh_ca_trust_host_admin_user | length > 0 else []))
+        | reject('match', '^[a-z_][a-z0-9_-]*\\Z') | list | length == 0
+      - >-
+        not ssh_ca_trust_manage_lxc or not ssh_ca_trust_host_admin_guest_tags or
+        (ssh_ca_trust_host_admin_principals | length > 0 and containers_from_tofu | default({}) | length > 0)
+      - >-
+        not ssh_ca_trust_host_cert_enabled or
+        (ssh_ca_trust_host_cert_domain | trim | length > 0 and ssh_ca_trust_host_cert_role | trim | length > 0
+         and ssh_ca_trust_host_cert_fqdn | trim | length > 0 and ssh_ca_trust_host_cert_bao_token | length > 0
+         and ssh_ca_trust_host_cert_renew_before is match('^[0-9]+d\\Z'))
+    fail_msg: Provide the pinned authority, enabled login maps and any signing inputs before rolling out trust.
+  no_log: true
+  when: ssh_ca_trust_enabled | bool
+  tags: [ssh_ca_trust]
+
+- name: Validate each managed login and its list of principals
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^[a-z_][a-z0-9_-]*\\Z')
+      - item.value is sequence and item.value is not string and item.value is not mapping
+      - item.value | length > 0
+      - item.value | reject('match', '^[^ ,\\s]+\\Z') | list | length == 0
+  loop: >-
+    {{ (ssh_ca_trust_principals | dict2items)
+       + (ssh_ca_trust_lxc_principals | dict2items if ssh_ca_trust_manage_lxc else [])
+       + (ssh_ca_trust_vm_principals | dict2items if ssh_ca_trust_manage_vms else [])
+       + ([{'key': ssh_ca_trust_host_admin_user, 'value': ssh_ca_trust_host_admin_principals}]
+          if ssh_ca_trust_manage_lxc and ssh_ca_trust_host_admin_guest_tags else []) }}
+  when: ssh_ca_trust_enabled | bool
+  tags: [ssh_ca_trust]
+
+- name: Require a pinned authority when the rollout is on
+  ansible.builtin.assert:
+    that: ssh_ca_trust_ca_fingerprint | length > 0
+    fail_msg: The rollout is on without a pinned CA fingerprint, so this host would keep its present trust.
+  when: ssh_ca_trust_rollout_enabled | bool
+  tags: [ssh_ca_trust]
+
+- name: Refuse an AllowUsers list that locks out this connection
+  ansible.builtin.assert:
+    that: ansible_user | default('') in ssh_ca_trust_allow_users
+    fail_msg: ssh_ca_trust_allow_users does not name ansible_user, the login of this connection.
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ssh_ca_trust_allow_users | length > 0
+    # The node can always enter its containers.
+    - ansible_facts.virtualization_type != 'lxc'
+  tags: [ssh_ca_trust]

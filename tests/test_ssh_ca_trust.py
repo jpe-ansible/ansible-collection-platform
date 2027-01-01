@@ -9,6 +9,7 @@ from role_task_support import evaluate
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/ssh_ca_trust"
 TASKS = yaml.safe_load((ROLE / "tasks/main.yml").read_text(encoding="utf-8"))
+INPUT_CHECKS = yaml.safe_load((ROLE / "tasks/validate.yml").read_text(encoding="utf-8"))
 
 
 def tasks(filename):
@@ -20,22 +21,40 @@ def tasks(filename):
     ("vm_principals", {}), ("lxc_principals", {}), ("lxc_exec_timeout", 0), ("host_admin_user", ""),
     ("host_admin_user", "root"), ("host_admin_user", "deploy"), ("host_admin_guest_tags", ["selected"]),
     ("host_cert_role", ""), ("host_cert_domain", ""), ("host_cert_fqdn", ""), ("host_cert_bao_token", ""),
-    ("host_cert_renew_before", "45"), ("host_cert_renew_before", "45d"),
+    ("host_cert_renew_before", "45"), ("host_cert_renew_before", "45d"), ("allow_users", ["deploy", "../root"]),
 ])
 def test_refuse_incomplete_trust_before_writing(key, value):
     logins = {"deploy": ["automation"]}
     inputs = dict(rollout_enabled=True, ca_fingerprint="pin", bao_addr="fixture", mount="ca", principals=logins,
                   manage_lxc=True, manage_vms=True, vm_principals=logins, lxc_principals=logins, lxc_exec_timeout=60,
-                  host_admin_user="admin", host_admin_guest_tags=[], host_admin_principals=[],
+                  host_admin_user="admin", host_admin_guest_tags=[], host_admin_principals=[], allow_users=[],
                   host_cert_enabled=True, host_cert_domain="example.test", host_cert_fqdn="fixture.example.test",
                   host_cert_role="fixture", host_cert_bao_token="fixture", host_cert_renew_before="45d")
     inputs[key] = value
-    assert evaluate(TASKS[0]["ansible.builtin.assert"]["that"], **{f"ssh_ca_trust_{k}": v for k, v in inputs.items()}) == (value == "45d")
+    assert evaluate(INPUT_CHECKS[0]["ansible.builtin.assert"]["that"], **{f"ssh_ca_trust_{k}": v for k, v in inputs.items()}) == (value == "45d")
+
+
+@pytest.mark.parametrize("name, allowed", [("admin", True), ("", True), (".", False), ("../root", False)])
+def test_the_host_admin_is_a_single_filename_without_guest_management(name, allowed):
+    check, = [c for c in INPUT_CHECKS[0]["ansible.builtin.assert"]["that"] if "ssh_ca_trust_allow_users" in c]
+    assert evaluate(check, ssh_ca_trust_allow_users=[], ssh_ca_trust_host_admin_user=name) == allowed
+
+
+@pytest.mark.parametrize("kind, login, allowed", [
+    ("kvm", "deploy", True), ("kvm", "root", False), ("kvm", None, False), ("lxc", "root", True),
+])
+def test_allow_users_never_locks_out_the_connection(kind, login, allowed):
+    check = next(t for t in INPUT_CHECKS if t["name"].startswith("Refuse an AllowUsers list"))
+    variables = {"ssh_ca_trust_enabled": True, "ssh_ca_trust_allow_users": ["deploy"], "ansible_facts": {"virtualization_type": kind}}
+    if login:
+        variables["ansible_user"] = login
+    refused = evaluate(check["when"], **variables) and not evaluate(check["ansible.builtin.assert"]["that"], **variables)
+    assert refused != allowed
 
 
 @pytest.mark.parametrize("pin", ["", "SHA256:fixture"])
 def test_a_rollout_needs_a_pin(pin):
-    check = next(t for t in TASKS if t["name"].startswith("Require a pinned authority"))
+    check = next(t for t in INPUT_CHECKS if t["name"].startswith("Require a pinned authority"))
     assert evaluate(check["when"], ssh_ca_trust_rollout_enabled=True)
     assert evaluate(check["ansible.builtin.assert"]["that"], ssh_ca_trust_ca_fingerprint=pin) == bool(pin)
 
@@ -44,7 +63,7 @@ def test_a_rollout_needs_a_pin(pin):
     ("../root", ["automation"]), ("root", []), ("root", "automation"), ("root", ["a\nb"]), ("root", ["automation"]),
 ])
 def test_logins_require_a_single_filename_and_explicit_principals(user, principals):
-    allowed = evaluate(TASKS[1]["ansible.builtin.assert"]["that"], item={"key": user, "value": principals})
+    allowed = evaluate(INPUT_CHECKS[1]["ansible.builtin.assert"]["that"], item={"key": user, "value": principals})
     assert allowed == (user == "root" and principals == ["automation"])
 
 
@@ -56,6 +75,14 @@ def test_recovery_key_clock_and_pin_precede_trust_changes():
     assert evaluate(recovery["failed_when"], ssh_ca_trust_static_keys={"stdout": "0"})
     assert not evaluate(pin["ansible.builtin.assert"]["that"], ssh_ca_trust_fetched_fp={"stdout": "different"}, ssh_ca_trust_ca_fingerprint="pin")
     assert TASKS.index(clock) < TASKS.index(recovery) < TASKS.index(pin) < next(i for i, t in enumerate(TASKS) if "ansible.builtin.copy" in t)
+
+
+def test_a_new_ssh_server_starts_only_after_its_configuration_is_proven():
+    install = tasks("container")[0]["ansible.builtin.apt"]
+    order = [next(i for i, t in enumerate(TASKS) if t["name"].startswith(prefix))
+             for prefix in ("Verify the fetched", "Write the per-user", "Prepare the SSH server", "Install the sshd CA",
+                            "Assert the effective sshd", "Start the SSH server")]
+    assert install["policy_rc_d"] == 101 and order == sorted(order)
 
 
 @pytest.mark.parametrize("target", ["host_cert", "lxc_host_cert", "vm_host_cert"])

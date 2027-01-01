@@ -18,7 +18,7 @@ validate container SSH settings and update eligible Debian VMs through the guest
 | `ssh_ca_trust_ca_fingerprint` | `""` | Expected SSH public key fingerprint. |
 | `ssh_ca_trust_extra_ca_keys` | `[]` | Additional CA public keys for rotation. |
 | `ssh_ca_trust_principals` | `{}` | Map each local login to the list of principals authorized to use it. |
-| `ssh_ca_trust_allow_users` | `[]` | Logins of the AllowUsers directive; an empty list sets no directive. |
+| `ssh_ca_trust_allow_users` | `[]` | Logins of the AllowUsers directive; an empty list sets no directive. Outside containers it must name `ansible_user`. |
 | `ssh_ca_trust_manage_lxc` | `true` | Push trust into running local containers. |
 | `ssh_ca_trust_lxc_exec_timeout` | `60` | Positive timeout in seconds for each container operation. |
 | `ssh_ca_trust_lxc_principals` | `{}` | Login map required for container management. |
@@ -63,7 +63,7 @@ Set the dedicated login explicitly and keep it separate from the container login
 the optional `ssh_ca_trust_node_ssh_private_key_file`. VM files are staged and rolled back on validation
 failure. Host signing also needs an explicit role, domain and controller token.
 
-## Example
+## Usage
 
 ```yaml
 - hosts: all
@@ -92,3 +92,7 @@ A container without a reachable SSH server is managed through its node:
         root: [automation]
       ssh_ca_trust_allow_users: [root]
 ```
+
+In such a container the role installs a missing SSH server and starts it only after the configuration is checked.
+On NixOS it writes the trust files, but never the SSH server configuration: it reports one that does not use them.
+There the play also has to put `/run/current-system/sw/bin` into `PATH`.
