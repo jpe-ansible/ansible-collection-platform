@@ -57,7 +57,7 @@
         content: |
           #!/bin/sh
           set -u
-          printf '%s\n' "${0##*/} $*" >> "$PCT_STUB_LOG"
+          printf '%s\n' "${0##*/} $*" | head -n 1 >> "$PCT_STUB_LOG"
           op=${1-}
           ct=${2-}
           case "$op" in
@@ -84,6 +84,7 @@
                       shift 2
                   fi
                   export PCT_GUEST_ROOT="$PCT_STUB_ROOT/$ct/guest"
+                  export PCT_GUEST_ID="$ct"
                   export PCT_SSHD_T="$PCT_STUB_ROOT/$ct/sshd-T.txt"
                   PATH="$PCT_GUEST_BIN:$PATH"
                   export PATH
@@ -141,6 +142,7 @@
         mode: "0755"
         content: |
           #!/bin/sh
+          printf '%s\n' "guest $PCT_GUEST_ID ${0##*/} $*" >> "$PCT_STUB_LOG"
           . "$PCT_SHIM_LIB"
           exec /bin/{{ item }} "$@"
       loop: [cat, head, tee, mkdir, chmod, mv, rm]
@@ -151,6 +153,7 @@
         mode: "0755"
         content: |
           #!/bin/sh
+          printf '%s\n' "guest $PCT_GUEST_ID ${0##*/} $*" >> "$PCT_STUB_LOG"
           case "${1-}" in
               -t) exit 0 ;;
               -T) /bin/cat "$PCT_SSHD_T" ;;
@@ -163,7 +166,7 @@
         mode: "0755"
         content: |
           #!/bin/sh
-          printf '%s\n' "$*" >> "$PCT_STUB_LOG"
+          printf '%s\n' "guest $PCT_GUEST_ID ${0##*/} $*" >> "$PCT_STUB_LOG"
           exit 0
 
     - name: Write the NixOS container's effective-config fixture
@@ -211,6 +214,13 @@
       ansible.builtin.set_fact:
         ssh_ca_trust_pct_log: "{{ (ssh_ca_trust_pct_log_raw.content | b64decode).splitlines() }}"
 
+    - name: Assert one pct exec per container does the whole push
+      ansible.builtin.assert:
+        that:
+          - ssh_ca_trust_pct_log | select('match', '^pct exec 401 ') | length == 1
+          - ssh_ca_trust_pct_log | select('match', '^pct exec 402 ') | length == 1
+        fail_msg: "{{ ssh_ca_trust_pct_log }}"
+
     - name: Assert every NixOS-container exec runs through the current-system PATH
       vars:
         ssh_ca_trust_nixos_execs: "{{ ssh_ca_trust_pct_log | select('match', '^pct exec 401 -- ') | list }}"
@@ -226,28 +236,28 @@
     - name: Assert the NixOS container never sees the drop-in or a staged validate
       ansible.builtin.assert:
         that:
-          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .*99-openbao-ca\.conf') | list) == []
-          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .*sshd_config\.d') | list) == []
-          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .*sshd -t -f') | list) == []
-          - (ssh_ca_trust_pct_log | select('search', 'pct exec 401 .* mv ') | list) == []
+          - (ssh_ca_trust_pct_log | select('search', 'guest 401 .*99-openbao-ca\.conf') | list) == []
+          - (ssh_ca_trust_pct_log | select('search', 'guest 401 .*sshd_config\.d') | list) == []
+          - (ssh_ca_trust_pct_log | select('search', 'guest 401 .*sshd -t -f') | list) == []
+          - (ssh_ca_trust_pct_log | select('search', 'guest 401 .* mv ') | list) == []
         fail_msg: "{{ ssh_ca_trust_pct_log }}"
 
     - name: Assert the NixOS container validates the live config and restarts sshd on change
       vars:
-        ssh_ca_trust_nixos_sshd_t: "{{ ssh_ca_trust_pct_log | select('match', '^pct exec 401 -- .* sshd -t$') | list }}"
+        ssh_ca_trust_nixos_sshd_t: "{{ ssh_ca_trust_pct_log | select('match', '^guest 401 sshd -t$') | list }}"
         ssh_ca_trust_nixos_sshd_t_cap: >-
-          {{ ssh_ca_trust_pct_log | select('match', '^pct exec 401 -- .* sshd -T$') | list }}
+          {{ ssh_ca_trust_pct_log | select('match', '^guest 401 sshd -T$') | list }}
       ansible.builtin.assert:
         that:
           - ssh_ca_trust_nixos_sshd_t | length == 1
           - ssh_ca_trust_nixos_sshd_t_cap | length == 1
-          - "'try-restart sshd' in ssh_ca_trust_pct_log"
-          - (ssh_ca_trust_pct_log | select('search', '^pct exec 401 .*try-restart ssh ') | list) == []
+          - "'guest 401 systemctl try-restart sshd' in ssh_ca_trust_pct_log"
+          - "'guest 401 systemctl try-restart ssh' not in ssh_ca_trust_pct_log"
         fail_msg: "{{ ssh_ca_trust_pct_log }}"
 
     - name: Assert the Debian container keeps its exact existing command stream
       vars:
-        ssh_ca_trust_debian_execs: "{{ ssh_ca_trust_pct_log | select('match', '^pct exec 402 -- ') | list }}"
+        ssh_ca_trust_debian_execs: "{{ ssh_ca_trust_pct_log | select('match', '^(pct exec|guest) 402 ') | list }}"
       ansible.builtin.assert:
         that:
           - ssh_ca_trust_debian_execs | length > 0
@@ -265,7 +275,7 @@
             (ssh_ca_trust_debian_execs
             | select('search', 'mv /etc/ssh/sshd_config\.d/99-openbao-ca\.conf\.new'
             ~ ' /etc/ssh/sshd_config\.d/99-openbao-ca\.conf$') | list) | length == 1
-          - "'try-restart ssh' in ssh_ca_trust_pct_log"
+          - "'guest 402 systemctl try-restart ssh' in ssh_ca_trust_pct_log"
         fail_msg: "{{ ssh_ca_trust_pct_log }}"
 
     - name: Assert the undeployed NixOS container was recorded NOT READY without failing

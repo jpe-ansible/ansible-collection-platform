@@ -1,0 +1,102 @@
+set -eu
+{% set nixos = ssh_ca_trust_lxc_nixos[item | string] | default(false) %}
+{% set fp_files = ssh_ca_trust_lxc_fingerprint_files_nixos if nixos else ssh_ca_trust_fingerprint_files %}
+fingerprint() {
+  cat {{ fp_files }} 2>/dev/null | md5sum 2>/dev/null || echo absent
+}
+before={{ (ssh_ca_trust_lxc_host_cert_pre_fp | default({}))[item] | default('') | quote }}
+if [ -z "$before" ]; then before=$(fingerprint); fi
+{% if nixos %}
+mkdir -p {{ ssh_ca_trust_principals_dir }}
+{% else %}
+mkdir -p {{ ssh_ca_trust_principals_dir }} /etc/ssh/sshd_config.d
+{% endif %}
+printf '%s\n' {{ ([ssh_ca_trust_fetched.content | trim] + ssh_ca_trust_extra_ca_keys)
+                  | map('quote') | join(' ') }} \
+  | tee {{ ssh_ca_trust_ca_file }} > /dev/null
+{% for user, principals in ssh_ca_trust_lxc_principals.items() %}
+printf '%s\n' {% for principal in principals %}{{ principal | quote }} {% endfor %}\
+  | tee {{ ssh_ca_trust_principals_dir }}/{{ user }} > /dev/null
+{% endfor %}
+{% if item | string in ssh_ca_trust_host_admin_guest_vmids %}
+printf '%s\n' {% for principal in ssh_ca_trust_host_admin_principals %}{{ principal | quote }} {% endfor %}\
+  | tee {{ ssh_ca_trust_principals_dir }}/{{ ssh_ca_trust_host_admin_user }} > /dev/null
+{% else %}
+rm -f {{ ssh_ca_trust_principals_dir }}/{{ ssh_ca_trust_host_admin_user }}
+{% endif %}
+{% if not nixos %}
+if ! command -v sshd > /dev/null 2>&1; then
+  if command -v apt-get > /dev/null 2>&1; then
+    { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y openssh-server; } \
+      > /dev/null 2>&1 || true
+    systemctl enable --now ssh > /dev/null 2>&1 || systemctl enable --now sshd > /dev/null 2>&1 || true
+  fi
+fi
+printf '%s\n' {{ lookup('template', 'lxc_sshd_hardening.conf.j2').splitlines()
+                  | map('quote') | join(' ') }} \
+  | tee {{ ssh_ca_trust_dropin }}.new > /dev/null
+chmod 0644 {{ ssh_ca_trust_ca_file }} {{ ssh_ca_trust_dropin }}.new
+{% else %}
+chmod 0644 {{ ssh_ca_trust_ca_file }}
+{% endif %}
+ready=0
+if command -v sshd > /dev/null 2>&1; then
+  mkdir -p /run/sshd
+  {% if not nixos %}
+  sshd -t -f {{ ssh_ca_trust_dropin }}.new
+  mv {{ ssh_ca_trust_dropin }}.new {{ ssh_ca_trust_dropin }}
+  {% endif %}
+  after=$(fingerprint)
+  sshd -t
+  if [ "$before" != "$after" ]; then
+    {% if nixos %}
+    systemctl try-restart sshd 2>/dev/null || true
+    {% else %}
+    systemctl try-restart ssh 2>/dev/null || systemctl try-restart sshd 2>/dev/null || true
+    {% endif %}
+  fi
+  effective=$(sshd -T)
+  {% if not nixos %}
+  fail=0
+  printf '%s\n' "$effective" | grep -qx 'passwordauthentication no' || fail=1
+  printf '%s\n' "$effective" | grep -qx 'kbdinteractiveauthentication no' || fail=1
+  printf '%s\n' "$effective" | grep -qF 'trustedusercakeys {{ ssh_ca_trust_ca_file }}' || fail=1
+  expected_users=$(printf '%s\n' {{ ((ssh_ca_trust_lxc_principals.keys() | list)
+    + ssh_ca_trust_lxc_allow_users_extra + ([ssh_ca_trust_host_admin_user]
+    if item | string in ssh_ca_trust_host_admin_guest_vmids else [])) | unique
+    | map('quote') | join(' ') }} | sort -u)
+  effective_users=$(printf '%s\n' "$effective" | awk '$1 == "allowusers" { for (i = 2; i <= NF; i++) print $i }' | sort -u)
+  [ "$effective_users" = "$expected_users" ] || fail=1
+  {% if ssh_ca_trust_host_cert_enabled | bool %}
+  printf '%s\n' "$effective" | grep -qF 'hostcertificate {{ ssh_ca_trust_host_cert_path }}' || fail=1
+  {% endif %}
+  fc_line=$(printf '%s\n' "$effective" | grep -i '^forcecommand ' | head -n1 || true)
+  if [ -n "$fc_line" ] && [ "$fc_line" != "forcecommand none" ]; then
+    fail=1
+  fi
+  if [ "$fail" -eq 1 ]; then
+    echo "HARDEN_FAIL {{ item }}: effective sshd configuration overrides the hardening" >&2
+    printf '%s\n' "$effective" >&2
+    exit 1
+  fi
+  ready=1
+  {% else %}
+  if printf '%s\n' "$effective" | grep -qF 'trustedusercakeys {{ ssh_ca_trust_ca_file }}' &&
+    printf '%s\n' "$effective" | grep -qxF 'authorizedprincipalsfile {{ ssh_ca_trust_principals_dir }}/%u' &&
+    printf '%s\n' "$effective" | grep -qx 'passwordauthentication no' &&
+    printf '%s\n' "$effective" | grep -qx 'kbdinteractiveauthentication no'; then
+    ready=1
+  else
+    echo "NOT_READY {{ item }}: sshd -T does not show trustedusercakeys {{ ssh_ca_trust_ca_file }}" \
+      "with password and keyboard-interactive logins off — the Nix-side sshd declaration" \
+      "is not deployed yet; CA trust files are in place" >&2
+  fi
+  {% endif %}
+else
+  {% if not nixos %}
+  mv {{ ssh_ca_trust_dropin }}.new {{ ssh_ca_trust_dropin }}
+  {% endif %}
+  after=$(fingerprint)
+fi
+if [ "$before" != "$after" ]; then echo "RESULT=changed"; else echo "RESULT=unchanged"; fi
+echo "READY=$ready"
