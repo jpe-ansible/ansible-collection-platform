@@ -1,0 +1,3 @@
+---
+# OTLP/HTTP address the store pushes its metrics to; an empty string leaves the push off.
+object_storage_otlp_metric_endpoint: ""

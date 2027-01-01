@@ -20,10 +20,11 @@ The full variable set and defaults are split across [defaults/main](defaults/mai
 | `object_storage_root_password` | required environment value | Root credential password; read from `OBJECT_STORAGE_ROOT_PASSWORD`. |
 | `object_storage_default_buckets` | role defaults | Bucket declarations and their policies. |
 | `object_storage_infra_mirrors` | `[]` | Optional artifacts staged from source URLs into declared buckets. |
+| `object_storage_otlp_metric_endpoint` | `""` | OTLP/HTTP address for the store's own metrics, including per-bucket usage; empty leaves the push off. |
 | `object_storage_offsite_enabled` | `false` | Enable scheduled copies for configured offsite buckets. |
 | `object_storage_offsite_buckets` | `[]` | Buckets selected for offsite copies. |
 
-## Example
+## Usage
 
 ```yaml
 - hosts: object_storage_hosts

@@ -24,7 +24,8 @@
   tasks:
     - name: Load the object-storage drive defaults
       ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../../../roles/object_storage/defaults/main/06-drive-timeout.yml"
+        file: "{{ playbook_dir }}/../../../roles/object_storage/defaults/main/{{ item }}"
+      loop: [06-drive-timeout.yml, 07-telemetry.yml]
 
     - name: Render the RustFS environment using role defaults
       ansible.builtin.template:
@@ -50,4 +51,22 @@
       ansible.builtin.assert:
         that:
           - _expected_drive_settings | difference(_rendered_lines) | length == 0
+          - _rendered_lines | select('match', 'RUSTFS_OBS_|OTEL_') | length == 0
         fail_msg: "The object-storage environment is missing one or more RustFS drive defaults."
+
+    - name: Assert a metric endpoint renders the metrics push and the cluster id
+      vars:
+        object_storage_data_dir: /srv/object-storage/data
+        object_storage_s3_port: 9000
+        object_storage_console_port: 9001
+        object_storage_root_user: render-user
+        object_storage_root_password: render-password
+        object_storage_region: us-east-1
+        # The loaded defaults outrank task vars, so the lookup carries the endpoint itself.
+        _rendered_lines: >-
+          {{ lookup('ansible.builtin.template', _object_storage_env_template, template_vars={
+               'object_storage_otlp_metric_endpoint': 'https://otlp.example.test/v1/metrics'}).splitlines() }}
+      ansible.builtin.assert:
+        that:
+          - "'RUSTFS_OBS_METRIC_ENDPOINT=\"https://otlp.example.test/v1/metrics\"' in _rendered_lines"
+          - "'OTEL_RESOURCE_ATTRIBUTES=\"rustfs.cluster.id=localhost\"' in _rendered_lines"
