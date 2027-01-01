@@ -148,6 +148,10 @@ argument_specs:
         type: str
         description: Named profile of drive timeout settings rendered into the service environment.
         default: high_latency
+      object_storage_otlp_metric_endpoint:
+        type: str
+        description: OTLP/HTTP address the store pushes its metrics to; an empty string leaves the push off.
+        default: ""
       object_storage_iam_legacy_buckets:
         type: list
         elements: str
