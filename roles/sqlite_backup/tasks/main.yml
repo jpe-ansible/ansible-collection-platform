@@ -37,6 +37,7 @@
         owner: root
         group: root
         mode: "0644"
+      register: sqlite_backup_timer
 
     - name: Enable and start the SQLite backup timer
       ansible.builtin.systemd:
@@ -44,6 +45,7 @@
         state: started
         enabled: true
         daemon_reload: true
+      when: not (ansible_check_mode and sqlite_backup_timer is changed)
 
     # An installed timer is not a working backup. Run the job once, now, so a
     # bad path or an unreadable database fails THIS converge instead of failing
