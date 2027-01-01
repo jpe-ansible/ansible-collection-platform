@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - technitium_dns role - render the guest map once and read all conditional forwarder zones with one lookup
+    (https://github.com/jpe-ansible/ansible-collection-platform/pull/176).

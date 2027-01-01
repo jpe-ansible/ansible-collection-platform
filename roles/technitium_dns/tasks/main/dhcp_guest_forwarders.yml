@@ -38,32 +38,35 @@
     - technitium_dns_apply | bool
     - item in technitium_dns_existing_zones
 
+# One lookup reads every zone. A module run for each zone takes most of a minute.
+# Without `zone` the API answers from the closest zone: the one with this name.
 - name: Read existing DHCP guest conditional-forwarder records
-  delegate_to: localhost
-  ansible.builtin.uri:
-    url: >-
-      {{ technitium_dns_api_url }}/api/zones/records/get?token={{
-      technitium_dns_api_token }}&domain={{ item }}&zone={{ item }}
-    method: GET
-    return_content: true
-    timeout: "{{ technitium_dns_api_timeout }}"
-  loop: "{{ technitium_dns_conditional_forwarder_zones | intersect(technitium_dns_existing_zones) }}"
-  loop_control:
-    label: conditional forwarder
-  register: technitium_dns_dhcp_forwarder_records
-  failed_when: technitium_dns_dhcp_forwarder_records.json.status | default('') != "ok"
-  changed_when: false
+  vars:
+    _zones: "{{ technitium_dns_conditional_forwarder_zones | intersect(technitium_dns_existing_zones) | sort }}"
+    _urls: >-
+      {{ [technitium_dns_api_url ~ '/api/zones/records/get?token=' ~ technitium_dns_api_token ~ '&domain=']
+         | product(_zones) | map('join') | list }}
+  ansible.builtin.set_fact:
+    technitium_dns_dhcp_forwarder_records: >-
+      {{ dict(_zones | zip(query('ansible.builtin.url', *_urls, split_lines=false,
+                                 timeout=technitium_dns_api_timeout) | map('from_json'))) }}
   when: technitium_dns_apply | bool
   no_log: true
+
+- name: Require a usable answer for every DHCP guest conditional forwarder
+  ansible.builtin.assert:
+    that: technitium_dns_dhcp_forwarder_records.values() | rejectattr('status', 'equalto', 'ok') | length == 0
+    fail_msg: The server did not return the records of every conditional-forwarder zone.
+  when: technitium_dns_apply | bool
 
 - name: Build DHCP guest forwarders that need updating
   ansible.builtin.set_fact:
     technitium_dns_dhcp_forwarders_to_update: >-
-      {{ technitium_dns_dhcp_forwarders_to_update | default([]) + [item.item] }}
-  loop: "{{ technitium_dns_dhcp_forwarder_records.results | default([]) }}"
+      {{ technitium_dns_dhcp_forwarders_to_update | default([]) + [item.key] }}
+  loop: "{{ technitium_dns_dhcp_forwarder_records | default({}) | dict2items }}"
   when:
     - >-
-      item.json.response.records | default([])
+      item.value.response.records | default([])
       | selectattr('type', 'equalto', 'FWD')
       | selectattr('rData.forwarder', 'equalto', ansible_default_ipv4.gateway)
       | selectattr('rData.protocol', 'equalto', 'Udp')
