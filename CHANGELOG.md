@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.2...v0.32.3) (2027-01-01)
+
+
+### Performance
+
+* **technitium_dns:** read the guest map and the forwarder zones once ([#176](https://github.com/jpe-ansible/ansible-collection-platform/issues/176)) ([641607e](https://github.com/jpe-ansible/ansible-collection-platform/commit/641607e6b5f84dc858fdf84714320e4a47b6f4a6))
+
 ## [0.32.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.1...v0.32.2) (2027-01-01)
 
 
