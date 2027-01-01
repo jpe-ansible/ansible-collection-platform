@@ -23,25 +23,21 @@
 
 - name: Read each running container's ostype from its pct config
   ansible.builtin.command:
-    argv:
-      - awk
-      - "-F: "
-      - '/^\[/{exit} $1=="ostype"{print tolower($2); exit}'
-      - "/etc/pve/lxc/{{ item }}.conf"
+    # The live section of a file ends at the first bracket; snapshot sections follow it.
+    argv: >-
+      {{ ['awk', '/^[[]/{nextfile} /^ostype:/{print FILENAME ":" tolower($0); nextfile}']
+         + ssh_ca_trust_lxc_running | map('regex_replace', '^(.*)$', '/etc/pve/lxc/\1.conf') | list }}
   register: ssh_ca_trust_lxc_ostype_raw
   changed_when: false
   check_mode: false
-  loop: "{{ ssh_ca_trust_lxc_running }}"
-  loop_control:
-    label: "{{ item }}"
+  when: ssh_ca_trust_lxc_running | length > 0
 
 - name: Build the per-container NixOS map
   ansible.builtin.set_fact:
     ssh_ca_trust_lxc_nixos: >-
-      {{ ssh_ca_trust_lxc_nixos | default({}) | combine({item.item: (item.stdout | trim == 'nixos')}) }}
-  loop: "{{ ssh_ca_trust_lxc_ostype_raw.results }}"
-  loop_control:
-    label: "{{ item.item }}"
+      {{ ssh_ca_trust_lxc_nixos | default({}) | combine(dict(ssh_ca_trust_lxc_ostype_raw.stdout_lines | default([])
+         | select('search', ':ostype:\s*nixos\s*$')
+         | map('regex_replace', '^/etc/pve/lxc/(.*)\.conf:.*$', '\1') | product([true]))) }}
 
 - name: Select tagged administrative guests from the published inventory
   ansible.builtin.set_fact:
