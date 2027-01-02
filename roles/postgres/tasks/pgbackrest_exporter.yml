@@ -22,6 +22,7 @@
 
 # Release assets are fetched once on the controller, where GitHub is reachable,
 # then copied to each PostgreSQL guest for local apt installation.
+# The copy on the controller changes no guest.
 - name: Stage the checksum-pinned pgBackRest exporter DEB on the controller
   ansible.builtin.get_url:
     url: "{{ item.url }}"
@@ -35,6 +36,7 @@
     ansible_become: false
   run_once: true
   check_mode: false
+  changed_when: false
   loop: >-
     {{ ansible_play_hosts
        | map('extract', hostvars, 'postgres_pgbackrest_exporter_stage_item')
