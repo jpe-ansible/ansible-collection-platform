@@ -29,6 +29,16 @@
         demo_version: 3
         demo_command: /bin/false
 
+    - name: Ask a check run what it would upgrade
+      ansible.builtin.include_role:
+        name: jacobpevans.platform.guest_upgrade
+        apply:
+          check_mode: true
+
+    - name: Require the check run to list the version that the next run installs
+      ansible.builtin.assert:
+        that: guest_upgrade_run.stdout is search('demo')
+
     - name: Upgrade to the broken version
       block:
         - name: Run the role

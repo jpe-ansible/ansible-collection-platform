@@ -7,32 +7,45 @@
   changed_when: false
   check_mode: false
 
-# Before the packages, so that their daily timer finds itself switched off.
-- name: Configure unattended-upgrades
+- name: Leave the upgrade to this role, also where unattended-upgrades is installed
   ansible.builtin.copy:
-    src: 90guest-upgrade
     dest: /etc/apt/apt.conf.d/90guest-upgrade
+    content: |
+      APT::Periodic::Unattended-Upgrade "0";
     owner: root
     group: root
     mode: "0644"
 
-- name: Refresh the package lists and install the upgrade tools
+# In a check run too, so that it lists what the real run installs.
+- name: Refresh the package lists
   ansible.builtin.apt:
-    name: [unattended-upgrades, needrestart]
     update_cache: true
+  changed_when: false
+  check_mode: false
 
-- name: List the upgrades of a check run
+- name: Install needrestart
+  ansible.builtin.apt:
+    name: needrestart
+
+# Its own step, so that the install is short. The apt module cannot only download.
+- name: Download the packages
+  ansible.builtin.command:
+    argv: [apt-get, --assume-yes, --download-only, --no-remove, dist-upgrade]
+  changed_when: false
+
+# Detached, so the install finishes when the job is cut; the cut job stays red, and the next run fails while apt holds
+# its lock. When `async` runs out, Ansible kills dpkg in the middle of its work, so the number is far above every job
+# limit.
+- name: Upgrade the packages
   ansible.builtin.apt:
     upgrade: dist
-  when: ansible_check_mode
-
-# TERM lets unattended-upgrade finish the package step it is in.
-- name: Upgrade the packages
-  ansible.builtin.command: timeout {{ guest_upgrade_timeout }} unattended-upgrade --verbose
+    # apt-get gets --no-remove: an upgrade that would remove a package fails, also in a check run.
+    fail_on_autoremove: true
   environment:
     NEEDRESTART_SUSPEND: "1"
+  async: 3600
+  poll: 5
   register: guest_upgrade_run
-  changed_when: "'Packages that will be upgraded' in guest_upgrade_run.stdout ~ guest_upgrade_run.stderr"
 
 - name: Restart the services that run replaced files
   ansible.builtin.command: needrestart -b -r a

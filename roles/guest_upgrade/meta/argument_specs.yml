@@ -3,15 +3,9 @@ argument_specs:
   main:
     short_description: Upgrade the packages of a Debian guest and check that it still serves.
     description:
-      - Run unattended-upgrades once, restart the services that use replaced
+      - Upgrade the packages with apt, restart the services that use replaced
         files, and wait until the guest serves what it served before.
     options:
-      guest_upgrade_timeout:
-        type: str
-        default: 10m
-        description:
-          - Time after which the upgrade stops between two package steps, as a
-            duration of timeout(1).
       guest_upgrade_reboot:
         type: bool
         default: false
