@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.5](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.4...v0.34.5) (2027-01-02)
+
+
+### Performance
+
+* **object_storage:** tag the credential step so it can run on its own ([#193](https://github.com/jpe-ansible/ansible-collection-platform/issues/193)) ([cd63765](https://github.com/jpe-ansible/ansible-collection-platform/commit/cd63765d5bbe3531deb11785fdf988c1e16747ea))
+
 ## [0.34.4](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.3...v0.34.4) (2027-01-02)
 
 
