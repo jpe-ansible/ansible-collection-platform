@@ -1,6 +1,4 @@
 ---
-# Between two package steps the upgrade stops by itself after this time.
-guest_upgrade_timeout: 10m
 guest_upgrade_reboot: false
 # How long the guest may take to serve again what it served before, in seconds.
 guest_upgrade_health_timeout: 180

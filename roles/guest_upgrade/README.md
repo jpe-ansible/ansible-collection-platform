@@ -2,11 +2,11 @@
 
 Upgrade the packages of a Debian guest and check that it still serves.
 
-`unattended-upgrades` does the upgrade and `needrestart` restarts the services
-that run replaced files. The role adds what they do not do: it refreshes the
-package lists, starts the upgrade at the time of the job instead of the daily
-timer, and compares failed units, listening TCP ports and running containers
-before and after.
+`apt` does the upgrade and `needrestart` restarts the services that run replaced
+files. The role also refreshes the package lists, switches the daily timer of
+`unattended-upgrades` off, and compares failed units, listening TCP ports and
+running containers before and after. The upgrade runs detached: when the job is
+cut, the packages still finish.
 
 Every configured package source counts. A changed settings file stays as it is.
 To keep a package on its version, pin it, for example with
@@ -16,7 +16,6 @@ To keep a package on its version, pin it, for example with
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `guest_upgrade_timeout` | `10m` | Time after which the upgrade stops between two package steps. |
 | `guest_upgrade_reboot` | `false` | Restart the guest when an upgraded package asks for it. Otherwise the run reports it. |
 | `guest_upgrade_health_timeout` | `180` | Seconds the guest has to serve again what it served before. |
 
@@ -34,7 +33,8 @@ the next one starts:
     - jacobpevans.platform.guest_upgrade
 ```
 
-A check run with `--diff` lists the upgrades that the current package lists offer.
+A check run refreshes the package lists too, and with `--diff` it lists the
+upgrades of the real run.
 
 ## When a guest fails
 
