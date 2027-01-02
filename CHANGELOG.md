@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.4](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.3...v0.34.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **docker_engine:** keep the image store of a daemon that holds data ([#191](https://github.com/jpe-ansible/ansible-collection-platform/issues/191)) ([2600086](https://github.com/jpe-ansible/ansible-collection-platform/commit/2600086996dcce282f8ce26388e451b5bbd2c355))
+
 ## [0.34.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.2...v0.34.3) (2027-01-02)
 
 
