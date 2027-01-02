@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - postgres - Report no change for the pgBackRest exporter package that the controller stages.
