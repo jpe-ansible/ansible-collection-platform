@@ -121,7 +121,7 @@ class SecretHandling(unittest.TestCase):
 
     def test_existing_token_rotation_hint_is_present(self):
         text = (TASKS / "backup_identity.yml").read_text()
-        self.assertIn("proxmox-backup-manager user delete-token pve-backup@pbs pve", text)
+        self.assertIn("proxmox-backup-manager user delete-token {{ proxmox_backup_server_backup_user_id }}", text)
 
     def test_fingerprint_is_parsed_from_cert_info_and_asserted(self):
         text = (TASKS / "backup_identity.yml").read_text()
@@ -147,9 +147,10 @@ class PublishGate(unittest.TestCase):
     def test_identity_include_requires_publish_and_skips_check_mode(self):
         main = load_yaml(TASKS / "main.yml")
         includes = [t for t in main if t.get("ansible.builtin.include_tasks") == "backup_identity.yml"]
-        self.assertEqual(len(includes), 1)
-        self.assertIn("proxmox_backup_server_publish_openbao | bool", includes[0]["when"])
-        self.assertIn("not ansible_check_mode", includes[0]["when"])
+        self.assertEqual([task["when"] for task in includes], [
+            ["proxmox_backup_server_publish_openbao | bool", "not ansible_check_mode"],
+            ["proxmox_backup_server_metrics_openbao_path | length > 0", "not ansible_check_mode"],
+        ])
 
     def test_publish_is_off_by_default(self):
         defaults = load_yaml(ROLE / "defaults" / "main.yml")
@@ -261,7 +262,8 @@ def test_acl_for_an_existing_role_stays_unchanged(tmp_path):
     ]
     variables = {"proxmox_backup_server_acl_list": {"stdout": json.dumps(entries)},
                  "proxmox_backup_server_acl_auth_id": "pve@pbs!pve",
-                 "proxmox_backup_server_datastore_name": "backup"}
+                 "proxmox_backup_server_acl_path": "/datastore/backup",
+                 "proxmox_backup_server_acl_role": "DatastoreBackup"}
     results = [run_tasks(tmp_path, load_yaml(TASKS / "backup_identity_acl.yml"), variables,
                          binary_dir, {"PBS_ACL_CHANGED": str(changed)}) for run in range(2)]
     assert all(result.returncode == 0 for result in results), "\n".join(

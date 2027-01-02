@@ -82,6 +82,8 @@ proxmox_backup_server_openbao_mount: secret
 proxmox_backup_server_openbao_path: platform/pbs/pve-nodes
 proxmox_backup_server_backup_user_id: pve-backup@pbs
 proxmox_backup_server_backup_token_name: pve
+# Path for the token of a read-only metrics exporter. Empty creates no such identity.
+proxmox_backup_server_metrics_openbao_path: ""
 
 # The status file is shipped by the estate log pipeline.
 proxmox_backup_server_status_directory: /var/log/data-protection

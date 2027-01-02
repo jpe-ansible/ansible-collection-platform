@@ -185,6 +185,13 @@ argument_specs:
         description:
           - Name of the API token the role mints under the backup user when PBS
             has none; PBS returns its secret only at creation.
+      proxmox_backup_server_metrics_openbao_path:
+        type: str
+        default: ""
+        description:
+          - KV v2 path under the mount for the read-only token
+            C(exporter@pbs!metrics); the role creates no such identity while
+            this is empty.
       proxmox_backup_server_status_directory:
         type: path
         default: /var/log/data-protection

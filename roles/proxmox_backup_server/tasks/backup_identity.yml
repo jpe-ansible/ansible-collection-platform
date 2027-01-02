@@ -102,10 +102,10 @@
       - (proxmox_backup_server_bao_data.get('PBS_TOKEN_ID', '')
          == proxmox_backup_server_token_current.get('tokenid', ''))
     fail_msg: >-
-      Token pve-backup@pbs!pve exists in PBS, but its matching PBS_TOKEN_SECRET
+      Token {{ proxmox_backup_server_token_current.tokenid }} exists in PBS, but its matching PBS_TOKEN_SECRET
       and token ID are not present in the secret store. Rotate it with
-      `proxmox-backup-manager user delete-token pve-backup@pbs pve`, then
-      re-converge.
+      `proxmox-backup-manager user delete-token {{ proxmox_backup_server_backup_user_id }}
+      {{ proxmox_backup_server_backup_token_name }}`, then re-converge.
   when: proxmox_backup_server_token_current | length > 0
 
 - name: Generate the PVE API token only when it is absent
@@ -191,13 +191,17 @@
   changed_when: false
   check_mode: false
 
-- name: Ensure both the user and token have DatastoreBackup permission
+- name: Ensure both the user and token have each permission
   ansible.builtin.include_tasks: backup_identity_acl.yml
-  loop:
-    - "{{ proxmox_backup_server_backup_user_id }}"
-    - "{{ proxmox_backup_server_pve_auth_id }}"
+  loop: >-
+    {{ [proxmox_backup_server_backup_user_id, proxmox_backup_server_pve_auth_id]
+       | product(proxmox_backup_server_identity_acls) | list }}
   loop_control:
-    loop_var: proxmox_backup_server_acl_auth_id
+    loop_var: proxmox_backup_server_acl_grant
+  vars:
+    proxmox_backup_server_acl_auth_id: "{{ proxmox_backup_server_acl_grant.0 }}"
+    proxmox_backup_server_acl_path: "{{ proxmox_backup_server_acl_grant.1.path }}"
+    proxmox_backup_server_acl_role: "{{ proxmox_backup_server_acl_grant.1.role }}"
 
 - name: Read the PBS certificate fingerprint
   ansible.builtin.command:
