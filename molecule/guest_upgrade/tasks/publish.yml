@@ -23,6 +23,15 @@
         systemctl daemon-reload
         systemctl enable demo.service
         systemctl restart demo.service || true
+        {% if demo_version == 3 %}
+        # A started timer that loses its files, as when a new package version drops it. systemd marks it failed.
+        printf '[Service]\nType=oneshot\nExecStart=/bin/true\n' > /run/systemd/system/dropped.service
+        printf '[Timer]\nOnActiveSec=1h\n' > /run/systemd/system/dropped.timer
+        systemctl daemon-reload
+        systemctl start dropped.timer
+        rm /run/systemd/system/dropped.service /run/systemd/system/dropped.timer
+        systemctl daemon-reload
+        {% endif %}
     - path: etc/demo.conf
       content: |
         packaged {{ demo_version }}

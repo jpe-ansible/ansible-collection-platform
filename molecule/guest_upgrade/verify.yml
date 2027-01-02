@@ -56,3 +56,12 @@
             that:
               - "'no longer listening 0.0.0.0:8099' in ansible_failed_result.msg"
               - "'failed demo.service' in ansible_failed_result.msg"
+              - "'dropped.timer' not in ansible_failed_result.msg"
+
+    - name: Require the dropped timer among the failed units, so that the role really skipped it
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          systemctl list-units --state=failed --plain --no-legend | grep '^dropped\.timer '
+        executable: /bin/bash
+      changed_when: false
