@@ -39,6 +39,13 @@ argument_specs:
         type: dict
         default: {}
         description: "Map each local login to the list of principals authorized to use it."
+      ssh_ca_trust_allow_users:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          Logins of the AllowUsers directive; an empty list sets no directive.
+          Outside a container the list must name ansible_user.
       ssh_ca_trust_manage_lxc:
         type: bool
         default: true

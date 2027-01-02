@@ -1,6 +1,13 @@
 ---
 - name: Reload sshd
   ansible.builtin.service:
-    name: ssh
+    name: "{{ ssh_ca_trust_service }}"
     state: reloaded
-  when: ansible_facts.virtualization_type != 'docker'
+  vars:
+    ssh_ca_trust_service: "{{ 'sshd' if ansible_facts.distribution == 'NixOS' else 'ssh' }}"
+  when:
+    - ansible_facts.virtualization_type != 'docker'
+    # `reloaded` starts a stopped service, and a container may keep sshd stopped.
+    - >-
+      ansible_facts.virtualization_type != 'lxc'
+      or ansible_facts.services[ssh_ca_trust_service ~ '.service'].state | default('') == 'running'

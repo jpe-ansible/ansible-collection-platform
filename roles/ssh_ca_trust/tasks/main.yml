@@ -1,61 +1,13 @@
 ---
-
-- name: Assert the pinned CA fingerprint and OpenBao address are present
-  ansible.builtin.assert:
-    that:
-      - ssh_ca_trust_ca_fingerprint | length > 0
-      - ssh_ca_trust_bao_addr | trim | length > 0
-      - ssh_ca_trust_rollout_enabled | bool
-      - ssh_ca_trust_mount | trim | length > 0
-      - ssh_ca_trust_principals | length > 0
-      - not ssh_ca_trust_manage_vms or ssh_ca_trust_vm_principals | length > 0
-      - not ssh_ca_trust_manage_lxc or ssh_ca_trust_lxc_principals | length > 0
-      - not ssh_ca_trust_manage_lxc or ssh_ca_trust_lxc_exec_timeout | int > 0
-      - >-
-        not ssh_ca_trust_manage_lxc or
-        (ssh_ca_trust_host_admin_user is match('^[a-z_][a-z0-9_-]*\\Z')
-         and ssh_ca_trust_host_admin_user not in ssh_ca_trust_lxc_principals
-         and ssh_ca_trust_host_admin_user != 'root')
-      - >-
-        not ssh_ca_trust_manage_lxc or not ssh_ca_trust_host_admin_guest_tags or
-        (ssh_ca_trust_host_admin_principals | length > 0 and containers_from_tofu | default({}) | length > 0)
-      - >-
-        not ssh_ca_trust_host_cert_enabled or
-        (ssh_ca_trust_host_cert_domain | trim | length > 0 and ssh_ca_trust_host_cert_role | trim | length > 0
-         and ssh_ca_trust_host_cert_fqdn | trim | length > 0 and ssh_ca_trust_host_cert_bao_token | length > 0
-         and ssh_ca_trust_host_cert_renew_before is match('^[0-9]+d\\Z'))
-    fail_msg: Provide the pinned authority, enabled login maps and any signing inputs before rolling out trust.
-  no_log: true
-  when: ssh_ca_trust_enabled | bool
-  tags: [ssh_ca_trust]
-
-- name: Validate each managed login and its list of principals
-  ansible.builtin.assert:
-    that:
-      - item.key is match('^[a-z_][a-z0-9_-]*\\Z')
-      - item.value is sequence and item.value is not string and item.value is not mapping
-      - item.value | length > 0
-      - item.value | reject('match', '^[^ ,\\s]+\\Z') | list | length == 0
-  loop: >-
-    {{ (ssh_ca_trust_principals | dict2items)
-       + (ssh_ca_trust_lxc_principals | dict2items if ssh_ca_trust_manage_lxc else [])
-       + (ssh_ca_trust_vm_principals | dict2items if ssh_ca_trust_manage_vms else [])
-       + ([{'key': ssh_ca_trust_host_admin_user, 'value': ssh_ca_trust_host_admin_principals}]
-          if ssh_ca_trust_manage_lxc and ssh_ca_trust_host_admin_guest_tags else []) }}
-  when: ssh_ca_trust_enabled | bool
-  tags: [ssh_ca_trust]
-
-- name: Require a pinned authority when the rollout is on
-  ansible.builtin.assert:
-    that: ssh_ca_trust_ca_fingerprint | length > 0
-    fail_msg: The rollout is on without a pinned CA fingerprint, so this host would keep its present trust.
-  when: ssh_ca_trust_rollout_enabled | bool
+- name: Validate the input before any change
+  ansible.builtin.import_tasks: validate.yml
   tags: [ssh_ca_trust]
 
 - name: Assert the host clock is NTP-synchronized
   when:
     - ssh_ca_trust_enabled | bool
-    - ansible_facts['virtualization_type'] != 'docker'
+    # A container shares the clock of its node.
+    - ansible_facts['virtualization_type'] not in ['docker', 'lxc']
   tags: [ssh_ca_trust]
   block:
     - name: Wait for the host clock to report NTP synchronization
@@ -92,7 +44,8 @@
   failed_when: ssh_ca_trust_static_keys.stdout | int < 1
   when:
     - ssh_ca_trust_enabled | bool
-    - ansible_facts.virtualization_type != 'docker'
+    # The node can always enter its containers.
+    - ansible_facts.virtualization_type not in ['docker', 'lxc']
   tags: [ssh_ca_trust]
 
 - name: Fetch the CA public key from OpenBao
@@ -100,6 +53,9 @@
     url: "{{ ssh_ca_trust_bao_addr }}/v1/{{ ssh_ca_trust_mount }}/public_key"
     return_content: true
     follow_redirects: all
+    use_proxy: false
+  delegate_to: localhost
+  become: false
   register: ssh_ca_trust_fetched
   check_mode: false
   when: ssh_ca_trust_enabled | bool
@@ -112,6 +68,8 @@
       set -o pipefail;
       ssh-keygen -l -f /dev/stdin | awk '{print $2}'
     stdin: "{{ ssh_ca_trust_fetched.content | trim }}"
+  delegate_to: localhost
+  become: false
   register: ssh_ca_trust_fetched_fp
   changed_when: false
   check_mode: false
@@ -130,6 +88,17 @@
   when: ssh_ca_trust_enabled | bool
   tags: [ssh_ca_trust]
 
+# A container without an SSH server may not have /etc/ssh yet.
+- name: Create the principals directory
+  ansible.builtin.file:
+    path: "{{ ssh_ca_trust_principals_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ssh_ca_trust_enabled | bool
+  tags: [ssh_ca_trust]
+
 - name: Write the trusted CA keys file
   ansible.builtin.copy:
     dest: "{{ ssh_ca_trust_ca_file }}"
@@ -142,16 +111,6 @@
     mode: "0644"
   when: ssh_ca_trust_enabled | bool
   notify: Reload sshd
-  tags: [ssh_ca_trust]
-
-- name: Create the principals directory
-  ansible.builtin.file:
-    path: "{{ ssh_ca_trust_principals_dir }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  when: ssh_ca_trust_enabled | bool
   tags: [ssh_ca_trust]
 
 - name: Write the per-user principals files
@@ -169,6 +128,13 @@
     label: "{{ item.key }}: {{ item.value | join(', ') }}"
   when: ssh_ca_trust_enabled | bool
   notify: Reload sshd
+  tags: [ssh_ca_trust]
+
+- name: Prepare the SSH server of a container
+  ansible.builtin.import_tasks: container.yml
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ansible_facts.virtualization_type == 'lxc'
   tags: [ssh_ca_trust]
 
 - name: Issue and install this host's SSH host certificate
@@ -189,6 +155,7 @@
     - ssh_ca_trust_enabled | bool
     - ssh_ca_trust_kex_enabled | bool
     - ansible_facts.virtualization_type != 'docker'
+    - not (ansible_check_mode and ssh_ca_trust_server is changed)
   tags: [ssh_ca_trust]
 
 - name: Compute the supported KEX subset in preferred order
@@ -220,6 +187,7 @@
     - ssh_ca_trust_enabled | bool
     - ssh_ca_trust_kex_enabled | bool
     - ansible_facts.virtualization_type != 'docker'
+    - not (ansible_check_mode and ssh_ca_trust_server is changed)
   tags: [ssh_ca_trust]
 
 - name: Install the sshd CA drop-in
@@ -238,6 +206,9 @@
       {% endif %}
       Ciphers -aes128-*,aes192-*
       MACs -hmac-sha1*,hmac-sha2-256*,umac-*
+      {% if ssh_ca_trust_allow_users | length > 0 %}
+      AllowUsers {{ ssh_ca_trust_allow_users | join(' ') }}
+      {% endif %}
     owner: root
     group: root
     mode: "0644"
@@ -245,6 +216,8 @@
   when:
     - ssh_ca_trust_enabled | bool
     - ansible_facts.virtualization_type != 'docker'
+    # Nix declares the sshd configuration.
+    - ansible_facts.distribution != 'NixOS'
   notify: Reload sshd
   tags: [ssh_ca_trust]
 
@@ -257,15 +230,18 @@
   when:
     - ssh_ca_trust_enabled | bool
     - ansible_facts.virtualization_type != 'docker'
+    - not (ansible_check_mode and (ssh_ca_trust_server is changed or ssh_ca_trust_runtime_directory is changed))
   tags: [ssh_ca_trust]
 
 - name: Assert the effective sshd config trusts the CA, principals map, key-only sign-in, KEX order, and strong ciphers
   ansible.builtin.assert:
     that:
-      - ("trustedusercakeys " ~ ssh_ca_trust_ca_file) in ssh_ca_trust_effective.stdout
-      - ("authorizedprincipalsfile " ~ ssh_ca_trust_principals_dir ~ "/%u") in ssh_ca_trust_effective.stdout
+      - ansible_check_mode or ("trustedusercakeys " ~ ssh_ca_trust_ca_file) in ssh_ca_trust_effective.stdout
       - >-
-        (not (ssh_ca_trust_host_cert_enabled | bool))
+        ansible_check_mode
+        or ("authorizedprincipalsfile " ~ ssh_ca_trust_principals_dir ~ "/%u") in ssh_ca_trust_effective.stdout
+      - >-
+        ansible_check_mode or (not (ssh_ca_trust_host_cert_enabled | bool))
         or (("hostcertificate " ~ ssh_ca_trust_host_cert_path) in ssh_ca_trust_effective.stdout)
       - ansible_check_mode or 'passwordauthentication no' in ssh_ca_trust_effective.stdout_lines
       - ansible_check_mode or 'kbdinteractiveauthentication no' in ssh_ca_trust_effective.stdout_lines
@@ -277,16 +253,74 @@
         or ansible_check_mode
         or (("kexalgorithms " ~ (ssh_ca_trust_kex_subset | join(',')))
             in ssh_ca_trust_effective.stdout_lines)
+      - ssh_ca_trust_effective.stdout is not search('(?m)^forcecommand (?!none$)')
+      - >-
+        ansible_check_mode or ssh_ca_trust_allow_users | length == 0
+        or (ssh_ca_trust_effective.stdout_lines | select('match', 'allowusers ') | sort)
+           == (ssh_ca_trust_allow_users | unique | map('regex_replace', '^', 'allowusers ') | sort)
     fail_msg: >-
       sshd -T does not show the CA trust or key-only sign-in directives
       (PasswordAuthentication no, KbdInteractiveAuthentication no) — another
       config fragment is overriding the drop-in. Effective config must win
       before certs work and password sign-in stays disabled. With KEX enabled
       outside check mode, the complete effective allow-list must equal the
-      supported subset in preferred order.
+      supported subset in preferred order. No ForceCommand may be set, and
+      AllowUsers must name exactly the declared logins.
   when:
     - ssh_ca_trust_enabled | bool
     - ansible_facts.virtualization_type != 'docker'
+    - ansible_facts.distribution != 'NixOS'
+    - not (ansible_check_mode and (ssh_ca_trust_server is changed or ssh_ca_trust_runtime_directory is changed))
+  tags: [ssh_ca_trust]
+
+- name: Start the SSH server that this role installed
+  ansible.builtin.service:
+    name: ssh
+    state: started
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ssh_ca_trust_server is changed
+    - not ansible_check_mode
+  tags: [ssh_ca_trust]
+
+- name: Read the service states of a container
+  ansible.builtin.service_facts:
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ansible_facts.virtualization_type == 'lxc'
+  tags: [ssh_ca_trust]
+
+# A later task that fails would skip the reload, and the next run would see no changed file.
+- name: Load the proven configuration now
+  ansible.builtin.meta: flush_handlers
+  tags: [ssh_ca_trust]
+
+- name: Report a container without a running SSH service
+  ansible.builtin.debug:
+    msg: No SSH service runs in this container, and the role starts none. A socket unit may start it on a connection.
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ansible_facts.virtualization_type == 'lxc'
+    - >-
+      ansible_facts.services.values() | selectattr('name', 'in', ['ssh.service', 'sshd.service'])
+      | selectattr('state', 'equalto', 'running') | list | length == 0
+  tags: [ssh_ca_trust]
+
+- name: Report a NixOS container whose sshd does not use the trust yet
+  ansible.builtin.debug:
+    msg: The trust files are in place, but the Nix configuration of sshd does not use them or names other logins.
+  when:
+    - ssh_ca_trust_enabled | bool
+    - ansible_facts.distribution == 'NixOS'
+    - not (ansible_check_mode and (ssh_ca_trust_server is changed or ssh_ca_trust_runtime_directory is changed))
+    - >-
+      ['trustedusercakeys ' ~ ssh_ca_trust_ca_file,
+       'authorizedprincipalsfile ' ~ ssh_ca_trust_principals_dir ~ '/%u',
+       'passwordauthentication no', 'kbdinteractiveauthentication no', 'forcecommand none']
+      | difference(ssh_ca_trust_effective.stdout_lines) | length > 0
+      or (ssh_ca_trust_allow_users | length > 0
+          and (ssh_ca_trust_effective.stdout_lines | select('match', 'allowusers ') | sort)
+              != (ssh_ca_trust_allow_users | unique | map('regex_replace', '^', 'allowusers ') | sort))
   tags: [ssh_ca_trust]
 
 - name: Prefer ChaCha20 for migration and replication between the nodes
@@ -298,7 +332,7 @@
     line: Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes256-ctr
   when:
     - ssh_ca_trust_enabled | bool
-    - ansible_facts.virtualization_type != 'docker'
+    - ansible_facts.virtualization_type not in ['docker', 'lxc']
     - ssh_ca_trust_manage_lxc or ssh_ca_trust_manage_vms or ansible_user | default('root') == 'root'
   tags: [ssh_ca_trust]
 

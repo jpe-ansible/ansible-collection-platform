@@ -1,0 +1,29 @@
+---
+- name: Install the SSH server without starting it
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+    # Debian would start it at once, with password sign-in on.
+    policy_rc_d: 101
+  register: ssh_ca_trust_server
+  when: ansible_facts.distribution != 'NixOS'
+
+# sshd refuses to print its configuration without this directory, and a stopped sshd has none.
+- name: Create the runtime directory of the SSH server
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: ssh_ca_trust_runtime_directory
+
+- name: Remove the principals of a host admin that this container does not grant
+  ansible.builtin.file:
+    path: "{{ ssh_ca_trust_principals_dir }}/{{ ssh_ca_trust_host_admin_user }}"
+    state: absent
+  when:
+    - ssh_ca_trust_host_admin_user | length > 0
+    - ssh_ca_trust_host_admin_user not in ssh_ca_trust_principals
