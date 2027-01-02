@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.1...v0.34.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ntp:** report no change for the staging file ([#186](https://github.com/jpe-ansible/ansible-collection-platform/issues/186)) ([c09ca28](https://github.com/jpe-ansible/ansible-collection-platform/commit/c09ca28b7e89292c999ea1ff8c90225f2081397a))
+* **postgres:** report no change for the staged exporter package ([#187](https://github.com/jpe-ansible/ansible-collection-platform/issues/187)) ([c194224](https://github.com/jpe-ansible/ansible-collection-platform/commit/c194224f1c2120531d79a8112af646709ad3831f))
+
 ## [0.34.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.0...v0.34.1) (2027-01-02)
 
 
