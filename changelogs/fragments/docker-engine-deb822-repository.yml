@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - docker_engine - declare the Docker package source as a deb822 repository file instead
+    of a one-line apt source.
