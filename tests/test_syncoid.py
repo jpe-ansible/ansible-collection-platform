@@ -52,7 +52,7 @@ def test_only_named_objects_in_the_selected_pool(action, path):
     (["tank/object", "rpool/data"], "tank/object/volume", False),
     (["tank2/object"], "tank2/object/volume", False),
     (["tank/object", "tank"], "tank/guests/volume", False),
-    ([], "tank/object/volume", False),
+    ([], "/volume", False),
 ])
 def test_retires_only_named_datasets_below_a_declared_root(roots, path, allowed):
     rules = tasks("retired_datasets")[0]["ansible.builtin.assert"]["that"]

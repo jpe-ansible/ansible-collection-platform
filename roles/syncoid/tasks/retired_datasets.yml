@@ -4,6 +4,7 @@
   ansible.builtin.assert:
     that:
       - syncoid_replica_pool is match('^[A-Za-z][A-Za-z0-9_.:-]*\\Z')
+      - syncoid_retired_dataset_roots | length > 0
       - >-
         syncoid_retired_dataset_roots
         | reject('match', '^' ~ (syncoid_replica_pool | regex_escape) ~ '/[A-Za-z0-9_./:-]+\\Z') | length == 0
