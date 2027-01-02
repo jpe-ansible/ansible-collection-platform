@@ -86,6 +86,7 @@
       - curl
       - gnupg
       - lsb-release
+      - python3-debian    # deb822_repository reads sources through this library
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -113,13 +114,18 @@
   when: docker_engine_installed.rc | default(1) != 0
 
 - name: Add Docker repository
-  ansible.builtin.apt_repository:
-    repo: >-
-      deb [arch={{ docker_engine_arch }} signed-by=/etc/apt/keyrings/docker.asc]
-      https://download.docker.com/linux/{{ docker_engine_distro }}
-      {{ ansible_facts['distribution_release'] }} stable
+  ansible.builtin.deb822_repository:
+    name: docker
+    uris:
+      - https://download.docker.com/linux/{{ docker_engine_distro }}
+    suites:
+      - "{{ ansible_facts['distribution_release'] }}"
+    components:
+      - stable
+    architectures:
+      - "{{ docker_engine_arch }}"
+    signed_by: /etc/apt/keyrings/docker.asc
     state: present
-    filename: docker
   register: docker_engine_repository
   when: docker_engine_installed.rc | default(1) != 0
 
