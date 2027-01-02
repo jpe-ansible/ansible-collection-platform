@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.33.0...v0.34.0) (2027-01-02)
+
+
+### Features
+
+* **proxmox_backup_server:** create a read-only metrics identity ([#181](https://github.com/jpe-ansible/ansible-collection-platform/issues/181)) ([d9cb9c2](https://github.com/jpe-ansible/ansible-collection-platform/commit/d9cb9c2892f393ab24d6280ce2d4abe6d7cf43a8))
+
 ## [0.33.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.3...v0.33.0) (2027-01-02)
 
 
