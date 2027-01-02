@@ -39,3 +39,9 @@ The full variable set and defaults are split across [defaults/main](defaults/mai
   roles:
     - jacobpevans.platform.object_storage
 ```
+
+## Tags
+
+| Tag | Runs |
+| --- | --- |
+| `object_storage_iam` | Only the bucket-scoped credentials. `--skip-tags object_storage_iam` runs everything else. |
