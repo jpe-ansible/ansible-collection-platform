@@ -290,6 +290,11 @@
     - ansible_facts.virtualization_type == 'lxc'
   tags: [ssh_ca_trust]
 
+# A later task that fails would skip the reload, and the next run would see no changed file.
+- name: Load the proven configuration now
+  ansible.builtin.meta: flush_handlers
+  tags: [ssh_ca_trust]
+
 - name: Report a container without a running SSH service
   ansible.builtin.debug:
     msg: No SSH service runs in this container, and the role starts none. A socket unit may start it on a connection.

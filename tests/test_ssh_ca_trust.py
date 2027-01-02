@@ -81,7 +81,8 @@ def test_a_new_ssh_server_starts_only_after_its_configuration_is_proven():
     install = tasks("container")[0]["ansible.builtin.apt"]
     order = [next(i for i, t in enumerate(TASKS) if t["name"].startswith(prefix))
              for prefix in ("Verify the fetched", "Write the per-user", "Prepare the SSH server", "Install the sshd CA",
-                            "Assert the effective sshd", "Start the SSH server")]
+                            "Assert the effective sshd", "Start the SSH server", "Read the service states",
+                            "Load the proven configuration")]
     assert install["policy_rc_d"] == 101 and order == sorted(order)
 
 

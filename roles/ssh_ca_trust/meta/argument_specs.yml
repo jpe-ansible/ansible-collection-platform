@@ -43,7 +43,9 @@ argument_specs:
         type: list
         elements: str
         default: []
-        description: "Logins of the AllowUsers directive; an empty list sets no directive."
+        description: >-
+          Logins of the AllowUsers directive; an empty list sets no directive.
+          Outside a container the list must name ansible_user.
       ssh_ca_trust_manage_lxc:
         type: bool
         default: true
