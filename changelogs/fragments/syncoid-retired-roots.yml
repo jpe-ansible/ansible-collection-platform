@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - syncoid role - Add ``syncoid_retired_dataset_roots`` to name the parents below which datasets may be retired.

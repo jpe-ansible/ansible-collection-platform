@@ -36,6 +36,8 @@ syncoid_restore_check_wants: "{{ syncoid_enabled | bool
   and (syncoid_restore_check_dataset | default('') | length > 0) }}"
 
 syncoid_retired_replica_datasets: []
+# Every root must start with <syncoid_replica_pool>/.
+syncoid_retired_dataset_roots: ["{{ syncoid_replica_pool }}/replica"]
 
 syncoid_retired_replica_snapshots: []
 
