@@ -2,6 +2,7 @@
 - name: Install the SSH server without starting it
   ansible.builtin.apt:
     name: openssh-server
+    state: present
     update_cache: true
     cache_valid_time: 86400
     # Debian would start it at once, with password sign-in on.

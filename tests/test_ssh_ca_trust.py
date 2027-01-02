@@ -173,3 +173,24 @@ def test_a_reload_never_starts_sshd_in_a_container(kind, distribution, state, re
              "services": {f"{service}.service": {"state": state}} if state else {}}
     assert evaluate(reload["when"], ansible_facts=facts,
                     ssh_ca_trust_service=trust_as_template(reload["vars"]["ssh_ca_trust_service"])) == reloads
+
+
+@pytest.mark.parametrize("services, reported", [
+    ({}, True), ({"ssh.service": "stopped"}, True), ({"ssh.service": "running"}, False),
+    ({"sshd.service": "running"}, False), ({"cron.service": "running"}, True),
+])
+def test_a_container_without_a_running_ssh_service_is_reported(services, reported):
+    report = next(t for t in TASKS if t["name"] == "Report a container without a running SSH service")
+    facts = {"virtualization_type": "lxc",
+             "services": {name: {"name": name, "state": state} for name, state in services.items()}}
+    assert evaluate(report["when"], ssh_ca_trust_enabled=True, ansible_facts=facts) == reported
+
+
+@pytest.mark.parametrize("check_mode, installed_now, reads", [(True, True, False), (True, False, True), (False, True, True)])
+def test_a_check_run_reads_no_kex_from_an_absent_client(check_mode, installed_now, reads):
+    kex = [t for t in TASKS if t["name"].startswith(("Read the KEX", "Assert the supported KEX"))]
+    assert len(kex) == 2
+    for task in kex:
+        assert evaluate(task["when"], ssh_ca_trust_enabled=True, ssh_ca_trust_kex_enabled=True,
+                        ansible_facts={"virtualization_type": "lxc"}, ansible_check_mode=check_mode,
+                        ssh_ca_trust_server={"changed": installed_now}) == reads

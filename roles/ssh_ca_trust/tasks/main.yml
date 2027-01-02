@@ -155,6 +155,7 @@
     - ssh_ca_trust_enabled | bool
     - ssh_ca_trust_kex_enabled | bool
     - ansible_facts.virtualization_type != 'docker'
+    - not (ansible_check_mode and ssh_ca_trust_server is changed)
   tags: [ssh_ca_trust]
 
 - name: Compute the supported KEX subset in preferred order
@@ -186,6 +187,7 @@
     - ssh_ca_trust_enabled | bool
     - ssh_ca_trust_kex_enabled | bool
     - ansible_facts.virtualization_type != 'docker'
+    - not (ansible_check_mode and ssh_ca_trust_server is changed)
   tags: [ssh_ca_trust]
 
 - name: Install the sshd CA drop-in
@@ -288,9 +290,9 @@
     - ansible_facts.virtualization_type == 'lxc'
   tags: [ssh_ca_trust]
 
-- name: Report a container whose SSH server does not run
+- name: Report a container without a running SSH service
   ansible.builtin.debug:
-    msg: The SSH server of this container is stopped. The role leaves it stopped.
+    msg: No SSH service runs in this container, and the role starts none. A socket unit may start it on a connection.
   when:
     - ssh_ca_trust_enabled | bool
     - ansible_facts.virtualization_type == 'lxc'
