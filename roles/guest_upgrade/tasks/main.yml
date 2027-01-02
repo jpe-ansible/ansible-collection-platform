@@ -30,7 +30,7 @@
 # Its own step, so that the install is short. The apt module cannot only download.
 - name: Download the packages
   ansible.builtin.command:
-    argv: [apt-get, --assume-yes, --download-only, dist-upgrade]
+    argv: [apt-get, --assume-yes, --download-only, --no-remove, dist-upgrade]
   changed_when: false
 
 # Detached, so the install finishes when the job is cut; the cut job stays red, and the next run fails while apt holds
@@ -39,6 +39,8 @@
 - name: Upgrade the packages
   ansible.builtin.apt:
     upgrade: dist
+    # apt-get gets --no-remove: an upgrade that would remove a package fails, also in a check run.
+    fail_on_autoremove: true
   environment:
     NEEDRESTART_SUSPEND: "1"
   async: 3600

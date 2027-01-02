@@ -5,8 +5,8 @@ Upgrade the packages of a Debian guest and check that it still serves.
 `apt` does the upgrade and `needrestart` restarts the services that run replaced
 files. The role also refreshes the package lists, switches the daily timer of
 `unattended-upgrades` off, and compares failed units, listening TCP ports and
-running containers before and after. The upgrade runs detached: when the job is
-cut, the packages still finish.
+running containers before and after. An upgrade that would remove a package
+fails. The upgrade runs detached: when the job is cut, the packages still finish.
 
 Every configured package source counts. A changed settings file stays as it is.
 To keep a package on its version, pin it, for example with
