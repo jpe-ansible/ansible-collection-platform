@@ -41,6 +41,7 @@
   tags:
     - ntp
   block:
+    # chrony does not read the staging file; the copy below reports a change of its configuration.
     - name: Render the chrony configuration to a staging file
       ansible.builtin.template:
         src: chrony.conf.j2
@@ -49,6 +50,7 @@
         group: root
         mode: "0644"
       check_mode: false
+      changed_when: false
 
     - name: Validate the staged chrony configuration
       ansible.builtin.command: "chronyd -p -f {{ ntp_staged_config }}"

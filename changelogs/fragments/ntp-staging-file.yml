@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - ntp - Report no change for the staging file, which chrony does not read.
