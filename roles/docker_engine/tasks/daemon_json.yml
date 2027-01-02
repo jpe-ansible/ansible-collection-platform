@@ -17,6 +17,34 @@
     group: root
     mode: "0755"
 
+# A daemon moved to another image store starts with an empty one, so a host that
+# holds containers or images keeps the store it runs.
+- name: Read the image store the Docker daemon uses
+  ansible.builtin.command:
+    argv:
+      - docker
+      - info
+      - --format
+      - "{{ '{{' }}json .{{ '}}' }}"
+  register: docker_engine_daemon_info
+  changed_when: false
+  check_mode: false
+  # 2: Docker is not installed, so there is no image store yet.
+  failed_when: docker_engine_daemon_info.rc not in [0, 2]
+
+- name: Keep the image store that holds containers or images
+  vars:
+    docker_engine_daemon_info_data: "{{ docker_engine_daemon_info.stdout | from_json }}"
+  ansible.builtin.set_fact:
+    docker_engine_daemon_json_storage: >-
+      {{ {'features': {'containerd-snapshotter': true}}
+         if ['driver-type', 'io.containerd.snapshotter.v1'] in docker_engine_daemon_info_data.DriverStatus
+         else {'storage-driver': docker_engine_daemon_info_data.Driver,
+               'features': {'containerd-snapshotter': false}} }}
+  when:
+    - docker_engine_daemon_info.rc == 0
+    - docker_engine_daemon_info_data.Containers + docker_engine_daemon_info_data.Images > 0
+
 - name: Configure Docker daemon JSON
   ansible.builtin.copy:
     dest: "{{ docker_engine_daemon_json_path }}"

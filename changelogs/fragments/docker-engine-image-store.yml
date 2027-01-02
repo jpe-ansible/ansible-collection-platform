@@ -1,0 +1,4 @@
+---
+bugfixes:
+  - docker_engine - keep the image store of a daemon that already holds
+    containers or images, so rendering the daemon configuration never hides them.

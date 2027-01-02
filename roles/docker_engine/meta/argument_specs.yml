@@ -76,6 +76,8 @@ argument_specs:
           - Storage fragment the daemon settings build on; pins the
             configured storage driver and keeps the containerd snapshotter
             off.
+          - A daemon that already holds containers or images keeps the image
+            store it runs instead.
       docker_engine_daemon_json_storage_config:
         type: dict
         description:
