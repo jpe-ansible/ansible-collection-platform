@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.5...v0.35.0) (2027-01-02)
+
+
+### Features
+
+* **docker_engine:** declare the Docker package source with deb822_repository ([#195](https://github.com/jpe-ansible/ansible-collection-platform/issues/195)) ([bae921e](https://github.com/jpe-ansible/ansible-collection-platform/commit/bae921e4af537c788c8906aa94e04cf762b8a1b9))
+
 ## [0.34.5](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.4...v0.34.5) (2027-01-02)
 
 
