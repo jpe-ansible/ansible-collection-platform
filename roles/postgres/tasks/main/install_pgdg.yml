@@ -13,6 +13,7 @@
       - rsync              # standby node pulls the backup dir (postgres_standby)
     state: present
     update_cache: true
+    cache_valid_time: 3600
 
 # The key is staged on the controller because the LXC is firewalled
 # outbound-internal-only (same pattern as the openbao role's artifact staging);

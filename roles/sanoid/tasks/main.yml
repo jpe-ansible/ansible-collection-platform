@@ -135,6 +135,7 @@
     name: "{{ sanoid_package }}"
     state: present
     update_cache: true
+    cache_valid_time: 3600
   when:
     - sanoid_enabled
     - ansible_facts.virtualization_type != 'docker'

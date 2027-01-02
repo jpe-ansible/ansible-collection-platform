@@ -19,6 +19,7 @@
       - tzdata
     state: present
     update_cache: true
+    cache_valid_time: 3600
   register: ntp_chrony_install
   tags:
     - ntp

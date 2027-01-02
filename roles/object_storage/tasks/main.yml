@@ -14,6 +14,7 @@
       - awscli
     state: present
     update_cache: true
+    cache_valid_time: 3600
 
 # Phase 2: Create system user
 - name: Create object-storage system group

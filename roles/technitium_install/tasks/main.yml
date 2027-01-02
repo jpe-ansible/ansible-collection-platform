@@ -61,6 +61,7 @@
       - libicu-dev
     state: present
     update_cache: true
+    cache_valid_time: 3600
 
 - name: Register the Microsoft package repository (.NET runtime source)
   # The config .deb installs the apt source list + signing key; this

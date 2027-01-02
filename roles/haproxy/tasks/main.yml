@@ -5,6 +5,7 @@
     name: "{{ haproxy_package_name }}"
     state: present
     update_cache: true
+    cache_valid_time: 3600
   register: haproxy_package_install
 
 - name: Install Nginx packages
