@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.2...v0.34.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **guest_upgrade:** skip failed timers whose file is gone ([#189](https://github.com/jpe-ansible/ansible-collection-platform/issues/189)) ([757e9ac](https://github.com/jpe-ansible/ansible-collection-platform/commit/757e9acc49b571a8281d7e3969dfc073c18f2352))
+
 ## [0.34.2](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.1...v0.34.2) (2027-01-02)
 
 
