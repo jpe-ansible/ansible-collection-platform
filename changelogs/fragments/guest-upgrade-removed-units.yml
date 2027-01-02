@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - guest_upgrade role - a failed unit whose file is gone after the upgrade no longer fails the run.

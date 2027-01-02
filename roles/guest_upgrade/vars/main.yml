@@ -1,6 +1,6 @@
 ---
 guest_upgrade_state_command: |
   set -euo pipefail
-  systemctl list-units --state=failed --plain --no-legend | awk '{print "failed " $1}'
+  systemctl list-units --state=failed --plain --no-legend | awk '$2 != "not-found" {print "failed " $1}'
   ss -Hltn | awk '{print "listening " $4}' | sort -u
   if command -v docker >/dev/null; then docker ps --format 'running {% raw %}{{.Names}}{% endraw %}'; fi

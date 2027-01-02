@@ -56,3 +56,4 @@
             that:
               - "'no longer listening 0.0.0.0:8099' in ansible_failed_result.msg"
               - "'failed demo.service' in ansible_failed_result.msg"
+              - "'dropped.service' not in ansible_failed_result.msg"

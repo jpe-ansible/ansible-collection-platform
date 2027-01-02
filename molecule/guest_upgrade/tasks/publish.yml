@@ -23,6 +23,14 @@
         systemctl daemon-reload
         systemctl enable demo.service
         systemctl restart demo.service || true
+        {% if demo_version == 3 %}
+        # A failed unit whose file is gone, as when a new version drops a unit that systemd has loaded.
+        printf '[Service]\nType=oneshot\nExecStart=/bin/false\n' > /run/systemd/system/dropped.service
+        systemctl daemon-reload
+        systemctl start dropped.service || true
+        rm /run/systemd/system/dropped.service
+        systemctl daemon-reload
+        {% endif %}
     - path: etc/demo.conf
       content: |
         packaged {{ demo_version }}
