@@ -88,6 +88,7 @@
       - lsb-release
     state: present
     update_cache: true
+    cache_valid_time: 3600
   when: docker_engine_installed.rc | default(1) != 0
 
 - name: Create keyrings directory
@@ -227,6 +228,7 @@
       - python3-full
     state: present
     update_cache: true
+    cache_valid_time: 3600
   register: docker_engine_python_dependencies_install
   when: docker_engine_manage_venv | bool
 

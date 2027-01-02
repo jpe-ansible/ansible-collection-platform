@@ -55,6 +55,7 @@
       - "{{ postgres_ha_patroni_etcd_client_package }}"
     state: present
     update_cache: true
+    cache_valid_time: 3600
 
 - name: Ensure the Patroni config directory exists
   ansible.builtin.file:

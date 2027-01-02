@@ -61,6 +61,7 @@
           - curl
         state: present
         update_cache: true
+        cache_valid_time: 3600
       register: keepalived_install
       when: keepalived_manage_services | bool
 

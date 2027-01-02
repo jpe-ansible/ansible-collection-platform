@@ -33,6 +33,7 @@
     name: "{{ postgres_standby_packages }}"
     state: present
     update_cache: true
+    cache_valid_time: 3600
   when:
     - postgres_standby_enabled
     - ansible_facts.virtualization_type != 'docker'

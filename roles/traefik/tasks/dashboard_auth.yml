@@ -51,6 +51,7 @@
     name: apache2-utils
     state: present
     update_cache: true
+    cache_valid_time: 3600
   when: not traefik_htpasswd_stat.stat.exists
 
 # The writes run on the controller: the writer token must never reach the guest.
