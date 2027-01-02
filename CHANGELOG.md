@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.1](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.34.0...v0.34.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* read the package index once per hour in install steps ([#183](https://github.com/jpe-ansible/ansible-collection-platform/issues/183)) ([e2b796b](https://github.com/jpe-ansible/ansible-collection-platform/commit/e2b796bd6a77954d71d52e4958b8e9504a63e38d))
+
 ## [0.34.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.33.0...v0.34.0) (2027-01-02)
 
 
