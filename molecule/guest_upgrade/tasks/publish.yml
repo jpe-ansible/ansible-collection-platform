@@ -24,11 +24,12 @@
         systemctl enable demo.service
         systemctl restart demo.service || true
         {% if demo_version == 3 %}
-        # A failed unit whose file is gone, as when a new version drops a unit that systemd has loaded.
-        printf '[Service]\nType=oneshot\nExecStart=/bin/false\n' > /run/systemd/system/dropped.service
+        # A started timer that loses its files, as when a new package version drops it. systemd marks it failed.
+        printf '[Service]\nType=oneshot\nExecStart=/bin/true\n' > /run/systemd/system/dropped.service
+        printf '[Timer]\nOnActiveSec=1h\n' > /run/systemd/system/dropped.timer
         systemctl daemon-reload
-        systemctl start dropped.service || true
-        rm /run/systemd/system/dropped.service
+        systemctl start dropped.timer
+        rm /run/systemd/system/dropped.service /run/systemd/system/dropped.timer
         systemctl daemon-reload
         {% endif %}
     - path: etc/demo.conf
