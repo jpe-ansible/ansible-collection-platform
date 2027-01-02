@@ -90,6 +90,7 @@ and never prints them.
 | `proxmox_backup_server_openbao_path` | `platform/pbs/pve-nodes` | KV v2 path for the published fields |
 | `proxmox_backup_server_backup_user_id` | `pve-backup@pbs` | PBS user for Proxmox VE nodes |
 | `proxmox_backup_server_backup_token_name` | `pve` | Token name under that user |
+| `proxmox_backup_server_metrics_openbao_path` | `""` | KV v2 path for a read-only metrics token; empty creates none |
 | `proxmox_backup_server_status_directory` | `/var/log/data-protection` | Directory for the status file |
 | `proxmox_backup_server_snapshot_max_age_hours` | `26` | Newest snapshot age above which the status outcome is `fail` |
 | `proxmox_backup_server_repo_url` | vendor URL | Repository base |
@@ -146,6 +147,11 @@ role does the following:
 4. Writes four fields to the KV v2 path: `PBS_TOKEN_ID`, `PBS_TOKEN_SECRET`,
    `PBS_FINGERPRINT` and `PBS_DATASTORE`. Other fields at that path stay.
 5. Reads the four fields back and asserts they match.
+
+With `proxmox_backup_server_metrics_openbao_path` set, the role does the same for
+the token `exporter@pbs!metrics` and writes the same four fields to that path. This
+identity gets `DatastoreAudit` on `/datastore/<name>` and `Audit` on `/system/status`.
+The tag `pbs_identity` runs only these identity tasks.
 
 The fingerprint comes from `proxmox-backup-manager cert info`. The role
 asserts that it is a SHA-256 fingerprint.

@@ -1,27 +1,26 @@
 ---
-- name: Find the current PBS datastore ACL
+- name: Find the current PBS ACL
   ansible.builtin.set_fact:
     proxmox_backup_server_acl_current: >-
       {{ (proxmox_backup_server_acl_list.stdout | from_json
-          | selectattr('path', 'equalto',
-              '/datastore/' ~ proxmox_backup_server_datastore_name)
+          | selectattr('path', 'equalto', proxmox_backup_server_acl_path)
           | selectattr('ugid', 'equalto', proxmox_backup_server_acl_auth_id)
-          | selectattr('roleid', 'equalto', 'DatastoreBackup')
+          | selectattr('roleid', 'equalto', proxmox_backup_server_acl_role)
           | list | first) | default({}) }}
 
-- name: Set the PBS datastore backup ACL when it differs
+- name: Set the PBS ACL when it differs
   ansible.builtin.command:
     argv:
       - proxmox-backup-manager
       - acl
       - update
-      - "/datastore/{{ proxmox_backup_server_datastore_name }}"
-      - DatastoreBackup
+      - "{{ proxmox_backup_server_acl_path }}"
+      - "{{ proxmox_backup_server_acl_role }}"
       - --auth-id
       - "{{ proxmox_backup_server_acl_auth_id }}"
       - --propagate
       - "true"
   when: >-
-    proxmox_backup_server_acl_current.get('roleid', '') != 'DatastoreBackup'
+    proxmox_backup_server_acl_current.get('roleid', '') != proxmox_backup_server_acl_role
     or not (proxmox_backup_server_acl_current.get('propagate', false) | bool)
   changed_when: true

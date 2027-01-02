@@ -348,8 +348,33 @@
 
 - name: Configure the PVE backup identity and publish it to OpenBao
   ansible.builtin.include_tasks: backup_identity.yml
+  args:
+    apply:
+      tags: pbs_identity
+  tags: pbs_identity
+  vars:
+    proxmox_backup_server_identity_acls:
+      - {path: "/datastore/{{ proxmox_backup_server_datastore_name }}", role: DatastoreBackup}
   when:
     - proxmox_backup_server_publish_openbao | bool
+    - not ansible_check_mode
+
+# An exporter also reads the node status, which needs Audit on that path.
+- name: Configure the read-only metrics identity and publish it to OpenBao
+  ansible.builtin.include_tasks: backup_identity.yml
+  args:
+    apply:
+      tags: pbs_identity
+  tags: pbs_identity
+  vars:
+    proxmox_backup_server_openbao_path: "{{ proxmox_backup_server_metrics_openbao_path }}"
+    proxmox_backup_server_backup_user_id: exporter@pbs
+    proxmox_backup_server_backup_token_name: metrics
+    proxmox_backup_server_identity_acls:
+      - {path: "/datastore/{{ proxmox_backup_server_datastore_name }}", role: DatastoreAudit}
+      - {path: /system/status, role: Audit}
+  when:
+    - proxmox_backup_server_metrics_openbao_path | length > 0
     - not ansible_check_mode
 
 - name: Install the PBS data-protection status service
