@@ -31,8 +31,33 @@ def tasks(name):
 def test_only_named_objects_in_the_selected_pool(action, path):
     value = path + "@manual" if action == "retired_snapshots" else path
     rules = tasks(action)[0]["ansible.builtin.assert"]["that"]
-    assert evaluate(rules, item=value, syncoid_replica_pool="tank", syncoid_jobs=[]) == (path in (REPLICA, "tank/replica/source"))
-    assert not evaluate(rules, item=value, syncoid_replica_pool="", syncoid_jobs=[])
+    roots = {"syncoid_retired_dataset_roots": ["tank/replica"]}
+    assert evaluate(rules, item=value, syncoid_replica_pool="tank", syncoid_jobs=[], **roots) == (path in (REPLICA, "tank/replica/source"))
+    assert not evaluate(rules, item=value, syncoid_replica_pool="", syncoid_jobs=[], **roots)
+
+
+@pytest.mark.parametrize("roots, path, allowed", [
+    (["tank/object", "tank/files"], "tank/object/volume", True),
+    (["tank/object", "tank/files"], "tank/files/volume", True),
+    (["tank/object", "tank/files"], "tank/object", False),
+    (["tank/object", "tank/files"], "tank/objects/volume", False),
+    (["tank/object", "tank/files"], "tank/guests/volume", False),
+    (["tank/object", "tank/files"], REPLICA, False),
+    (["tank/object", "tank/files"], "tank/object/../guests", False),
+    (["tank/object", "tank/files"], "tank/object/*", False),
+    (["tank/object", "tank/files"], "tank/object/volume@manual", False),
+    (["tank/object", "tank/files"], "tank/object/target", False),
+    (["tank"], "tank/guests/volume", False),
+    (["rpool/data"], "rpool/data/volume", False),
+    (["tank/object", "rpool/data"], "tank/object/volume", False),
+    (["tank2/object"], "tank2/object/volume", False),
+    (["tank/object", "tank"], "tank/guests/volume", False),
+    ([], "/volume", False),
+])
+def test_retires_only_named_datasets_below_a_declared_root(roots, path, allowed):
+    rules = tasks("retired_datasets")[0]["ansible.builtin.assert"]["that"]
+    jobs = [{"target": "tank/object/target"}]
+    assert evaluate(rules, item=path, syncoid_replica_pool="tank", syncoid_jobs=jobs, syncoid_retired_dataset_roots=roots) == allowed
 
 
 @pytest.mark.parametrize("suffix", ["", "@autosnap_2026-11-01_00:00:01_daily", "@__base__", "@a*b", "@a b", "@a@b",
@@ -160,6 +185,6 @@ def test_retirement_refuses_an_active_target_before_destroying_anything():
     retirement = tasks("retired_datasets")
     check = retirement[0]
     assert not evaluate(check["ansible.builtin.assert"]["that"], item=REPLICA, syncoid_replica_pool="tank",
-                        syncoid_jobs=[{"target": REPLICA}])
+                        syncoid_jobs=[{"target": REPLICA}], syncoid_retired_dataset_roots=["tank/replica"])
     assert check["name"].startswith("Refuse")
     assert retirement[1]["name"] == "Destroy each present retired replica dataset"

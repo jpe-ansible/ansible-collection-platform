@@ -4,9 +4,14 @@
   ansible.builtin.assert:
     that:
       - syncoid_replica_pool is match('^[A-Za-z][A-Za-z0-9_.:-]*\\Z')
+      - syncoid_retired_dataset_roots | length > 0
+      - >-
+        syncoid_retired_dataset_roots
+        | reject('match', '^' ~ (syncoid_replica_pool | regex_escape) ~ '/[A-Za-z0-9_./:-]+\\Z') | length == 0
       - item is string
       - >-
-        item is match('^' ~ (syncoid_replica_pool | regex_escape) ~ '/replica/[A-Za-z0-9_./:-]+\\Z')
+        item is match('^(' ~ (syncoid_retired_dataset_roots | map('regex_escape') | join('|'))
+                      ~ ')/[A-Za-z0-9_./:-]+\\Z')
       - "'*' not in item"
       - "'@' not in item"
       - "'..' not in item"
@@ -15,7 +20,7 @@
       - item not in (syncoid_jobs | map(attribute='target') | list)
     fail_msg: >-
       syncoid_retired_replica_datasets entries must be literal dataset paths
-      under <pool>/replica/ with no wildcard, no snapshot marker, no '..' and no
+      below one of syncoid_retired_dataset_roots with no wildcard, no snapshot marker, no '..' and no
       whitespace, and never the target of a declared job; refused: {{ item | quote }}
     quiet: true
   loop: "{{ syncoid_retired_replica_datasets }}"

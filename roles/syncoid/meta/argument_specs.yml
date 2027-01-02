@@ -118,6 +118,11 @@ argument_specs:
         elements: str
         default: []
         description: "Exact replica leaves to destroy with snapshots."
+      syncoid_retired_dataset_roots:
+        type: list
+        elements: str
+        default: ["{{ syncoid_replica_pool }}/replica"]
+        description: "Parents of datasets to retire. Every root must start with <syncoid_replica_pool>/."
       syncoid_kept_replica_datasets:
         type: list
         elements: str

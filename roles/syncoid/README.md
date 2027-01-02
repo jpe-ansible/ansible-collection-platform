@@ -7,7 +7,7 @@ A job supplies `name`, `source`, `target`, optional `options` and a `schedule` g
 Cron schedules only populated groups. The boot service can trigger a completion unit on both success and failure.
 Use a trusted account and supply only trusted command options.
 
-**Retirement is destructive.** Declare the exact pool and literal paths under its `replica/` subtree.
+**Retirement is destructive.** Declare the exact pool and literal paths under its `replica/` subtree, or below `syncoid_retired_dataset_roots`.
 Dataset removal includes snapshots and refuses children. Snapshot removal never recurses or accepts autosnap or `__base__` names.
 Abort only explicitly named receives with a saved token. Missing objects are ignored, unexpected lookup errors stop the run.
 Check mode reads state without aborting or destroying.
@@ -50,6 +50,7 @@ Reserve the dataset name ending in `-restore-check` next to the source. A stale 
 | `syncoid_replica_pool` | `""` | Required pool for retirement and receive cleanup. |
 | `syncoid_replica_root` | `""` | Replica root to check for undeclared datasets. |
 | `syncoid_retired_replica_datasets` | `[]` | Exact replica leaves to destroy with snapshots. |
+| `syncoid_retired_dataset_roots` | `["<pool>/replica"]` | Parents of datasets to retire. Every root must start with `<syncoid_replica_pool>/`. |
 | `syncoid_kept_replica_datasets` | `[]` | Replica datasets to keep without a job, including descendants. |
 | `syncoid_retired_replica_snapshots` | `[]` | Exact non-autosnap snapshots to destroy. |
 | `syncoid_aborted_replica_receives` | `[]` | Exact datasets whose saved receives should be aborted. |

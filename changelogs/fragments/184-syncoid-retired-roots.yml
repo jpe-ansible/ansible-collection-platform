@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - syncoid role - add ``syncoid_retired_dataset_roots`` to name the parents below which datasets may be retired
+    (https://github.com/jpe-ansible/ansible-collection-platform/pull/184).
