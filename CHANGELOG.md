@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.33.0](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.3...v0.33.0) (2027-01-02)
+
+
+### Features
+
+* **ssh_ca_trust:** manage a container as an ordinary host ([#177](https://github.com/jpe-ansible/ansible-collection-platform/issues/177)) ([354aef9](https://github.com/jpe-ansible/ansible-collection-platform/commit/354aef961671160033ec01be84fef9705848ba25))
+
+
+### Bug Fixes
+
+* **guest_upgrade:** upgrade with the same apt action that a check run lists ([#179](https://github.com/jpe-ansible/ansible-collection-platform/issues/179)) ([f20fbfd](https://github.com/jpe-ansible/ansible-collection-platform/commit/f20fbfdb1dc807d4b3cd8bd6ae89425b2f5390df))
+
 ## [0.32.3](https://github.com/jpe-ansible/ansible-collection-platform/compare/v0.32.2...v0.32.3) (2027-01-01)
 
 
